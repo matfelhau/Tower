@@ -110,7 +110,7 @@ void Game::layout()
 	{
 		y = cy - 10;
 		add(Start, "Enter the tower"); add(OpenRecords, "Records"); add(OpenSettings, "Settings"); add(Quit, "Quit");
-		const int X = U.W * 73 / 100, Y = cy + 150;
+		const int X = U.W * 73 / 100, Y = cy + 126;
 		buttons.push_back({Prev, X - 88, Y, 16, 20, "", 2});
 		buttons.push_back({Next, X + 72, Y, 16, 20, "", 2});
 	}
@@ -333,8 +333,8 @@ void Game::ui(double dt)
 		U.text(L, cy - 98, "Tower", Bright, 4, true, true);
 		const ClassDef& C = classDef(save.cls);
 		const int X = U.W * 73 / 100;
-		center(X, cy + 150, C.name, Bright, 2);
-		center(X, cy + 178, C.text, Text);
+		center(X, cy + 126, C.name, Bright, 2);
+		center(X, cy + 152, C.text, Text);
 	}
 	else if (mode == Mode::Records || mode == Mode::Settings)
 	{
