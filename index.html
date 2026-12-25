@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="no"><head><meta charset="utf-8">
+<title>Det våkne tårnet</title>
+<meta name="claude:search" content="Spillbar prototype av en isometrisk roguelite i nettleseren. Spilleren er fanget i et mystisk dødstårn med skjeletter, gjenferd og en sluttboss, og hver etasje settes sammen på nytt av moduler. Mørkt, stilisert 3D med mus, tastatur eller berøring. Dungeon crawler, action roguelike.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f6ead9;--dim:#cdbba8;--hot:#ff6a3d;--panel:#170b0ee6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#1d0b10;color:var(--ink);font:500 17px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 45%,#000a 115%)}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 120px 30px #d31f1f}
+h1,h2,#fname,#bossname{font-family:"Grenze Gotisch","UnifrakturCook",Georgia,serif;font-weight:700;margin:0;line-height:1}
+button,select{font:inherit;color:inherit;min-height:44px;border-radius:4px;cursor:pointer}
+button{background:var(--hot);color:#210a06;border:0;padding:8px 22px;font-weight:700;font-size:18px}
+button.alt{background:#0000;color:var(--ink);box-shadow:inset 0 0 0 2px #f6ead966}
+button:hover{filter:brightness(1.12)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+select{background:#2b161a;border:2px solid #f6ead944;padding:6px 10px;width:100%;font-size:16px}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;padding:18px 20px;text-shadow:0 2px 6px #000b}
+#hud::before{content:"";position:absolute;left:0;top:0;width:min(430px,90vw);height:230px;background:radial-gradient(ellipse at 0 0,#12060ad9,#12060a00 72%);z-index:-1}
+#fname{font-size:30px}
+#hp{display:flex;gap:5px;margin:8px 0 6px}
+#hp i{width:15px;height:21px;border-radius:50% 50% 50% 50%/65% 65% 35% 35%;background:radial-gradient(circle at 50% 72%,#fff3c4 12%,#ffb14d 45%,#ff5a2a 80%);box-shadow:0 0 10px #ff7a3a99}
+#hp i.off{background:#0007;box-shadow:inset 0 0 0 2px #f6ead955}
+#goal{font-size:18px;font-weight:700}
+#rule{font-size:16px;color:var(--dim);max-width:19em}
+#tower{position:absolute;right:20px;top:74px;display:flex;flex-direction:column-reverse;align-items:center}
+#tower b{display:block;width:34px;height:25px;margin-top:2px;border-radius:2px;opacity:.42}
+#tower b.now{opacity:1;width:48px;box-shadow:0 0 0 2px var(--ink)}
+#tower b.done{opacity:.8}
+#tower::after{content:"";border:solid transparent;border-width:0 20px 24px;border-bottom-color:#f6ead966}
+#tools{position:fixed;right:16px;top:14px;display:flex;gap:8px}
+#tools button{padding:4px 12px;font-size:16px;background:#0007;color:var(--ink)}
+#boss{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);width:min(560px,64vw);text-align:center}
+#bossname{font-size:25px;margin-bottom:6px}
+#boss div{height:12px;background:#000a;border-radius:2px;overflow:hidden}
+#boss div i{display:block;height:100%;background:#e8372a}
+#card{position:fixed;left:0;right:0;top:23%;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s;text-shadow:0 3px 14px #000;padding:0 20px}
+#card.on{opacity:1}#card h2{font-size:clamp(42px,8vw,76px)}#card p{margin:8px auto 0;font-size:20px;max-width:30em}
+.screen{position:fixed;inset:0;overflow:auto;display:flex}
+.screen>div{margin:auto;padding:26px;max-width:500px;width:100%}
+#menu{background:linear-gradient(90deg,#14070af2 0,#14070ac9 34%,#14070a00 72%)}
+#menu>div{margin:auto auto auto max(0px,5vw)}
+#menu h1{font-size:clamp(52px,9vw,92px);line-height:.86}
+#menu p,#end p{font-size:18px;margin:16px 0;max-width:27em}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+#cls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}#cls button{background:#0006;color:var(--ink);box-shadow:inset 0 0 0 2px #f6ead944;padding:9px 4px;line-height:1.15}#cls button small{display:block;font-weight:500;font-size:15px;color:var(--dim)}#cls button[aria-checked=true]{background:var(--c);color:#14070a;box-shadow:none}#cls button[aria-checked=true] small{color:#14070a}#menu #cinfo{margin:10px 0 0;min-height:3em;font-size:17px}
+#stats table{border-collapse:collapse;width:100%;font-size:16px}#stats td{padding:4px 0;border-top:1px solid #f6ead922}#stats td+td{text-align:right;font-weight:700}
+#keys{padding-bottom:10px;font-size:16px;color:var(--dim)}#keys b{color:var(--ink)}
+details{margin-top:14px;background:#0005;border-radius:4px;padding:4px 14px;}
+summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:700}
+details label{display:grid;grid-template-columns:5.5em minmax(0,1fr);align-items:center;margin:8px 0;font-size:16px}
+#end,#pause{background:#12060aD9;text-align:center}#end h1,#pause h1{font-size:clamp(46px,8vw,74px)}#end p{margin-inline:auto}.screen .row.c{justify-content:center}
+#touch{position:fixed;inset:0;pointer-events:none}
+#touch button{position:absolute;pointer-events:auto;border-radius:50%;padding:0;touch-action:none}
+#bHit{right:24px;bottom:34px;width:92px;height:92px}
+#bDash{right:122px;bottom:24px;width:68px;height:68px;background:#000a!important;color:var(--ink)!important;box-shadow:inset 0 0 0 2px #f6ead988;font-size:16px!important}
+#stick{position:absolute;width:110px;height:110px;border-radius:50%;background:#0005;box-shadow:inset 0 0 0 2px #f6ead966;transform:translate(-50%,-50%)}
+#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#f6ead9bb}
+@media(max-width:700px){#menu{background:linear-gradient(#14070a00 24%,#14070af0 46%)}#menu>div{margin:0 auto;padding:40vh 24px 24px}#menu h1{font-size:50px}#card h2{font-size:34px}#card{top:30%}#tower b{width:24px;height:17px}#tower b.now{width:34px}#hud{padding:14px}#fname{font-size:25px}#boss{bottom:auto;top:150px}#tower{right:14px}#rule{max-width:14em}}
+@media(prefers-reduced-motion:reduce){#card{transition:none}}
+</style></head><body>
+<canvas id="c" aria-label="Spillbrett"></canvas><div id="vig"></div><div id="hurt"></div>
+<div id="hud" hidden>
+ <div id="fname"></div><div id="hp"></div><div id="goal"></div><div id="rule"></div>
+ <div id="tower"></div>
+ <div id="boss" hidden><div id="bossname" style="background:none;height:auto">Klokkeren</div><div><i></i></div></div>
+</div>
+<div id="touch" hidden><div id="stick" hidden><i></i></div><button id="bDash">Rull</button><button id="bHit">Slå</button></div>
+<div id="card"><h2></h2><p></p></div>
+<div id="menu" class="screen"><div>
+ <h1>Det våkne tårnet</h1>
+ <p>Du døde her. Tårnet husker det. Hver gang du faller, vekker det deg igjen og bygger om etasjene mens du sover.</p>
+ <div id="cls" role="radiogroup" aria-label="Velg klasse"></div>
+ <p id="cinfo"></p>
+ <div class="row"><button id="bStart">Våkn opp</button></div>
+ <details><summary>Kontroller</summary><div id="keys"><b>WASD</b> eller piler: gå<br><b>Mus</b> eller <b>mellomrom</b>: angrip<br><b>Shift</b> eller høyreklikk: rull, også over hull<br><b>Esc</b>: pause<br>På mobil: dra til venstre, knapper til høyre</div></details>
+ <details><summary>Etasjeverksted</summary>
+  <label for="sT">Tema<select id="sT"></select></label>
+  <label for="sR">Lov<select id="sR"></select></label>
+  <label for="sO">Mål<select id="sO"></select></label>
+  <label for="sL">Planløsning<select id="sL"></select></label>
+  <div class="row"><button id="bLab" class="alt">Bygg og spill</button></div>
+ </details>
+ <details><summary>Statistikk</summary><div id="stats"></div></details>
+</div></div>
+<div id="pause" class="screen" hidden><div><h1>Tårnet venter</h1><div class="row c"><button id="bRes">Fortsett</button><button id="bQuit" class="alt">Til start</button></div></div></div>
+<div id="end" class="screen" hidden><div><h1></h1><p></p><div class="row c"><button id="bAgain"></button><button id="bHome" class="alt">Til start</button></div></div></div>
+<div id="tools"><button id="bMute" aria-pressed="false">Lyd på</button><button id="bPause" hidden>Pause</button></div>
+<script src="vendor/three.min.js"></script>
+<script src="src/data.js"></script>
+<script src="src/gen.js"></script>
+<script src="src/art.js"></script>
+<script src="src/heroes.js"></script>
+<script src="src/game.js"></script>
+</body></html>
