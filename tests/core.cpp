@@ -1,0 +1,211 @@
+// Tester spillkjernen uten Unreal. Bygg og kjør: se README.md i unreal/.
+//   core gen            skriver en signatur per etasje, som sammenlignes med nettleserversjonen
+//   core shot <mappe>   lagrer bilder (PPM) av meny, alle temaer og kamp
+//   core bot <klasse>   spiller åtte runder automatisk
+//   core input          går gjennom menyer, pause og død med tastetrykk
+#include "TowerCore.h"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+using namespace tower;
+
+static std::vector<u8> bytes(const char* p) { std::ifstream f(p, std::ios::binary); return {std::istreambuf_iterator<char>(f), {}}; }
+/** Setter sammen spillbildet og grensesnittet slik Unreal-laget gjør det. */
+static void ppm(const Game& g, const std::string& p)
+{
+	const int s = g.scale(), u = g.uiScale(), W = std::min(g.R.VW * s, g.U.W * u), H = std::min(g.R.VH * s, g.U.H * u);
+	std::ofstream o(p, std::ios::binary);
+	o << "P6 " << W << " " << H << " 255\n";
+	for (int y = 0; y < H; y++)
+		for (int x = 0; x < W; x++)
+		{
+			const u32 a = g.U.px[static_cast<size_t>(y / u * g.U.W + x / u)], c = a ? a : g.R.FB[static_cast<size_t>(y / s * g.R.VW + x / s)];
+			const char q[3] = {static_cast<char>(c), static_cast<char>(c >> 8), static_cast<char>(c >> 16)};
+			o.write(q, 3);
+		}
+}
+static void raw(const Renderer& r, const std::string& p)
+{
+	std::ofstream o(p, std::ios::binary);
+	for (const u32 c : r.FB) { const char q[3] = {static_cast<char>(c), static_cast<char>(c >> 8), static_cast<char>(c >> 16)}; o.write(q, 3); }
+}
+static void mixHash(u32& h, int v) { h = (h ^ static_cast<u32>(v)) * 16777619u; }
+
+static void gen()
+{
+	for (u32 s = 1; s <= 200; s++)
+		for (int loop = 0; loop < 2; loop++)
+			for (const FloorSpec& sp : planRun(s * 31 + static_cast<u32>(loop) * 1000000u, loop))
+			{
+				const Floor f = buildFloor(sp);
+				u32 h = 2166136261u;
+				for (size_t n = 0; n < f.cells.size(); n++) { const Cell& c = f.cells[n]; if (c.used) { mixHash(h, static_cast<int>(n)); mixHash(h, c.solid + 2 * c.keep + 4 * (c.h < 0)); mixHash(h, c.room); } }
+				mixHash(h, f.start); mixHash(h, f.gate); mixHash(h, f.need);
+				for (const FoeSpawn& q : f.foes) { mixHash(h, foeDef(q.type).id[0]); mixHash(h, q.cell); }
+				for (const int q : f.lights) mixHash(h, q);
+				for (const Wall& w : f.walls) mixHash(h, at(w.i, w.j) * 4 + w.fx * 2 + w.fz);
+				for (const Decor& d : f.decor) { mixHash(h, d.cell); mixHash(h, fl(d.x * 1000)); }
+				std::printf("%u\n", h);
+			}
+}
+
+static Run labRun(Cls c, Theme t, Goal g, int rule, u32 seed)
+{
+	Run r; FloorSpec s;
+	s.theme = t; s.goal = g; s.seed = seed; s.depth = 1;
+	if (rule >= 0) s.rules = {static_cast<Rule>(rule)};
+	r.cls = c; r.lab = true; r.plan = {s};
+	return r;
+}
+
+static void shots(Game& g, const std::string& dir)
+{
+	auto play = [&](int n) { Input in; for (int i = 0; i < n; i++) g.tick(.0166, in); };
+	g.resize(1920, 1080);
+	for (int c = 0; c < 3; c++) { g.save.cls = static_cast<Cls>(c); g.showMenu(); play(3); ppm(g, dir + "/meny" + std::to_string(c) + ".ppm"); }
+	const Goal goals[] = {Goal::Sjeler, Goal::Lys, Goal::Lys, Goal::Nokkel, Goal::Boss};
+	for (int t = 0; t < 5; t++)
+	{
+		g.begin(labRun(static_cast<Cls>(t % 3), static_cast<Theme>(t), goals[t], t < 4 ? t : -1, 77));
+		if (t < 4) { const Room& m = g.F.rooms[static_cast<size_t>(g.F.rooms[static_cast<size_t>(g.F.start_().room)].links[0])]; for (int r = 0; r < 8; r++) if (Cell* c = g.cellAt(m.cx + r - 4, m.cz + 1)) if (c->isFree()) { g.p.x = c->i; g.p.z = c->j; break; } }
+		else { g.p.x -= 4; g.p.z -= 5; }
+		g.p.inv = 99;
+		play(250);
+		g.p.hit = 0; g.p.cd = 0; g.attack();
+		play(5);
+		ppm(g, dir + "/tema" + std::to_string(t) + ".ppm");
+	}
+	// Sammenlignes piksel for piksel med nettleserversjonen: bare den bakte etasjen
+	for (int t = 0; t < 5; t++)
+	{
+		FloorSpec s; s.theme = static_cast<Theme>(t); s.goal = t < 4 ? Goal::Sjeler : Goal::Boss; s.seed = 21;
+		if (t == 2) s.rules = {Rule::Morke};
+		Floor f = buildFloor(s);
+		const auto a = std::chrono::steady_clock::now();
+		g.R.size(480, 270); g.R.build(f);
+		std::printf("bygg %d: %d ms\n", t, static_cast<int>(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count()));
+		g.R.begin(f.start_().i, .7, f.start_().j);
+		raw(g.R, dir + "/bakt" + std::to_string(t) + ".rgb");
+	}
+	g.showMenu();
+}
+
+static void bot(Game& g, Cls cls)
+{
+	Rng q(5);
+	int worst = 0;
+	for (int n = 0; n < 8; n++)
+	{
+		g.save.cls = cls; g.save.hasGhost = n % 2; g.save.ghostDepth = n % 4; g.save.ghostCls = cls;
+		g.startRun(n == 6 ? 1 : 0);
+		g.useBot = true;
+		int t = 0;
+		while (g.mode == Mode::Play && t++ < 900 * 30)
+		{
+			Player& p = g.p;
+			const bool melee = cls == Cls::Warrior;
+			auto sees = [&](const Actor& f) { const double d = hyp(f.x - p.x, f.z - p.z); for (double s = .3; s < d; s += .3) if (g.wallAt(p.x + (f.x - p.x) / d * s, p.z + (f.z - p.z) / d * s)) return false; return true; };
+			const Actor* near_ = nullptr; double nd = 1e9;
+			for (const Actor& f : g.foes) { const double d = hyp(f.x - p.x, f.z - p.z); if (f.alive() && f.st != St::Idle && d < nd && sees(f)) { nd = d; near_ = &f; } }
+			auto go = [&](double x, double z)
+			{
+				const Cell* c = g.cellAt(x, z);
+				const std::vector<int> d = flood(g.F.cells, c ? at(c->i, c->j) : p.safe);
+				const int i = rnd(p.x), j = rnd(p.z);
+				double mx = x, mz = z; int b = at(i, j) < 0 || d[static_cast<size_t>(at(i, j))] < 0 ? 1 << 30 : d[static_cast<size_t>(at(i, j))];
+				const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+				if (hyp(x - p.x, z - p.z) > .9) for (const auto& e : D) { const int k = at(i + e[0], j + e[1]); if (k >= 0 && d[static_cast<size_t>(k)] >= 0 && d[static_cast<size_t>(k)] < b) { b = d[static_cast<size_t>(k)]; mx = i + e[0]; mz = j + e[1]; } }
+				const double l = std::max(hyp(mx - p.x, mz - p.z), 1e-6);
+				g.botX = (mx - p.x) / l; g.botZ = (mz - p.z) / l;
+			};
+			double x = 0, z = 0;
+			const bool aim = g.target(x, z);
+			g.botX = g.botZ = 0;
+			if (aim) go(x, z);
+			const bool lighting = g.F.spec.goal == Goal::Lys && aim && !g.open && hyp(x - p.x, z - p.z) < .8;
+			if (lighting) g.botX = g.botZ = 0;
+			if (near_ && nd < (melee ? 1.7 : 6))
+			{
+				if (melee && nd > 1.3) go(near_->x, near_->z);
+				else if (!melee && nd < 2.4 && !lighting) { g.botX = -(near_->x - p.x) / nd; g.botZ = -(near_->z - p.z) / nd; }
+				else if (!g.open && !lighting) g.botX = g.botZ = 0;
+				p.dir = std::atan2(near_->x - p.x, near_->z - p.z);
+				g.attack();
+			}
+			const Cell* c = g.cellAt(p.x, p.z);
+			if (c && c->crack > 0 && c->crack < .7)
+			{
+				double bd = 1e9;
+				for (const Cell& e : g.F.cells) if (e.isFree() && e.crack == 0) { const double d = hyp(e.i - p.x, e.j - p.z); if (d < bd && d > 0) { bd = d; g.botX = (e.i - p.x) / d; g.botZ = (e.j - p.z) / d; } }
+				if (c->crack < .15) g.dash();
+			}
+			bool threat = false;
+			for (const Actor& f : g.foes) threat |= f.st == St::Wind && f.t < .12 && hyp(f.x - p.x, f.z - p.z) < f.reach + .4;
+			for (const Shot& s : g.shots) threat |= !s.mine && hyp(s.x - p.x, s.z - p.z) < 1.1;
+			for (const Ring& r : g.rings) threat |= std::fabs(hyp(p.x - r.x, p.z - r.z) - r.r) < .6;
+			if (threat && q.next() < .35) g.dash();
+			g.step(1 / 30.);
+			if (t % 40 == 0) { const auto a = std::chrono::steady_clock::now(); g.draw(1 / 30.); worst = std::max(worst, static_cast<int>(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - a).count())); }
+		}
+		int kills = 0;
+		for (const auto& k : g.run.kills) kills += k.second;
+		std::printf("%s runde %d etasje %d tid %d felt %d dyttet %d: %s %s\n", classDef(cls).id, g.run.loop + 1, g.run.i + 1, static_cast<int>(g.run.time), kills, g.run.pushed, g.mode != Mode::End ? "SITTER FAST" : g.won ? "seier" : "død av", g.won ? "" : g.cause.c_str());
+	}
+	std::printf("tregeste bilde: %d mikrosekunder\n", worst);
+}
+
+static int failed = 0;
+static void expect(bool ok, const char* what) { std::printf("%s %s\n", ok ? "ok  " : "FEIL", what); failed += !ok; }
+
+static void input(Game& g, const std::string& dir)
+{
+	auto one = [&](Input in) { g.tick(1 / 60., in); g.tick(1 / 60., Input()); };
+	auto key = [&](bool Input::* k) { Input in; in.*k = true; one(in); };
+	g.save = Save(); g.showMenu(); one(Input());
+	key(&Input::down); key(&Input::accept); ppm(g, dir + "/verksted.ppm");
+	expect(g.mode == Mode::Lab, "ned fra start åpner verkstedet");
+	key(&Input::back); expect(g.mode == Mode::Menu, "tilbake til menyen");
+	key(&Input::up); key(&Input::right); expect(g.save.cls != Cls::Warrior, "velger klasse med pil");
+	key(&Input::down); key(&Input::accept); expect(g.mode == Mode::Play, "starter runden");
+	const double x = g.p.x, z = g.p.z;
+	for (int i = 0; i < 20; i++) { Input in; in.moveX = 1; g.tick(1 / 60., in); }
+	expect(g.p.x > x + .3 && g.p.z < z - .3, "går mot høyre på skjermen");
+	{ Input in; in.mouseMoved = in.attackByMouse = true; in.mouseX = .9; in.mouseY = .5; g.tick(1 / 60., in); }
+	expect(std::fabs(wrapAngle(g.p.dir - Tau * 3 / 8)) < .5 || std::fabs(wrapAngle(g.p.dir - Tau * 3 / 8)) < .8, "sikter mot musepekeren");
+	key(&Input::dash); expect(g.p.dash > 0, "ruller");
+	key(&Input::pause); expect(g.mode == Mode::Pause, "pause"); ppm(g, dir + "/pause.ppm");
+	key(&Input::pause); expect(g.mode == Mode::Play, "fortsetter");
+	g.p.hp = 0; g.over = .05; g.cause = "Skjelett";
+	for (int i = 0; i < 10; i++) g.tick(1 / 60., Input());
+	expect(g.mode == Mode::End && g.save.hasGhost, "død lagrer skjelettet"); ppm(g, dir + "/slutt.ppm");
+	Save s; s.read(g.save.write());
+	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skjelett"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1, "lagring tur og retur");
+	key(&Input::accept); expect(g.mode == Mode::Play, "prøv igjen");
+	expect(std::any_of(g.foes.begin(), g.foes.end(), [](const Actor& f) { return f.type == Foe::Minne; }), "møter sitt eget skjelett");
+	key(&Input::pause); key(&Input::right); key(&Input::accept); expect(g.mode == Mode::Menu, "til start");
+	{ Input in; in.mouseMoved = in.click = true; in.mouseX = .1; in.mouseY = .5 + 60. / g.U.H; g.tick(1 / 60., in); }
+	expect(g.mode == Mode::Play, "klikk på start");
+	for (const std::array<int, 2>& q : {std::array<int, 2>{800, 600}, {1280, 720}, {1366, 768}, {2560, 1440}, {3440, 1440}, {3840, 2160}, {200, 100}}) { g.resize(q[0], q[1]); g.showMenu(); g.tick(1 / 60., Input()); std::printf("     %dx%d: spill %dx%d x%d, tekst %dx%d x%d\n", q[0], q[1], g.R.VW, g.R.VH, g.scale(), g.U.W, g.U.H, g.uiScale()); if (q[0] == 1280) ppm(g, dir + "/liten.ppm"); }
+	g.audio.play(Sfx::Bell); g.audio.play(Sfx::Hit);
+	std::vector<float> a(96000);
+	g.audio.render(a.data(), 48000, 2, 48000);
+	float top = 0; bool fin = true;
+	for (const float v : a) { top = std::max(top, std::fabs(v)); fin &= std::isfinite(v); }
+	expect(fin && top > .1f && top <= 1, "lyden er gyldig");
+}
+
+int main(int c, char** v)
+{
+	const std::string mode = c > 1 ? v[1] : "input", arg = c > 2 ? v[2] : ".";
+	if (mode == "gen") { gen(); return 0; }
+	Game g;
+	const std::vector<u8> d = bytes("unreal/Content/Tower/tower.bin");
+	if (!g.init(d.data(), d.size(), 3)) { std::puts("Fikk ikke lest tower.bin"); return 1; }
+	if (mode == "shot") shots(g, arg);
+	else if (mode == "bot") bot(g, arg == "wizard" ? Cls::Wizard : arg == "hunter" ? Cls::Hunter : Cls::Warrior);
+	else input(g, arg);
+	return failed;
+}

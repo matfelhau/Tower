@@ -1,0 +1,363 @@
+// Spillkjernen til Det våkne tårnet. Ren C++17 uten avhengighet til Unreal, så den kan testes for seg.
+// Unreal-laget (TowerGameMode.cpp) gir inn styring og tid, og viser bildet og lyden som kommer ut.
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace tower
+{
+using u8 = std::uint8_t;
+using u16 = std::uint16_t;
+using u32 = std::uint32_t;
+
+constexpr double Tau = 6.283185307179586;
+inline double hyp(double a, double b) { return std::sqrt(a * a + b * b); }
+inline double lerp(double a, double b, double t) { return a + (b - a) * t; }
+inline double clampd(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
+inline int clampi(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
+inline int fl(double v) { return static_cast<int>(std::floor(v)); }
+inline int cei(double v) { return static_cast<int>(std::ceil(v)); }
+inline int rnd(double v) { return static_cast<int>(std::floor(v + .5)); }
+inline double wrapAngle(double a) { return std::atan2(std::sin(a), std::cos(a)); }
+
+/** Tilfeldige tall fra et frø. Samme rekke som nettleserversjonen. */
+struct Rng
+{
+	u32 a = 0;
+	explicit Rng(u32 seed = 1) : a(seed) {}
+	double next();
+	int range(int lo, int hi) { return lo + fl(next() * (hi - lo + 1)); }
+	template <class T> const T& pick(const std::vector<T>& l) { return l[static_cast<size_t>(next() * static_cast<double>(l.size()))]; }
+	template <class T> std::vector<T> shuffle(std::vector<T> l)
+	{
+		for (int i = static_cast<int>(l.size()) - 1; i > 0; i--)
+		{
+			const int j = fl(next() * (i + 1));
+			std::swap(l[static_cast<size_t>(i)], l[static_cast<size_t>(j)]);
+		}
+		return l;
+	}
+};
+
+// ---------------------------------------------------------------- tallverdier (Data.cpp)
+enum class Cls { Warrior, Wizard, Hunter };
+enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren };
+enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke };
+enum class Rule { Gjenreis, Tidevann, Morke, Rasgulv };
+enum class Goal { Sjeler, Nokkel, Lys, Boss };
+enum class RoomType { Hall, Rund, Soyler, Kors, Basseng, Brygge, Skip, Arena };
+enum class Layout { Slange, Stjerne, Ring, Floke, Arena };
+enum class Move { Hugg, Skudd, Sprang, Boss, Bolge, Vifte, Vekk };
+
+struct ClassDef
+{
+	const char* id; const char* name; const char* weapon; const char* text;
+	int hp; double speed, cool; bool melee; int dmg, heavy; double reach, arc, knock, heavyKnock;
+	double splash; int pierce; double shot, range; u32 color;
+};
+struct FoeDef { const char* id; const char* name; int hp; double speed, reach, wind, rest; Move ai; double shot, size; bool fly; };
+struct ThemeDef
+{
+	const char* id; const char* name; const char* text; int rule; std::vector<Goal> goals; std::vector<RoomType> rooms;
+	std::vector<std::pair<Foe, double>> foes; bool boss; u32 flame, mote;
+};
+struct RuleDef { const char* name; const char* text; };
+
+constexpr double DashLength = 3.3, DashTime = .18, DashCool = .65;
+const ClassDef& classDef(Cls c);
+const FoeDef& foeDef(Foe f);
+const ThemeDef& themeDef(Theme t);
+const RuleDef& ruleDef(Rule r);
+const char* goalText(Goal g);
+const char* layoutName(Layout l);
+u32 hexColor(const char* h);
+
+// ---------------------------------------------------------------- etasjegeneratoren (Gen.cpp)
+constexpr int GridN = 96, Pitch = 18, RoomR = 7, BossR = 11;
+inline int at(int i, int j) { return i < 0 || j < 0 || i >= GridN || j >= GridN ? -1 : i * GridN + j; }
+
+struct TileSprite { int x = 0, y = 0; std::vector<u32> c; std::vector<float> z; };
+struct Cell
+{
+	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false; int room = -1;
+	double crack = 0; bool hole = false, out = false; std::shared_ptr<TileSprite> spr;
+	bool isFree() const { return used && !solid && !hole; }
+};
+struct Room { int id = 0; RoomType type = RoomType::Hall; int cx = 0, cz = 0; bool low = false; std::vector<int> links; };
+struct Wall { int i = 0, j = 0; bool fx = false, fz = false; double h = 0; int dc = -1; };
+struct FoeSpawn { Foe type; int cell; };
+struct Decor { int cell; double v, a, x, z; };
+struct FloorSpec { Theme theme = Theme::Krypt; std::vector<Rule> rules; Goal goal = Goal::Sjeler; int layout = -1; u32 seed = 1; int depth = 0, loop = 0; bool has(Rule r) const; };
+struct Floor
+{
+	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1;
+	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor;
+	const ThemeDef& theme() const { return themeDef(spec.theme); }
+	Cell* cell(int n) { return n < 0 || !cells[static_cast<size_t>(n)].used ? nullptr : &cells[static_cast<size_t>(n)]; }
+	Cell& start_() { return cells[static_cast<size_t>(start)]; }
+	Cell& gate_() { return cells[static_cast<size_t>(gate)]; }
+};
+Floor buildFloor(const FloorSpec& spec);
+std::vector<int> flood(const std::vector<Cell>& cells, int from);
+std::vector<FloorSpec> planRun(u32 seed, int loop);
+
+// ---------------------------------------------------------------- grafikkdata og pikselmotor (Render.cpp)
+struct Frame { int x, y, w, h, ox, oy; };
+struct Anim { int first = 0, len = 0, dirs = 1; };
+struct Sheet
+{
+	int W = 0, H = 0; std::vector<Frame> f; std::map<std::string, int> names; std::map<std::string, Anim> a;
+	std::map<std::string, std::vector<std::array<float, 4>>> flames; std::vector<u8> r, g, b;
+};
+struct Glyph { int w = 0, adv = 0, left = 0; std::array<u16, 20> rows{}; };
+struct Assets
+{
+	std::vector<std::string> matNames; std::vector<std::vector<u32>> ramps; std::map<std::string, Sheet> sheets; std::map<int, Glyph> font;
+	bool load(const u8* data, size_t size);
+	int mat(const char* n) const;
+	const std::vector<u32>& ramp(const char* n) const { return ramps[static_cast<size_t>(mat(n))]; }
+};
+struct Light { double x, y, z, i, r; bool soul; };
+struct Prop { int frame; double x, y, z; int cell; };
+struct Flame { double x, y, z, s; int cell; };
+struct Ink { u32 c = 0; int mode = 0; }; // 0 ingenting, 1 halv, 2 hel, 3 mørk
+struct ActorStyle { u32 flash = 0, half = 0, xray = 0, rim = 0; double dissolve = 0; bool fade = false, ghost = false; };
+struct Spot { double x, y, z, r; };
+
+inline u32 mix(u32 a, u32 b) { return (((a & 0xfefefe) >> 1) + ((b & 0xfefefe) >> 1)) | 0xff000000u; }
+
+class Renderer
+{
+public:
+	static constexpr double KY = 29.394, DX = -.612372, DY = -.5;
+	const Assets* A = nullptr; int VW = 0, VH = 0; std::vector<u32> FB; std::vector<float> ZB;
+	std::vector<Flame> flames; std::vector<char> wallSet; u32 Ink0 = 0, White = 0, Red = 0; std::array<double, 16> bayer{};
+
+	void init(const Assets& assets);
+	void size(int w, int h);
+	void build(Floor& floor);
+	void addLight(const Light& l);
+	void setCellOut(Cell& c, bool out);
+
+	void begin(double x, double y, double z, double ox = 0, double oy = 0);
+	void project(double x, double y, double z, int& X, int& Y) const { X = rnd((x - z) * 24) - cxp; Y = rnd((x + z) * 12 - y * KY) - cyp; }
+	static double depth(double x, double y, double z) { return DX * (x + z) + DY * y; }
+	void toWorld(double X, double Y, double y, double& x, double& z) const { const double s = (Y + cyp + y * KY) / 12, d = (X + cxp) / 24; x = (s + d) / 2; z = (s - d) / 2; }
+	double dither(int X, int Y) const { return bayer[static_cast<size_t>((Y & 3) * 4 + (X & 3))]; }
+
+	/** Form på gulvet: fn(dx, dz, X, Y) gir fargen i hvert punkt. */
+	template <class Fn> void ground(double x, double z, double h, double r, Fn fn, double lift = 0)
+	{
+		const double y = h + lift;
+		const int X0 = std::max(0, fl((x - z) * 24 - cxp - r * 34)), X1 = std::min(VW, cei((x - z) * 24 - cxp + r * 34));
+		const int Y0 = std::max(0, fl((x + z) * 12 - y * KY - cyp - r * 17)), Y1 = std::min(VH, cei((x + z) * 12 - y * KY - cyp + r * 17));
+		for (int Y = Y0; Y < Y1; Y++)
+			for (int X = X0; X < X1; X++)
+			{
+				const double s = (Y + .5 + cyp + y * KY) / 12, d = (X + .5 + cxp) / 24, zz = DX * s + DY * y;
+				const size_t p = static_cast<size_t>(Y * VW + X);
+				if (lift != 0 ? zz > ZB[p] : std::fabs(ZB[p] - zz) > .07) continue;
+				const Ink q = fn((s + d) / 2 - x, (s - d) / 2 - z, X + cxp, Y + cyp);
+				if (q.mode) FB[p] = q.mode == 1 ? mix(FB[p], q.c) : q.mode == 3 ? mix(FB[p], Ink0) : q.c;
+			}
+	}
+	void shadow(double x, double z, double h, double r);
+	int frame(const Sheet& s, const char* anim, double dir, int i) const;
+	void actor(const Sheet& s, int fi, double x, double y, double z, const ActorStyle& o);
+	void flame(double x, double y, double z, double s, double t, double i, const char* ramp = nullptr);
+	void portal(const Cell& g, double t, bool open);
+	void glow(double x, double y, double z, int r, u32 c);
+	void orb(double x, double y, double z, int r, const char* ramp);
+	void fallTile(const Cell& c, double dy);
+	void water(double wy, double t);
+	void dark(double x, double y, double z, double rad, const std::vector<Spot>& spots);
+	void dim(int k, bool left);
+	void eyes();
+	void portrait(int cls, int i, int X, int Y, double t);
+	void vignette(double red);
+	void px(int X, int Y, u32 c) { if (X >= 0 && Y >= 0 && X < VW && Y < VH) FB[static_cast<size_t>(Y * VW + X)] = c; }
+	void pxz(int X, int Y, u32 c, double z) { if (X >= 0 && Y >= 0 && X < VW && Y < VH) { const size_t p = static_cast<size_t>(Y * VW + X); if (z < ZB[p]) FB[p] = c; } }
+	template <class Fn> void line(int x0, int y0, int x1, int y1, double z, Fn color)
+	{
+		const int n = std::max(std::max(std::abs(x1 - x0), std::abs(y1 - y0)), 1);
+		for (int i = 0; i <= n; i++) { const double t = static_cast<double>(i) / n; pxz(rnd(x0 + (x1 - x0) * t), rnd(y0 + (y1 - y0) * t), color(t), z); }
+	}
+	std::array<int, 4> bakedBounds() const { return {WX, WY, WW, WHt}; }
+
+private:
+	Floor* F = nullptr; std::vector<Light> lights, close; std::vector<Prop> props;
+	int WX = 0, WY = 0, WW = 0, WHt = 0, c0 = 0, c1 = 0, r0 = 0, r1 = 0, cxp = 0, cyp = 0; double AMB = 0; int REMAP = -1, themeI = 0, flameRamp = 0, stoneMat = 0; u32 BG = 0;
+	std::vector<u32> WC, LUT; std::vector<float> WZ, VG; std::vector<u8> WL; std::vector<std::pair<int, u32>> glowing; std::array<u8, 256> EMI{}; std::vector<int> RL;
+	struct Dia { int x, y, u, v; double a, b; }; std::vector<Dia> dia; std::array<double, 256> NX{}, NY{}, NZ{}, TV{}; std::array<u8, 256> TW{}; std::array<int, 256> sinT{};
+	const Sheet *tex = nullptr, *propSheet = nullptr;
+
+	void theme(Theme t);
+	void pickLights(double x, double z, double r);
+	void put(int X, int Y, double z, int mt, int tn, double x, double y, double zz, double nx, double ny, double nz, double mul, double fade);
+	void column(int X, int Y0, int Y1, double s, double x, double z, double nx, double nz, int u, int dc, bool mirror);
+	void faceX(double x1, double z0, double z1, double ya, double yb, int dc = -1, int uo = 0);
+	void faceZ(double z1, double x0, double x1, double ya, double yb, int dc = -1, int uo = 0);
+	void boxTop(double x0, double x1, double z0, double z1, double y);
+	void wallBox(const Wall& w, double x0, double x1, double z0, double z1);
+	void tile(const Cell& c, bool alone);
+	void wall(const Wall& w);
+	void table(double x, double y, double z, double fill);
+	u32 pcol(int m, int g, int b) const;
+	u32 ecol(int m) const;
+	void prop(const Prop& q);
+	void bake(double x0, double y0, double x1, double y1);
+	void grab(Cell& c);
+	void addProp(const std::string& n, double x, double y, double z, int cell);
+	void scaleAt(size_t p, int k) { const u32 c = FB[p], e = static_cast<u32>(k); FB[p] = 0xff000000u | ((((c & 0xff00ff) * e) >> 3) & 0xff00ff) | ((((c >> 8 & 255) * e) >> 3) << 8); }
+};
+
+/** Laget med tekst og knapper. Det har finere piksler enn spillet, så skriften blir lett å lese. Alfa 0 er gjennomsiktig. */
+struct Canvas
+{
+	const Assets* A = nullptr; int W = 0, H = 0; std::vector<u32> px;
+	void size(int w, int h) { W = w; H = h; px.assign(static_cast<size_t>(w * h), 0); }
+	void clear() { std::fill(px.begin(), px.end(), 0u); }
+	void rect(int x, int y, int w, int h, u32 c);
+	void text(int x, int y, const std::string& s, u32 c, int scale = 1, bool outline = false, bool title = false);
+	int textWidth(const std::string& s, int scale = 1) const;
+	std::vector<std::string> wrap(const std::string& s, int width) const;
+};
+
+// ---------------------------------------------------------------- lyd (Audio.cpp)
+enum class Sfx { Swing, Hit, Shot, Magic, Dash, Hurt, Bone, Soul, Bell, Fall, Boom, Click };
+class Audio
+{
+public:
+	/** Trygg å kalle fra spilltråden mens lydtråden leser. */
+	void play(Sfx s);
+	void render(float* out, int frames, int channels, int rate);
+	void setMute(bool m) { std::lock_guard<std::mutex> g(lock); muted = m; }
+
+private:
+	enum Wave { Sine, Square, Saw, Triangle, Noise };
+	struct Voice { Wave w; double f0, f1, dur, vol, delay, t, phase, z1, z2, in1, in2; };
+	std::mutex lock; std::vector<Voice> voices; bool muted = false; Rng rng{77};
+	void tone(double f, double d, Wave w, double v, double to, double delay = 0);
+	void noise(double d, double v, double f);
+};
+
+// ---------------------------------------------------------------- spillet (Game.cpp og Ui.cpp)
+/** Styring for ett bilde. Akser og «Down» er holdt inne, resten er sant bare i bildet der knappen trykkes. */
+struct Input
+{
+	double moveX = 0, moveY = 0; // skjermretning, y opp
+	bool attack = false, attackByMouse = false, dash = false, pause = false;
+	bool up = false, down = false, left = false, right = false, accept = false, back = false, click = false;
+	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
+};
+enum class Mode { Menu, Lab, Stats, Controls, Play, Pause, End };
+
+struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; std::vector<std::string> log; };
+struct Save { bool hasGhost = false; int ghostDepth = 0; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; bool mute = false; Stats stats; std::string write() const; void read(const std::string& s); };
+
+struct Player
+{
+	Cls cls = Cls::Warrior; double x = 0, y = 0, z = 0, cd = 0, dcd = 0, inv = 0, dash = 0, dir = Tau / 8, last = -9, hit = 0, mv = 0, lx = 0, lz = 0, fx = 0, fz = 0, tx = 0, tz = 0;
+	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
+};
+enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead, Fall };
+struct Actor
+{
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, vy = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0; int safe; bool walking = false, clear = true;
+	bool alive() const { return st != St::Dead && st != St::Fall; }
+};
+struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false; }; // kind 0 bein, 1 kule, 2 pil
+struct Soul { double x, z, t; bool key, gone; };
+struct Candle { double x, z, h, v; bool on; };
+struct Ring { double x, z, r; bool gone; };
+struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
+struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
+struct Run { Cls cls = Cls::Warrior; bool lab = false; u32 seed = 1; int loop = 0, i = 0, dealt = 0, pushed = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
+
+struct Button { int id, x, y, w, h; std::string label, sub; int style; bool selected; };
+
+class Game
+{
+public:
+	Assets assets; Renderer R; Canvas U; Audio audio; Save save; Mode mode = Mode::Menu; Floor F; Player p; Run run; std::deque<Actor> foes;
+	bool quit = false, saveDirty = false; bool useBot = false; double botX = 0, botZ = 0; std::vector<int> dist;
+	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::string cause; bool won = false, open = false; double over = 0;
+
+	bool init(const u8* data, size_t size, u32 seed);
+	void resize(int screenW, int screenH);
+	/** Skjermpiksler per piksel i spillbildet og i grensesnittet. */
+	int scale() const { return pixelScale; }
+	int uiScale() const { return textScale; }
+	void tick(double dt, const Input& in);
+	void step(double dt);
+	void draw(double dt);
+
+	void startRun(int loop);
+	void begin(const Run& r);
+	void showMenu();
+	void attack();
+	void dash();
+	bool target(double& x, double& z);
+	void loadFloor(const FloorSpec& spec, bool realRun);
+	int spawn(Foe type, double x, double z, bool rise = false);
+	Cell* cellAt(double x, double z) { return F.cell(at(rnd(x), rnd(z))); }
+	bool wallAt(double x, double z);
+	void pause(bool on);
+
+private:
+	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Soul> souls; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
+	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int got = 0, tideN = 0; bool mouseUsed = false; double mouseX = .5, mouseY = .5;
+	std::string cardA, cardB, laterA, laterB; std::vector<Button> buttons; int focus = 0; int labTheme = 0, labRule = 0, labGoal = 0, labLayout = 0;
+
+	double rand() { return rng.next(); }
+	bool stand(double x, double z, double r = .26);
+	bool has(Rule r) const { return F.spec.has(r); }
+	double groundH(double x, double z) { const Cell* c = cellAt(x, z); return c ? c->h : 0; }
+	bool lit(const Actor& f) const;
+	Actor* boss();
+	void field();
+	void burst(double x, double y, double z, u32 c, int n = 10, double sp = 3.5);
+	void kick(double s, double h) { shake = std::max(shake, s); stop = std::max(stop, h); }
+	void hitFoe(Actor& f, int dmg, double dx, double dz, double knock);
+	void kill(Actor& f);
+	void dropped(Actor& f);
+	bool hurt(int n, const std::string& why);
+	double aim();
+	void shoot(double x, double z, double dir, double sp, Shot s);
+	void moveDir(double& x, double& z) const;
+	void player(double dt);
+	void foe(Actor& f, double dt);
+	void strike(Actor& f, double d, double face);
+	void bossPick(Actor& f);
+	void world(double dt);
+	void enter();
+	void finish(bool boss);
+	void record(bool w);
+	void die();
+	void endScreen(bool w);
+	void setHero(Cls c);
+	void say(const std::string& a, const std::string& b) { cardA = a; cardB = b; cardT = b.empty() ? 1.5 : 3.3; }
+	int foeFrame(const Actor& f) const;
+	int heroFrame() const;
+	void telegraph(const Actor& f);
+	void drawEffect(Effect& e, double dt);
+	void drawMotes(double dt);
+	// grensesnitt
+	void layout();
+	void ui(double dt);
+	void press(int id, int dir = 1);
+	void navigate();
+	void panel(int x, int y, int w, int h, u32 stone, u32 hi, u32 lo);
+	void drawButton(const Button& b, bool hot);
+	void hud();
+	void again();
+};
+}

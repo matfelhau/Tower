@@ -1,0 +1,228 @@
+#include "TowerGameMode.h"
+
+#include "CanvasItem.h"
+#include "Core/TowerCore.h"
+#include "Engine/Canvas.h"
+#include "Engine/Texture2D.h"
+#include "HAL/PlatformTime.h"
+#include "InputCoreTypes.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "TextureResource.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogTower, Log, All);
+
+// ---------------------------------------------------------------- lyd
+bool UTowerSynth::Init(int32& InSampleRate)
+{
+	NumChannels = 2;
+	Rate = InSampleRate;
+	return true;
+}
+
+int32 UTowerSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
+{
+	if (Game.IsValid())
+	{
+		Game->audio.render(OutAudio, NumSamples / NumChannels, NumChannels, Rate);
+	}
+	else
+	{
+		FMemory::Memzero(OutAudio, NumSamples * sizeof(float));
+	}
+	return NumSamples;
+}
+
+// ---------------------------------------------------------------- styring og bilde
+ATowerController::ATowerController()
+{
+	bShowMouseCursor = true;
+	DefaultMouseCursor = EMouseCursor::Crosshairs;
+	Synth = CreateDefaultSubobject<UTowerSynth>(TEXT("Synth"));
+	Synth->bAutoActivate = false;
+	Synth->bAllowSpatialization = false;
+}
+
+FString ATowerController::SavePath() const
+{
+	return FPaths::ProjectSavedDir() / TEXT("tower-save.txt");
+}
+
+void ATowerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	FInputModeGameAndUI Mode;
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(Mode);
+
+	const FString DataPath = FPaths::ProjectContentDir() / TEXT("Tower/tower.bin");
+	TArray<uint8> Data;
+	if (!FFileHelper::LoadFileToArray(Data, *DataPath))
+	{
+		UE_LOG(LogTower, Error, TEXT("Fant ikke %s"), *DataPath);
+		return;
+	}
+
+	FTowerGamePtr NewGame = MakeShared<tower::Game, ESPMode::ThreadSafe>();
+	FString Saved;
+	if (FFileHelper::LoadFileToString(Saved, *SavePath()))
+	{
+		NewGame->save.read(TCHAR_TO_UTF8(*Saved));
+	}
+	if (!NewGame->init(Data.GetData(), static_cast<size_t>(Data.Num()), FPlatformTime::Cycles()))
+	{
+		UE_LOG(LogTower, Error, TEXT("Kunne ikke lese %s"), *DataPath);
+		return;
+	}
+	Game = NewGame;
+	Synth->Game = NewGame;
+	Synth->Start();
+	UE_LOG(LogTower, Display, TEXT("Tårnet er klart"));
+}
+
+void ATowerController::EndPlay(const EEndPlayReason::Type Reason)
+{
+	Store();
+	Synth->Stop();
+	Super::EndPlay(Reason);
+}
+
+void ATowerController::Store()
+{
+	if (Game.IsValid())
+	{
+		Game->saveDirty = false;
+		FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Game->save.write().c_str())), *SavePath(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	}
+}
+
+void ATowerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+
+	int32 Width = 0, Height = 0;
+	GetViewportSize(Width, Height);
+	if (!Game.IsValid() || Width < 1 || Height < 1)
+	{
+		return;
+	}
+	Game->resize(Width, Height);
+
+	auto Held = [this](const FKey& A, const FKey& B) { return IsInputKeyDown(A) || IsInputKeyDown(B); };
+	auto Hit = [this](std::initializer_list<FKey> Keys)
+	{
+		for (const FKey& Key : Keys)
+		{
+			if (WasInputKeyJustPressed(Key)) { return true; }
+		}
+		return false;
+	};
+
+	tower::Input In;
+	const double PadX = GetInputAnalogKeyState(EKeys::Gamepad_LeftX), PadY = GetInputAnalogKeyState(EKeys::Gamepad_LeftY);
+	const bool bPadAttack = IsInputKeyDown(EKeys::Gamepad_FaceButton_Left);
+	In.moveX = PadX + Held(EKeys::D, EKeys::Right) - Held(EKeys::A, EKeys::Left);
+	In.moveY = PadY + Held(EKeys::W, EKeys::Up) - Held(EKeys::S, EKeys::Down);
+	In.attack = IsInputKeyDown(EKeys::SpaceBar) || bPadAttack;
+	In.attackByMouse = IsInputKeyDown(EKeys::LeftMouseButton);
+	In.dash = Hit({EKeys::LeftShift, EKeys::RightShift, EKeys::RightMouseButton, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_RightShoulder});
+	In.pause = Hit({EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right});
+	In.up = Hit({EKeys::W, EKeys::Up, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up});
+	In.down = Hit({EKeys::S, EKeys::Down, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down});
+	In.left = Hit({EKeys::A, EKeys::Left, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left});
+	In.right = Hit({EKeys::D, EKeys::Right, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftStick_Right});
+	In.accept = Hit({EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom});
+	In.back = Hit({EKeys::Escape, EKeys::BackSpace, EKeys::Gamepad_FaceButton_Right});
+	In.click = Hit({EKeys::LeftMouseButton});
+	In.usesPad = bPadAttack || FMath::Abs(PadX) + FMath::Abs(PadY) > 0.3;
+
+	// Musen måles i spillets egne piksler, for bildet kan stikke noen piksler utenfor vinduet.
+	float MouseX = 0, MouseY = 0;
+	if (GetMousePosition(MouseX, MouseY))
+	{
+		In.mouseMoved = LastMouseX >= 0 && (MouseX != LastMouseX || MouseY != LastMouseY);
+		LastMouseX = MouseX;
+		LastMouseY = MouseY;
+	}
+	In.mouseX = FMath::Max(LastMouseX, 0.) / Width;
+	In.mouseY = FMath::Max(LastMouseY, 0.) / Height;
+
+	const bool bFocus = FApp::HasFocus();
+	if (bHadFocus && !bFocus)
+	{
+		Game->pause(true);
+	}
+	bHadFocus = bFocus;
+
+	Game->tick(DeltaTime, In);
+	if (Game->saveDirty)
+	{
+		Store();
+	}
+	Upload(Picture, Game->R.VW, Game->R.VH, Game->R.FB.data());
+	Upload(Overlay, Game->U.W, Game->U.H, Game->U.px.data());
+	if (Game->quit)
+	{
+		UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	}
+}
+
+void ATowerController::Upload(TObjectPtr<UTexture2D>& Texture, int32 Width, int32 Height, const uint32* Pixels)
+{
+	if (!Texture || Texture->GetSizeX() != Width || Texture->GetSizeY() != Height)
+	{
+		Texture = UTexture2D::CreateTransient(Width, Height, PF_B8G8R8A8);
+		Texture->Filter = TF_Nearest;
+		Texture->SRGB = true;
+		Texture->NeverStream = true;
+		Texture->UpdateResource();
+	}
+	// Tegnetråden leser bufferen senere, så hvert bilde får sin egen og frigjør den etterpå. Rødt og blått bytter plass.
+	const int32 Count = Width * Height;
+	uint32* Buffer = static_cast<uint32*>(FMemory::Malloc(Count * sizeof(uint32)));
+	for (int32 i = 0; i < Count; i++)
+	{
+		const uint32 C = Pixels[i];
+		Buffer[i] = (C & 0xff00ff00u) | (C & 0xffu) << 16 | (C >> 16 & 0xffu);
+	}
+	FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Width, Height);
+	Texture->UpdateTextureRegions(0, 1, Region, Width * sizeof(uint32), sizeof(uint32), reinterpret_cast<uint8*>(Buffer),
+		[](uint8* Source, const FUpdateTextureRegion2D* Regions)
+		{
+			FMemory::Free(Source);
+			delete Regions;
+		});
+}
+
+// ---------------------------------------------------------------- visning
+void ATowerHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	const ATowerController* Owner = Cast<ATowerController>(PlayerOwner);
+	if (!Canvas || !Owner || !Owner->Game.IsValid())
+	{
+		return;
+	}
+	auto Draw = [this](const UTexture2D* Texture, int32 Scale, ESimpleElementBlendMode Blend)
+	{
+		if (Texture && Texture->GetResource())
+		{
+			FCanvasTileItem Tile(FVector2D::ZeroVector, Texture->GetResource(), FVector2D(Texture->GetSizeX() * Scale, Texture->GetSizeY() * Scale), FLinearColor::White);
+			Tile.BlendMode = Blend;
+			Canvas->DrawItem(Tile);
+		}
+	};
+	Draw(Owner->Picture, Owner->Game->scale(), SE_BLEND_Opaque);
+	Draw(Owner->Overlay, Owner->Game->uiScale(), SE_BLEND_Translucent);
+}
+
+ATowerGameMode::ATowerGameMode()
+{
+	PlayerControllerClass = ATowerController::StaticClass();
+	HUDClass = ATowerHUD::StaticClass();
+	DefaultPawnClass = nullptr;
+}

@@ -1,0 +1,47 @@
+"""Pakker figurer, fliser, farger og skrift fra assets/ til unreal/Content/Tower/tower.bin, som C++-kjernen leser."""
+import base64, io, json, os, re, struct
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+SHEETS = ['warrior', 'wizard', 'hunter', 'skjelett', 'vokter', 'druknet', 'bueskytter', 'gjenferd', 'klokkeren', 'm_warrior', 'm_wizard', 'm_hunter', 'portrett', 'tex', 'props']
+THEMES = ['krypt', 'druknet', 'kapell', 'galleri', 'klokke']
+out = io.BytesIO()
+def w(f, *a): out.write(struct.pack('<' + f, *a))
+def name(s): b = s.encode(); w('B', len(b)); out.write(b)
+def rle(a):
+    """PackBits: n<128 = n+1 rå byte, ellers gjentas neste byte n-125 ganger."""
+    a = a.reshape(-1); cut = np.flatnonzero(np.diff(a)) + 1; st = np.r_[0, cut]; ln = np.diff(np.r_[st, a.size]); o = bytearray(); raw = bytearray()
+    def flush():
+        for i in range(0, len(raw), 128): p = raw[i:i + 128]; o.append(len(p) - 1); o.extend(p)
+        raw.clear()
+    for v, n in zip(a[st].tolist(), ln.tolist()):
+        if n < 3: raw.extend([v] * n); continue
+        flush()
+        while n >= 3: k = min(n, 130); o.append(k + 125); o.append(v); n -= k
+        raw.extend([v] * n)
+    flush(); return bytes(o)
+def load(n):
+    s = open(f'{ROOT}/assets/{n}.js').read(); i = s.index('=', s.index('||{})')); e = s.find(';\nASSETS'); e = s.rindex(';') if e < 0 else e
+    m = re.search(r"base64,([^']+)'", s); return json.loads(s[i + 1:e]), m and np.asarray(Image.open(io.BytesIO(base64.b64decode(m[1]))).convert('RGB'))
+out.write(b'TWR1')
+pal, _ = load('palette'); w('H', len(pal))
+for k, v in pal.items():
+    name(k); w('B', len(v)); [w('I', (c | 0xff000000) & 0xffffffff) for c in v]
+w('H', len(SHEETS))
+for n in SHEETS:
+    o, im = load(n); fr = o.get('f', {}); names = list(fr) if isinstance(fr, dict) else []
+    if n == 'tex': assert o['k'] == THEMES
+    name(n); w('HH', im.shape[1], im.shape[0]); fr = [fr[k] for k in names] if names else (fr or []); w('H', len(fr)); [w('6h', *f) for f in fr]
+    w('H', len(names)); [name(k) for k in names]
+    an = o.get('a', {}); w('H', len(an)); [(name(k), w('HHH', *v)) for k, v in an.items()]
+    fl = o.get('fl', {}); w('H', len(fl)); [(name(k), w('H', len(v)), [w('4f', *q) for q in v]) for k, v in fl.items()]
+    for c in range(3): b = rle(im[..., c]); w('I', len(b)); out.write(b)
+# Skrift: Jersey 10 i sin egen størrelse, én bit per piksel. Forstørres 20 ganger og leses av midt i hver piksel.
+# Bokstav = kode, bredde, fremdrift, venstre kant, 20 rader. Rad 4 er toppen av store bokstaver, rad 13 er grunnlinjen.
+ft = ImageFont.truetype(f'{ROOT}/tools/pixel/j.ttf', 1120 / 60 * 20); G = []
+for code in list(range(32, 127)) + list(range(0xa1, 0x100)) + [0x2013]:
+    im = Image.new('L', (480, 400)); ImageDraw.Draw(im).text((80, 280), chr(code), font=ft, fill=255, anchor='ls'); a = np.asarray(im)[10::20, 10::20] > 127
+    xs = np.flatnonzero(a.any(0)); x0, x1 = (xs[0], xs[-1] + 1) if xs.size else (4, 4)
+    G.append((code, x1 - x0, round(ft.getlength(chr(code)) / 20), x0 - 4, [sum(1 << i for i in range(x1 - x0) if a[y, x0 + i]) for y in range(20)]))
+w('H', len(G)); [(w('HBBb', c, wd, ad, l), w('20H', *r)) for c, wd, ad, l, r in G]
+p = f'{ROOT}/unreal/Content/Tower/tower.bin'; os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(out.getvalue()); print(len(out.getvalue()) // 1024, 'kB', len(G), 'tegn')

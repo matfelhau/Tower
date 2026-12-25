@@ -1,0 +1,9 @@
+unreal/Binaries/
+unreal/Intermediate/
+unreal/Saved/
+unreal/DerivedDataCache/
+unreal/.vs/
+unreal/*.sln
+unreal/*.vsconfig
+unreal/Packaged/
+__pycache__/

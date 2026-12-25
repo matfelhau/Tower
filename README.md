@@ -1,10 +1,10 @@
 # Det våkne tårnet
 
-Isometrisk roguelite i detaljert pixel art, i et mystisk dødstårn. Dette er en **nettleserprototype** for å teste kamp, klasser og etasjer før spillet bygges i Unreal Engine.
+Isometrisk roguelite i detaljert pixel art, i et mystisk dødstårn. Repoet har to utgaver: spillet i **Unreal Engine** ([unreal/](unreal/README.md)), som skal til Steam, og **nettleserprototypen**, der nye ideer kan prøves raskt.
 
 ![Startklassene](docs/klasser.png)
 
-## Spill
+## Spill i nettleseren
 
 Åpne `index.html` i en nettleser. Ingenting må installeres.
 
