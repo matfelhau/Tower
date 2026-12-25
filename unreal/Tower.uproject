@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "",
+	"EngineAssociation": "5.9",
 	"Category": "",
 	"Description": "Det våkne tårnet: isometrisk roguelite i pixel art",
 	"Modules": [

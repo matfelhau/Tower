@@ -202,8 +202,8 @@ void ATowerController::Upload(TObjectPtr<UTexture2D>& Texture, int32 Width, int3
 void ATowerHUD::DrawHUD()
 {
 	Super::DrawHUD();
-	const ATowerController* Owner = Cast<ATowerController>(PlayerOwner);
-	if (!Canvas || !Owner || !Owner->Game.IsValid())
+	const ATowerController* Controller = Cast<ATowerController>(PlayerOwner);
+	if (!Canvas || !Controller || !Controller->Game.IsValid())
 	{
 		return;
 	}
@@ -216,8 +216,8 @@ void ATowerHUD::DrawHUD()
 			Canvas->DrawItem(Tile);
 		}
 	};
-	Draw(Owner->Picture, Owner->Game->scale(), SE_BLEND_Opaque);
-	Draw(Owner->Overlay, Owner->Game->uiScale(), SE_BLEND_Translucent);
+	Draw(Controller->Picture, Controller->Game->scale(), SE_BLEND_Opaque);
+	Draw(Controller->Overlay, Controller->Game->uiScale(), SE_BLEND_Translucent);
 }
 
 ATowerGameMode::ATowerGameMode()
