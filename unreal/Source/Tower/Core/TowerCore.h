@@ -288,7 +288,7 @@ class Game
 {
 public:
 	Assets assets; Renderer R; Canvas U; Audio audio; Save save; Mode mode = Mode::Menu; Floor F; Player p; Run run; std::deque<Actor> foes;
-	bool quit = false, saveDirty = false; bool useBot = false; double botX = 0, botZ = 0; std::vector<int> dist;
+	bool quit = false, saveDirty = false; /** Viser glør rundt kanten, så det synes at vinduet er en testkjøring. */ bool testRing = false; double ringT = 0; bool useBot = false; double botX = 0, botZ = 0; std::vector<int> dist;
 	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
@@ -352,7 +352,7 @@ private:
 	void drawMotes(double dt);
 	// grensesnitt
 	void layout();
-	void ui(double dt);
+	void drawTestRing(double dt); void ui(double dt);
 	void press(int id, int dir = 1);
 	void navigate();
 	void panel(int x, int y, int w, int h, u32 stone, u32 hi, u32 lo);

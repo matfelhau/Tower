@@ -8,7 +8,9 @@
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "TextureResource.h"
 
@@ -45,9 +47,15 @@ ATowerController::ATowerController()
 	Synth->bAllowSpatialization = false;
 }
 
+/** Testkjøringer startes med -TowerTest. De får glør rundt kanten og en egen lagringsfil. */
+static bool IsTestRun()
+{
+	return FParse::Param(FCommandLine::Get(), TEXT("TowerTest"));
+}
+
 FString ATowerController::SavePath() const
 {
-	return FPaths::ProjectSavedDir() / TEXT("tower-save.txt");
+	return FPaths::ProjectSavedDir() / (IsTestRun() ? TEXT("tower-save-test.txt") : TEXT("tower-save.txt"));
 }
 
 void ATowerController::BeginPlay()
@@ -78,6 +86,7 @@ void ATowerController::BeginPlay()
 		UE_LOG(LogTower, Error, TEXT("Kunne ikke lese %s"), *DataPath);
 		return;
 	}
+	NewGame->testRing = IsTestRun();
 	Game = NewGame;
 	Synth->Game = NewGame;
 	Synth->Start();

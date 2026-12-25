@@ -20,6 +20,8 @@ Bygget med Unreal Engine 5.9. Krever Visual Studio med «Game development with C
 - `Content/Tower/tower.bin` er figurer, fliser og skrift. Lag den på nytt med `python3 tools/unreal/pack.py` etter endringer i `assets/`.
 - Lagring og statistikk ligger i `Saved/tower-save.txt`.
 
+Start med `-TowerTest` for å vise at kjøringen er en test: vinduet får glør rundt kanten, og fremgangen lagres i `Saved/tower-save-test.txt` i stedet for din egen fil.
+
 Alt i spillet er kode og data, så prosjektet har ingen baner eller Blueprints å redigere i editoren.
 
 ## Test uten Unreal

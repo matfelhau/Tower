@@ -262,7 +262,28 @@ void Game::hud()
 	}
 }
 
-void Game::ui(double)
+void Game::drawTestRing(double dt)
+{
+	ringT += dt;
+	const u32 ramp[] = {hexColor("#7a2417"), hexColor("#cc5526"), hexColor("#f0a03c"), hexColor("#ffe9a8")};
+	const int B = 3, step = static_cast<int>(ringT * 9);
+	// Hver blokk langs kanten får en egen høyde, som skifter litt i utakt med naboene.
+	auto height = [&](int i) { const u32 h = static_cast<u32>(i * 7 + (step + i * 5) / 3) * 2654435761u; return 2 + static_cast<int>((h >> 28) & 3); };
+	auto side = [&](int length, int seed, auto put)
+	{
+		for (int i = 0; i * B < length; i++)
+		{
+			const int h = height(i + seed);
+			for (int k = 0; k < h; k++) put(i * B, k * B, ramp[std::max(0, 3 - k - (h < 4 ? 1 : 0))]);
+		}
+	};
+	side(U.W, 0, [&](int a, int d, u32 c) { U.rect(a, d, B, B, c); });
+	side(U.W, 900, [&](int a, int d, u32 c) { U.rect(a, U.H - B - d, B, B, c); });
+	side(U.H, 1800, [&](int a, int d, u32 c) { U.rect(d, a, B, B, c); });
+	side(U.H, 2700, [&](int a, int d, u32 c) { U.rect(U.W - B - d, a, B, B, c); });
+}
+
+void Game::ui(double dt)
 {
 	U.clear();
 	layout();
@@ -318,5 +339,6 @@ void Game::ui(double)
 		int y = top + 46;
 		for (const std::string& l : U.wrap(cardB, 380)) { center(y, l, Text); y += LineH + 2; }
 	}
+	if (testRing) drawTestRing(dt);
 }
 }
