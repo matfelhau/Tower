@@ -7,3 +7,5 @@ unreal/*.sln
 unreal/*.vsconfig
 unreal/Packaged/
 __pycache__/
+unreal/Build/
+Bygg/
