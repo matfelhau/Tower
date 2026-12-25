@@ -12,11 +12,11 @@ def blade(h,dr,up,L=1.05,w=.055):
         q=(p-h)@M;return np.where(abs(q[:,0])<.014,-.28,np.where(q[:,0]>0,.22,.0))
     e=lambda a,b,c:h+sd*a+dr*b+up*c
     return [(bl,'steel',dict(tex=btex,sp=1.,g=50)),(cap(e(-.17,.09,0),e(.17,.09,0),.026,.026),'gold',dict(sp=.6,g=51)),(cap(e(0,-.13,0),e(0,.08,0),.024),'leather',dict(g=52,tex=lambda p,n:np.where(((p-h)@M)[:,1]%.05<.02,-.2,.1))),(ell(e(0,-.16,0),(.042,)*3),'gold',dict(sp=.8,g=53)),(ell(e(.17,.09,0),(.035,)*3),'gold',dict(g=51)),(ell(e(-.17,.09,0),(.035,)*3),'gold',dict(g=51))]
-def warrior(t=0,walk=0,sw=None,breath=0):
+def warrior(t=0,walk=0,sw=None,breath=0,mode=0):
     """Riktige proporsjoner (ca. fem hoder), slitt plate, revet kappe. sw: hugg 0..1"""
     s=np.sin(t);b=breath*.012;P=[]
     lean=.06; hip=np.array([0,.84,0.]);tw=0.;crouch=0
-    if sw is not None: tw=np.interp(sw,[0,.3,.5,1],[0,.75,-.75,0]);crouch=np.interp(sw,[0,.3,.5,1],[0,.03,.1,0])
+    if sw is not None: tw=np.interp(sw,[0,.3,.5,1],[[0,.75,-.75,0],[0,-.75,.7,0],[0,.35,-.2,0]][mode]);crouch=np.interp(sw,[0,.3,.5,1],[[0,.03,.1,0],[0,.03,.08,0],[0,-.03,.22,0]][mode])
     hip[1]-=crouch;T=ry(tw)
     up=lambda x,y,z:(T@np.array([x,0,z]))+np.array([0,y-crouch+b,lean*(y-.8)])
     # bein
@@ -51,7 +51,9 @@ def warrior(t=0,walk=0,sw=None,breath=0):
     if sw is None: hR=up(-.34,.93+.02*s*walk,.17-s*.1*walk);dr=np.array([-.22,.93,.22]);nr=(1,0,.4)
     else:
         a=np.interp(sw,[0,.12,.3,.42,.55,.8,1],[0,-1.2,-2.0,-.2,1.75,1.9,0]);k=np.interp(sw,[0,.2,.3,.6,.85,1],[0,1,1,1,.7,0]);y=np.interp(sw,[0,.3,.45,.6,1],[.93,1.45,1.18,.92,.93])
-        v=np.array([np.sin(a)*.46,0,np.cos(a)*.46]);hR=(1-k)*up(-.34,.93,.17)+k*np.array([v[0]-.06,y,v[2]*.95+.04]);dy=np.interp(sw,[0,.3,.45,.6,1],[.93,.75,.0,-.12,.93]);dr=(1-k)*np.array([-.22,.93,.22])+k*np.array([np.sin(a),dy,np.cos(a)]);nr=(.1,1,.1) if k>.5 else(1,0,.4)
+        if mode==1:a=-a*.95+.1
+        if mode==2:a=np.interp(sw,[0,1],[-.25,.1]);y=np.interp(sw,[0,.3,.45,.6,1],[.93,1.82,1.2,.72,.93])
+        v=np.array([np.sin(a)*.46,0,np.cos(a)*.46]);hR=(1-k)*up(-.34,.93,.17)+k*np.array([v[0]-.06,y,v[2]*.95+.04]);dy=np.interp(sw,[0,.3,.45,.6,1],[[.93,.75,.0,-.12,.93],[.93,.5,.0,-.1,.93],[.93,1.6,.5,-.45,.93]][mode]);dr=(1-k)*np.array([-.22,.93,.22])+k*np.array([np.sin(a),dy,np.cos(a)]);nr=(.1,1,.1) if k>.5 else(1,0,.4)
     hL=up(.31,1.0,.22+s*.08*walk)
     for sd,sh,h in((-1,shR,hR),(1,shL,hL)):
         el,ha=two(sh,h,.27,.27,(sd*.8,-.5,-.6))

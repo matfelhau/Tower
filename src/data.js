@@ -2,7 +2,7 @@
 const CLASSES = {
   warrior:{ name:'Warrior', weapon:'Sverd', text:'Tåler mest. Hvert tredje hugg slår fienden bakover, gjerne utfor kanten.', hp:6, speed:4.1, cool:.36, kind:'hugg', dmg:1, heavy:2, reach:1.9, arc:1.15, knock:4.5, heavyKnock:10, color:'#ff5a3c' },
   wizard: { name:'Wizard', weapon:'Stav', text:'Skjør og treg, men kulene eksploderer og treffer flere.', hp:5, speed:3.9, cool:.66, kind:'skudd', dmg:2, splash:1.4, splashDmg:1, shot:8.5, range:9, knock:4, color:'#58d8ff' },
-  hunter: { name:'Hunter', weapon:'Bue', text:'Raskest. Pilene går langt og rett gjennom den første fienden.', hp:5, speed:4.6, cool:.44, kind:'skudd', dmg:1, pierce:1, shot:16, range:12, knock:5, color:'#a8e05a' }
+  hunter: { name:'Hunter', weapon:'Bue', text:'Raskest. Pilene går langt og rett gjennom den første fienden.', hp:5, speed:4.6, cool:.38, kind:'skudd', dmg:1, pierce:1, shot:16, range:12, knock:5, color:'#a8e05a' }
 };
 const DASH = { length:3.3, time:.18, cool:.65 };
 const FOES = {

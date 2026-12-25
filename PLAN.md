@@ -2,12 +2,8 @@
 
 Forslag til rekkefølge. Ikke noe her er låst.
 
-## 0. Nytt uttrykk: detaljert pixel art
-3D-stilen er forkastet. Kampen, lovene og etasjegeneratoren beholdes, men alt du ser byttes ut.
-- Stilprøve: Warrior, skjelett og ett rom i krypten (`docs/pixelart`).
-- Etter godkjent stil: Wizard, Hunter, alle fiender og Klokkeren i åtte retninger.
-- Fliser, vegger og pynt til alle fem etasjene, så effekter, tekst og UI.
-- 480×270 piksler, skalert i hele trinn, så pikslene alltid er skarpe.
+## 0. Nytt uttrykk: detaljert pixel art (ferdig)
+Klasser, fiender, Klokkeren, fem etasjer, effekter og menyer er tegnet om. Neste løft her er flere animasjonsbilder per slag og flere varianter av pynt.
 
 ## 1. Finn ut om det er gøy (nettleser)
 - Spill 5 til 10 runder med hver klasse, og noter hva som er kjedelig, urettferdig eller uklart.

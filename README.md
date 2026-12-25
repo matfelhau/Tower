@@ -1,6 +1,6 @@
 # Det våkne tårnet
 
-Isometrisk roguelite i et mystisk dødstårn. Dette er en **nettleserprototype** for å teste kamp, klasser og etasjer før spillet bygges i Unreal Engine.
+Isometrisk roguelite i detaljert pixel art, i et mystisk dødstårn. Dette er en **nettleserprototype** for å teste kamp, klasser og etasjer før spillet bygges i Unreal Engine.
 
 ![Startklassene](docs/klasser.png)
 
@@ -34,12 +34,24 @@ En etasje = **tema + planløsning + romtyper + lov + mål + frø**. Samme frø g
 
 | Vil du legge til | Fil |
 |---|---|
-| Tema/biom, lov eller mål | `src/data.js` (pynt til temaet i `DECOR` i `src/art.js`, oppførsel i `src/game.js`) |
+| Tema/biom, lov eller mål | `src/data.js` (farger og lys i `LOOK` i `src/render.js`, fliser og pynt i `tools/pixel/env.py`, oppførsel i `src/game.js`) |
 | Romtype eller planløsning | `ROOMS` og `LAYOUTS` i `src/gen.js` |
 | Klasse eller fiende, tallverdier | `src/data.js` |
-| Modeller | `src/heroes.js` og `src/art.js` |
+| Figurer og animasjoner | `tools/pixel/chars.py` og `tools/pixel/cast.py` |
 
-`models/*.glb` er de tre hovedpersonene som statiske modeller uten skjelettrigg. Fargene ligger i hjørnepunktene, så materialet må lese *Vertex Color*.
+## Grafikken
+
+Alt er tegnet i ekte piksler: 48×24 per flis, faste fargeramper og en konturlinje på én piksel. Bildet forstørres bare i hele trinn. `src/render.js` legger på lys, vann og mørke med de samme fargene.
+
+Figurene kommer fra `tools/pixel` (Python med numpy og Pillow). Lag dem på nytt slik:
+
+```
+cd tools/pixel
+python3 export.py            # alle figurer, eller f.eks. export.py warrior
+python3 env.py               # gulv, vegger og pynt
+```
+
+Skriften er Jersey 10 (SIL Open Font License).
 
 ## Plan
 

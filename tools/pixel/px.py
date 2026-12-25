@@ -15,8 +15,15 @@ RAMPS={k:ramp(v) for k,v in dict(
  bone='#1a1118 #33242a #564039 #7f6450 #a78a69 #cdb388 #e8d7ac #fbf3d6',
  dark='#07050b #0c0911 #14101a #1e1824 #2a2230',
  moss='#0f1512 #1a251a #2a3a22 #40542b #5f7437 #86944a',
- eye='#ff7a2a #ffb84a #fff0a0', soul='#0a1a24 #0d3340 #12586a #1d8c8f #3cc4ae #8df0cc #e4fff0', fire='#7a1a12 #c23a14 #f0761e #ffb63a #ffe88a #fffbe0', wood='#140b0f #26151a #3f2420 #5c3828 #7d5135 #a07048 #c2955f',
- blood='#12040a #22060e #3a0812 #560d18 #74141c').items()}
+ blue='#0a0a1c #141632 #1f2652 #2c3c78 #3d5aa0 #5a83c2 #8bb4dc #c4e2f0', green='#0a120f #13221a #1e3725 #2d5230 #44713a #668f45 #94b05c #c8d488',
+ skin='#1c0e12 #3c1f20 #6b3a30 #9c6045 #c98a60 #e6b688 #f7dcb4', hair='#26202a #4a4450 #77717a #a5a09f #cfcabd #eeeadb #fffdf2', purple='#120a1a #22122f #3a1d4a #5a2d68 #7f4488 #a868a4 #d29ac0',
+ drown='#0a1614 #12282a #1d4240 #2f6259 #4c8570 #78a886 #aecb9e #e0ecc0', ghost='#141830 #252c52 #3d4a7c #5f72a8 #8a9fcc #b6c8e6 #dfeaf8 #ffffff', rust='#120b10 #2a171a #472522 #6b3829 #905030 #b47044 #d69a68',
+ crim='#0d0409 #1c0710 #330b18 #521020 #741827 #992a2f #c0503f', bronze='#160d12 #2f1a18 #52301f #7c4c26 #a87035 #cf9a4c #ecc97a #fff0b8', arc='#0e2a4a #175a8a #28a0c8 #6ae0ee #c4fbff #ffffff', slime='#3a5a10 #7aa81c #c4e83c #f2ff9a', eye='#ff7a2a #ffb84a #fff0a0', soul='#0a1a24 #0d3340 #12586a #1d8c8f #3cc4ae #8df0cc #e4fff0', fg='#1c4a14 #3f8a1c #8ac42c #d2ee58 #f6ffb0 #ffffff', fr='#4a0a10 #9a1414 #e03018 #ff6a28 #ffb068 #ffe8c8', fire='#7a1a12 #c23a14 #f0761e #ffb63a #ffe88a #fffbe0', wood='#140b0f #26151a #3f2420 #5c3828 #7d5135 #a07048 #c2955f',
+ f_d='#081416 #0f2426 #1a393a #285352 #3d716a #5c9284 #84b39d #b0d0b4 #dcead0', w_d='#071215 #0d2024 #163337 #224a4d #346765 #50877e #77a898 #a5c8ae #d5e4c8', alge='#0a1a14 #123022 #1d4a2e #30683a #4f8a44 #82ad54 #bccf74',
+ f_c='#0b0a1a #15142e #232248 #353463 #4c4a82 #6a68a2 #908fc0 #bab9da #e6e4f2', f_c2='#080714 #0e0d22 #171635 #22214b #312f64 #45437f #615f9c #8583b8 #b2b0d6', w_c='#090817 #121128 #1e1d40 #2f2d5a #454277 #615e94 #8582b0 #afacca #dcd9e8', glasb='#0d1f58 #1d46a4 #3f86e0 #92cdf8 #e6f8ff', glasr='#4a0f38 #962058 #dc4c78 #f8a0a4 #ffe8dc', glasg='#6a3a10 #b87420 #f0b840 #fbe68c #fffbe0',
+ f_g='#1f0f1c #3d2333 #6a4552 #94707a #b8979a #d3b8b2 #e8d6ca #f6ebdf #fffaf2', f_g2='#1c0c18 #381728 #60283e #8a4256 #ae6670 #cb9092 #e2b9b3 #f2d9d0 #fff2ea', w_g='#1a0a17 #331426 #571f3a #7c3350 #9d4f66 #ba7480 #d3a09f #e8c8c0 #f8e9de',
+ f_b='#0c080a #1a1114 #2b1d20 #40302f #58443f #756058 #968074 #b7a595 #d8cbb8', w_b='#0b0507 #190b0e #2c1216 #451c20 #622a2b #82403a #a35e4e #c38768 #e2b88e', iron='#08080b #131318 #212229 #34363e #4c4f58 #6b6f77 #92969a #bfc1be',
+ rose='#2a0716 #5a0f2a #951f3c #cc3f50 #ee7a74 #ffc0a8', petrol='#07181e #0d2c34 #164750 #23686c #3c8f88 #74bba8', blood='#12040a #22060e #3a0812 #560d18 #74141c').items()}
 MN=list(RAMPS); MI={k:i for i,k in enumerate(MN)}
 BAY=np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])/16-.47
 # --- SDF ---
