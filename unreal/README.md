@@ -11,16 +11,17 @@ Bygget med Unreal Engine 5.9. Krever Visual Studio med «Game development with C
 | Gå | WASD eller piler | Venstre spak |
 | Angrip | Venstre museknapp eller mellomrom | X |
 | Rull | Shift eller høyre museknapp | A |
-| Pause | Esc eller P | Start |
+| Kart og pause | Tab, M, Esc eller P | Start eller Back |
 
 ## Oppbygging
 
 - `Source/Tower/Core/` er selve spillet i vanlig C++, uten Unreal: `Data.cpp` (tallverdier), `Gen.cpp` (etasjer), `Game.cpp` (kamp og lover), `Render.cpp` (pikselmotor), `Ui.cpp` (menyer) og `Audio.cpp` (lyd).
 - `Source/Tower/TowerGameMode.*` er Unreal-laget. Det gir inn styring og tid, og viser bildet og spiller lyden som kommer ut.
-- `Content/Tower/tower.bin` er figurer, fliser og skrift. Lag den på nytt med `python3 tools/unreal/pack.py` etter endringer i `assets/`.
+- `Content/Tower/tower.bin` er figurer, fliser, skrift og lyd. Lag den på nytt med `python3 tools/unreal/pack.py` etter endringer i `assets/`.
+- Figurene lages av `tools/pixel/export.py`, og lydene av `tools/sound/build.py` fra frie opptak (kilder i `tools/sound/src/CREDITS.md`).
 - Lagring og statistikk ligger i `Saved/tower-save.txt`.
 
-Start med `-TowerTest` for å vise at kjøringen er en test: vinduet får glør rundt kanten, og fremgangen lagres i `Saved/tower-save-test.txt` i stedet for din egen fil.
+Start med `-TowerTest` i testkjøringer. Fremgangen lagres da i `Saved/tower-save-test.txt` i stedet for din egen fil.
 
 Alt i spillet er kode og data, så prosjektet har ingen baner eller Blueprints å redigere i editoren.
 

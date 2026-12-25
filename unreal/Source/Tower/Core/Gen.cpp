@@ -279,7 +279,7 @@ std::vector<FloorSpec> planRun(u32 seed, int loop)
 {
 	Rng r(seed);
 	std::vector<Theme> t = r.shuffle(std::vector<Theme>{Theme::Krypt, Theme::Druknet, Theme::Kapell, Theme::Galleri});
-	const std::vector<Rule> mixed = r.shuffle(std::vector<Rule>{Rule::Gjenreis, Rule::Tidevann, Rule::Morke, Rule::Rasgulv});
+	const std::vector<Rule> mixed = r.shuffle(std::vector<Rule>{Rule::Gjenreis, Rule::Tidevann, Rule::Morke, Rule::Speil});
 	t.push_back(Theme::Klokke);
 	std::vector<FloorSpec> plan;
 	for (size_t i = 0; i < t.size(); i++)

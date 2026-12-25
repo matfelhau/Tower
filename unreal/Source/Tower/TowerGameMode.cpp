@@ -41,13 +41,14 @@ int32 UTowerSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 ATowerController::ATowerController()
 {
 	bShowMouseCursor = true;
-	DefaultMouseCursor = EMouseCursor::Crosshairs;
+	DefaultMouseCursor = EMouseCursor::None; // spillet tegner sin egen peker
+	CurrentMouseCursor = EMouseCursor::None;
 	Synth = CreateDefaultSubobject<UTowerSynth>(TEXT("Synth"));
 	Synth->bAutoActivate = false;
 	Synth->bAllowSpatialization = false;
 }
 
-/** Testkjøringer startes med -TowerTest. De får glør rundt kanten og en egen lagringsfil. */
+/** Testkjøringer startes med -TowerTest. De får en egen lagringsfil, så fremgangen til den som spiller er i fred. */
 static bool IsTestRun()
 {
 	return FParse::Param(FCommandLine::Get(), TEXT("TowerTest"));
@@ -86,7 +87,6 @@ void ATowerController::BeginPlay()
 		UE_LOG(LogTower, Error, TEXT("Kunne ikke lese %s"), *DataPath);
 		return;
 	}
-	NewGame->testRing = IsTestRun();
 	Game = NewGame;
 	Synth->Game = NewGame;
 	Synth->Start();
@@ -140,6 +140,7 @@ void ATowerController::PlayerTick(float DeltaTime)
 	In.attackByMouse = IsInputKeyDown(EKeys::LeftMouseButton);
 	In.dash = Hit({EKeys::LeftShift, EKeys::RightShift, EKeys::RightMouseButton, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_RightShoulder});
 	In.pause = Hit({EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right});
+	In.map = Hit({EKeys::Tab, EKeys::M, EKeys::Gamepad_Special_Left});
 	In.up = Hit({EKeys::W, EKeys::Up, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up});
 	In.down = Hit({EKeys::S, EKeys::Down, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down});
 	In.left = Hit({EKeys::A, EKeys::Left, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left});
@@ -157,6 +158,7 @@ void ATowerController::PlayerTick(float DeltaTime)
 		LastMouseX = MouseX;
 		LastMouseY = MouseY;
 	}
+	In.hasMouse = LastMouseX >= 0;
 	In.mouseX = FMath::Max(LastMouseX, 0.) / Width;
 	In.mouseY = FMath::Max(LastMouseY, 0.) / Height;
 

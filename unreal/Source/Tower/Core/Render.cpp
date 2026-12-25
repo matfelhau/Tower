@@ -82,6 +82,14 @@ bool Assets::load(const u8* data, size_t size)
 		g.w = r.get<u8>(); g.adv = r.get<u8>(); g.left = r.get<std::int8_t>();
 		for (u16& v : g.rows) v = r.get<u16>();
 	}
+	sounds.assign(std::size(SfxNames), {});
+	for (int n = r.get<u16>(); n > 0 && r.ok; n--)
+	{
+		const std::string k = r.name();
+		std::vector<float> a(std::min<size_t>(r.get<u32>(), size));
+		for (float& v : a) v = static_cast<float>(r.get<std::int16_t>()) / 32768.f;
+		for (size_t i = 0; i < std::size(SfxNames); i++) if (k == SfxNames[i]) sounds[i].push_back(std::move(a));
+	}
 	return r.ok;
 }
 
@@ -121,13 +129,7 @@ void Renderer::size(int w, int h)
 {
 	VW = w; VH = h;
 	const size_t n = static_cast<size_t>(w * h);
-	FB.assign(n, Ink0); ZB.assign(n, Far); VG.assign(n, 0);
-	for (int y = 0; y < h; y++)
-		for (int x = 0; x < w; x++)
-		{
-			const double a = (static_cast<double>(x) / w - .5) * 2, b = (static_cast<double>(y) / h - .5) * 2;
-			VG[static_cast<size_t>(y * w + x)] = static_cast<float>(std::max(0., std::pow(std::fabs(a), 3.2) + std::pow(std::fabs(b), 3.2) - .35) * .75 + dither(x, y) * .5);
-		}
+	FB.assign(n, Ink0); ZB.assign(n, Far);
 }
 
 void Renderer::theme(Theme t)
@@ -243,7 +245,7 @@ void Renderer::boxTop(double x0, double x1, double z0, double z1, double y)
 		}
 }
 
-void Renderer::tile(const Cell& c, bool alone)
+void Renderer::tile(const Cell& c)
 {
 	const int i = c.i, j = c.j, X0 = (i - j) * 24, Y0 = (i + j - 1) * 12 - rnd(c.h * KY);
 	if (X0 + 24 < c0 || X0 - 24 >= c1 || Y0 >= r1 || Y0 + 110 < r0) return;
@@ -258,9 +260,7 @@ void Renderer::tile(const Cell& c, bool alone)
 		const double x = i - .5 + d.a, z = j - .5 + d.b, e = dither(X, Y) * .2;
 		put(X, Y, depth(x, c.h, z), tex->r[q], tex->g[q], x, c.h, z, 0, 1, 0, (wa && d.a + e < .28) || (wb && d.b + e < .28) ? .7 : 1, 0);
 	}
-	const Cell *a = alone ? nullptr : F->cell(at(i + 1, j)), *b = alone ? nullptr : F->cell(at(i, j + 1));
-	if (a && a->out) a = nullptr;
-	if (b && b->out) b = nullptr;
+	const Cell *a = F->cell(at(i + 1, j)), *b = F->cell(at(i, j + 1));
 	if (!a || a->h < c.h) faceX(i + .5, j - .5, j + .5, a ? a->h : -2.4, c.h);
 	if (!b || b->h < c.h) faceZ(j + .5, i - .5, i + .5, b ? b->h : -2.4, c.h);
 }
@@ -357,9 +357,9 @@ void Renderer::bake(double x0, double y0, double x1, double y1)
 		std::fill(WZ.begin() + p + c0, WZ.begin() + p + c1, Far);
 		std::fill(WL.begin() + p + c0, WL.begin() + p + c1, u8(0));
 	}
-	for (const Cell& c : F->cells) if (c.used && !c.out) tile(c, false);
+	for (const Cell& c : F->cells) if (c.used) tile(c);
 	for (const Wall& w : F->walls) wall(w);
-	for (const Prop& q : props) if (q.cell < 0 || !F->cells[static_cast<size_t>(q.cell)].out) prop(q);
+	for (const Prop& q : props) prop(q);
 }
 
 void Renderer::addLight(const Light& l)
@@ -367,31 +367,6 @@ void Renderer::addLight(const Light& l)
 	lights.push_back(l);
 	const int X = rnd((l.x - l.z) * 24), Y = rnd((l.x + l.z) * 12);
 	bake(X - l.r * 34 - 24, Y - l.r * 17 - 100, X + l.r * 34 + 24, Y + l.r * 17 + 90);
-}
-
-void Renderer::setCellOut(Cell& c, bool out)
-{
-	const int X = (c.i - c.j) * 24, Y = (c.i + c.j - 1) * 12;
-	if (out && !c.spr) grab(c);
-	c.out = out;
-	bake(X - 24, Y - 12, X + 24, Y + 100);
-}
-
-/** Tegner én flis for seg, så den kan falle. */
-void Renderer::grab(Cell& c)
-{
-	auto o = std::make_shared<TileSprite>();
-	o->x = (c.i - c.j) * 24 - 24; o->y = (c.i + c.j - 1) * 12 - 12;
-	const size_t n = 48 * 84;
-	std::vector<u32> cc(n, 0); std::vector<float> zz(n, Far); std::vector<u8> ll(n, 0);
-	std::swap(WC, cc); std::swap(WZ, zz); std::swap(WL, ll);
-	const std::array<int, 4> s = {WX, WY, WW, WHt};
-	WX = c0 = o->x; WY = r0 = o->y; WW = 48; WHt = 84; c1 = c0 + 48; r1 = r0 + 84;
-	tile(c, true);
-	WX = s[0]; WY = s[1]; WW = s[2]; WHt = s[3];
-	std::swap(WC, cc); std::swap(WZ, zz); std::swap(WL, ll);
-	o->c = std::move(cc); o->z = std::move(zz);
-	c.spr = o;
 }
 
 void Renderer::addProp(const std::string& n, double x, double y, double z, int cell)
@@ -454,12 +429,10 @@ void Renderer::build(Floor& floor)
 	for (const Decor& q : floor.decor)
 	{
 		const Cell& e = floor.cells[static_cast<size_t>(q.cell)];
-		if (floor.spec.has(Rule::Rasgulv) && !e.keep) continue;
 		addProp(id + "_d" + std::to_string(fl(q.v * 4)), e.i + q.x, e.h, e.j + q.z, q.cell);
 	}
 	if (!floor.theme().boss) addProp("port", floor.gate_().i, floor.gate_().h, floor.gate_().j, -1);
 	for (const int q : floor.lights) { const Cell& e = floor.cells[static_cast<size_t>(q)]; addProp("lys", e.i, e.h, e.j, -1); }
-	for (Cell& q : floor.cells) { q.out = false; q.spr = nullptr; }
 	bake(-1e9, -1e9, 1e9, 1e9);
 }
 
@@ -619,26 +592,6 @@ void Renderer::orb(double x, double y, double z, int r, const char* rn)
 		}
 }
 
-void Renderer::fallTile(const Cell& c, double dy)
-{
-	if (!c.spr) return;
-	const TileSprite& s = *c.spr;
-	const int d = rnd(std::min(dy, 4000.));
-	if (d > 124) return; // helt oppløst
-	for (int b = 0; b < 84; b++)
-		for (int a = 0; a < 48; a++)
-		{
-			const size_t k = static_cast<size_t>(b * 48 + a);
-			const int X = s.x + a - cxp, Y = s.y + b + d - cyp;
-			if (s.z[k] > 1e8f || X < 0 || Y < 0 || X >= VW || Y >= VH) continue;
-			const size_t p = static_cast<size_t>(Y * VW + X);
-			const double z = s.z[k] + d / KY * .5 + (d > 3 ? .02 : 0);
-			if (z >= ZB[p] || (d > 14 && dither(X, Y) + .5 < (d - 14) / 110.)) continue;
-			FB[p] = s.c[k];
-			ZB[p] = static_cast<float>(z);
-		}
-}
-
 void Renderer::water(double wy, double t)
 {
 	static const u32 C[4] = {hexColor("#0a4a52"), hexColor("#062c36"), hexColor("#2f9a92"), hexColor("#9fe8c8")};
@@ -663,35 +616,21 @@ void Renderer::water(double wy, double t)
 	}
 }
 
-void Renderer::dark(double x, double y, double z, double rad, const std::vector<Spot>& spots)
+/** Demper rommet jevnt. Lyskildene i etasjen beholder styrken, så tente lys synes godt. */
+void Renderer::dark()
 {
-	struct Hole { int x, y; double r; };
-	std::vector<Hole> S;
-	int fx, fy;
-	project(x, y, z, fx, fy);
-	S.push_back({fx, fy, rad * 34});
-	for (const Spot& q : spots) { project(q.x, q.y, q.z, fx, fy); S.push_back({fx, fy, q.r * 34}); }
-	const int K[] = {0, 1, 2, 3, 5, 7};
+	const int K[] = {5, 6, 6, 7};
 	for (int Y = 0; Y < VH; Y++)
 		for (int X = 0; X < VW; X++)
 		{
 			const int wx = X + cxp - WX, wy = Y + cyp - WY;
-			double L = wy >= 0 && wy < WHt && wx >= 0 && wx < WW ? WL[static_cast<size_t>(wy) * static_cast<size_t>(WW) + static_cast<size_t>(wx)] / 255. : 0;
-			for (const Hole& q : S)
-			{
-				const double a = X - q.x, b = (Y - q.y) * 1.6, d = (a * a + b * b) / (q.r * q.r);
-				if (d < 1) L = std::max(L, 1.25 - d * 1.25);
-			}
-			const int f = clampi(fl(L * 6.5 + dither(X + cxp, Y + cyp) * .9 + 1.9), 1, 8);
-			if (f < 6) scaleAt(static_cast<size_t>(Y * VW + X), K[f]);
+			const double L = wy >= 0 && wy < WHt && wx >= 0 && wx < WW ? WL[static_cast<size_t>(wy) * static_cast<size_t>(WW) + static_cast<size_t>(wx)] / 255. : 0;
+			const int f = fl(L * 7 + dither(X + cxp, Y + cyp) * .9 + .45);
+			if (f < 4) scaleAt(static_cast<size_t>(Y * VW + X), K[std::max(0, f)]);
 		}
 }
 
-void Renderer::dim(int k, bool left)
-{
-	for (int Y = 0; Y < VH; Y++)
-		for (int X = 0; X < VW; X++) scaleAt(static_cast<size_t>(Y * VW + X), left && static_cast<double>(X) / VW + dither(X, Y) * .12 < .47 ? 2 : k);
-}
+void Renderer::dim(int k) { for (size_t p = 0; p < FB.size(); p++) scaleAt(p, k); }
 
 void Renderer::eyes()
 {
@@ -719,18 +658,6 @@ void Renderer::portrait(int cls, int i, int X, int Y, double t)
 			if (m != 255) px(X + f.ox + a, Y + f.oy + b, m == 250 ? Ink0 : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]));
 		}
 	REMAP = keepRemap;
-}
-
-/** Mørk kant, og rødt når spilleren blir truffet. */
-void Renderer::vignette(double red)
-{
-	const u32 e = mix(Red, Ink0);
-	for (size_t p = 0; p < FB.size(); p++)
-	{
-		const double v = VG[p];
-		if (red > 0 && v + red * .4 > .72) FB[p] = mix(FB[p], v + red * .35 > 1.15 ? Red : e);
-		else if (v > .45) FB[p] = mix(FB[p], Ink0);
-	}
 }
 
 // ---------------------------------------------------------------- flater og skrift

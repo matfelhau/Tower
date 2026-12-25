@@ -2,6 +2,7 @@
 //   core gen            skriver en signatur per etasje, som sammenlignes med nettleserversjonen
 //   core shot <mappe>   lagrer bilder (PPM) av meny, alle temaer og kamp
 //   core bot <klasse>   spiller åtte runder automatisk
+//   core film <mappe>   lagrer en kort kamp med hver klasse, bilde for bilde
 //   core input          går gjennom menyer, pause og død med tastetrykk
 #include "TowerCore.h"
 #include <chrono>
@@ -63,16 +64,26 @@ static Run labRun(Cls c, Theme t, Goal g, int rule, u32 seed)
 
 static void shots(Game& g, const std::string& dir)
 {
-	auto play = [&](int n) { Input in; for (int i = 0; i < n; i++) g.tick(.0166, in); };
+	Input still; still.hasMouse = true; still.mouseX = .62; still.mouseY = .4;
+	auto play = [&](int n) { for (int i = 0; i < n; i++) g.tick(.0166, still); };
 	g.resize(1920, 1080);
 	for (int c = 0; c < 3; c++) { g.save.cls = static_cast<Cls>(c); g.showMenu(); play(3); ppm(g, dir + "/meny" + std::to_string(c) + ".ppm"); }
-	g.resize(1280, 720); g.startRun(0); play(20); ppm(g, dir + "/kort.ppm"); g.testRing = true; play(1); ppm(g, dir + "/ring.ppm"); g.testRing = false;
-	g.begin(labRun(Cls::Hunter, Theme::Klokke, Goal::Boss, -1, 5)); play(20); ppm(g, dir + "/kortboss.ppm"); g.resize(1920, 1080);
+	g.save.cls = Cls::Warrior; g.startRun(0); play(20); ppm(g, dir + "/kort.ppm");
+	g.begin(labRun(Cls::Hunter, Theme::Klokke, Goal::Boss, -1, 5)); play(20); ppm(g, dir + "/kortboss.ppm");
+	// Kart og pause: gå gjennom noen rom, så kartet har noe å vise
+	Run r;
+	for (u32 k = 1; r.plan.empty() || r.plan[1].theme != Theme::Krypt || r.plan[1].goal != Goal::Sjeler; k++) r.plan = planRun(k, 0);
+	r.i = 1; g.begin(r); g.p.inv = 1e9; g.run.time = 192; g.run.kills["skjelett"] = 23;
+	const Player home = g.p;
+	for (size_t k = 0; k < g.F.rooms.size(); k += 2) { const Room& m = g.F.rooms[k]; for (int q = -5; q < 6; q++) if (const Cell* c = g.cellAt(m.cx + q, m.cz + 1)) if (c->isFree()) { g.p.x = c->i; g.p.z = c->j; play(2); } }
+	g.p.x = home.x; g.p.z = home.z; play(240); g.p.hp = 4; g.p.dcd = .3; play(1); ppm(g, dir + "/spill.ppm");
+	g.pause(true); play(1); ppm(g, dir + "/pause.ppm"); g.pause(false);
+	g.p.inv = 0; g.p.hp = 0; g.over = .05; g.cause = "Skeleton"; play(60); ppm(g, dir + "/slutt.ppm");
 	const Goal goals[] = {Goal::Sjeler, Goal::Lys, Goal::Lys, Goal::Nokkel, Goal::Boss};
 	for (int t = 0; t < 5; t++)
 	{
 		g.begin(labRun(static_cast<Cls>(t % 3), static_cast<Theme>(t), goals[t], t < 4 ? t : -1, 77));
-		if (t < 4) { const Room& m = g.F.rooms[static_cast<size_t>(g.F.rooms[static_cast<size_t>(g.F.start_().room)].links[0])]; for (int r = 0; r < 8; r++) if (Cell* c = g.cellAt(m.cx + r - 4, m.cz + 1)) if (c->isFree()) { g.p.x = c->i; g.p.z = c->j; break; } }
+		if (t < 4) { const Room& m = g.F.rooms[static_cast<size_t>(g.F.rooms[static_cast<size_t>(g.F.start_().room)].links[0])]; for (int q = 0; q < 8; q++) if (Cell* c = g.cellAt(m.cx + q - 4, m.cz + 1)) if (c->isFree()) { g.p.x = c->i; g.p.z = c->j; break; } }
 		else { g.p.x -= 4; g.p.z -= 5; }
 		g.p.inv = 99;
 		play(250);
@@ -93,6 +104,34 @@ static void shots(Game& g, const std::string& dir)
 		raw(g.R, dir + "/bakt" + std::to_string(t) + ".rgb");
 	}
 	g.showMenu();
+}
+
+/** Kort kampsekvens, ett bilde per 1/30 sekund: mot skjeletter, med slag og dash. */
+static void film(Game& g, const std::string& dir)
+{
+	g.resize(1280, 720);
+	for (int c = 0; c < 3; c++)
+	{
+		g.begin(labRun(static_cast<Cls>(c), Theme::Krypt, Goal::Sjeler, 0, 12));
+		g.foes.clear(); g.p.hp = g.p.max = 6;
+		for (int i = 0; i < 4; i++) g.spawn(Foe::Skjelett, g.p.x + 4 - i, g.p.z + 1 + i, false);
+		
+		g.p.x -= 1.5; g.p.z -= 1.5; g.p.inv = 9;
+		for (int n = 0; n < 150; n++)
+		{
+			Input in; in.hasMouse = in.mouseMoved = true;
+			const Actor* f = nullptr; double d = 1e9;
+			for (const Actor& e : g.foes) if (e.alive() && hyp(e.x - g.p.x, e.z - g.p.z) < d) { d = hyp(e.x - g.p.x, e.z - g.p.z); f = &e; }
+			int X = 213, Y = 120;
+			if (f) g.R.project(f->x, .8, f->z, X, Y);
+			in.mouseX = static_cast<double>(X) / g.R.VW; in.mouseY = static_cast<double>(Y) / g.R.VH;
+			in.attackByMouse = n > 25 && d < (c ? 8 : 1.9);
+			if (f && d > (c ? 5 : 1.7) && n > 12) { const double x = f->x - g.p.x, z = f->z - g.p.z; in.moveX = (x - z) / d; in.moveY = -(x + z) / d; }
+			in.dash = n % 70 == 68;
+			g.tick(1 / 60., in); Input rest = in; rest.dash = false; g.tick(1 / 60., rest);
+			char name[32]; std::snprintf(name, sizeof(name), "/f%d_%03d.ppm", c, n); ppm(g, dir + name);
+		}
+	}
 }
 
 static void bot(Game& g, Cls cls)
@@ -137,13 +176,6 @@ static void bot(Game& g, Cls cls)
 				p.dir = std::atan2(near_->x - p.x, near_->z - p.z);
 				g.attack();
 			}
-			const Cell* c = g.cellAt(p.x, p.z);
-			if (c && c->crack > 0 && c->crack < .7)
-			{
-				double bd = 1e9;
-				for (const Cell& e : g.F.cells) if (e.isFree() && e.crack == 0) { const double d = hyp(e.i - p.x, e.j - p.z); if (d < bd && d > 0) { bd = d; g.botX = (e.i - p.x) / d; g.botZ = (e.j - p.z) / d; } }
-				if (c->crack < .15) g.dash();
-			}
 			bool threat = false;
 			for (const Actor& f : g.foes) threat |= f.st == St::Wind && f.t < .12 && hyp(f.x - p.x, f.z - p.z) < f.reach + .4;
 			for (const Shot& s : g.shots) threat |= !s.mine && hyp(s.x - p.x, s.z - p.z) < 1.1;
@@ -167,28 +199,30 @@ static void input(Game& g, const std::string& dir)
 	auto one = [&](Input in) { g.tick(1 / 60., in); g.tick(1 / 60., Input()); };
 	auto key = [&](bool Input::* k) { Input in; in.*k = true; one(in); };
 	g.save = Save(); g.showMenu(); one(Input());
-	key(&Input::down); key(&Input::accept); ppm(g, dir + "/verksted.ppm");
-	expect(g.mode == Mode::Lab, "ned fra start åpner verkstedet");
+	key(&Input::down); key(&Input::accept); ppm(g, dir + "/rekorder.ppm");
+	expect(g.mode == Mode::Records, "ned fra start åpner rekordene");
 	key(&Input::back); expect(g.mode == Mode::Menu, "tilbake til menyen");
-	key(&Input::up); key(&Input::right); expect(g.save.cls != Cls::Warrior, "velger klasse med pil");
-	key(&Input::down); key(&Input::accept); expect(g.mode == Mode::Play, "starter runden");
+	key(&Input::right); expect(g.save.cls == Cls::Wizard, "velger klasse med pil");
+	key(&Input::accept); expect(g.mode == Mode::Play, "starter runden");
 	const double x = g.p.x, z = g.p.z;
 	for (int i = 0; i < 20; i++) { Input in; in.moveX = 1; g.tick(1 / 60., in); }
 	expect(g.p.x > x + .3 && g.p.z < z - .3, "går mot høyre på skjermen");
 	{ Input in; in.mouseMoved = in.attackByMouse = true; in.mouseX = .9; in.mouseY = .5; g.tick(1 / 60., in); }
 	expect(std::fabs(wrapAngle(g.p.dir - Tau * 3 / 8)) < .5 || std::fabs(wrapAngle(g.p.dir - Tau * 3 / 8)) < .8, "sikter mot musepekeren");
 	key(&Input::dash); expect(g.p.dash > 0, "ruller");
-	key(&Input::pause); expect(g.mode == Mode::Pause, "pause"); ppm(g, dir + "/pause.ppm");
+	key(&Input::pause); expect(g.mode == Mode::Pause, "pause");
+	key(&Input::down); key(&Input::accept); expect(g.mode == Mode::Settings, "innstillinger fra pause"); ppm(g, dir + "/innstillinger.ppm");
+	key(&Input::back); expect(g.mode == Mode::Pause, "tilbake til pause");
 	key(&Input::pause); expect(g.mode == Mode::Play, "fortsetter");
-	g.p.hp = 0; g.over = .05; g.cause = "Skjelett";
-	for (int i = 0; i < 10; i++) g.tick(1 / 60., Input());
-	expect(g.mode == Mode::End && g.save.hasGhost, "død lagrer skjelettet"); ppm(g, dir + "/slutt.ppm");
+	g.p.hp = 0; g.over = .05; g.cause = "Skeleton";
+	for (int i = 0; i < 60; i++) g.tick(1 / 60., Input());
+	expect(g.mode == Mode::End && g.save.hasGhost, "død lagrer skjelettet");
 	Save s; s.read(g.save.write());
-	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skjelett"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1, "lagring tur og retur");
+	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skeleton"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1 && s.stats.count["steps"] > 0 && s.stats.count == g.save.stats.count, "lagring tur og retur");
 	key(&Input::accept); expect(g.mode == Mode::Play, "prøv igjen");
 	expect(std::any_of(g.foes.begin(), g.foes.end(), [](const Actor& f) { return f.type == Foe::Minne; }), "møter sitt eget skjelett");
-	key(&Input::pause); key(&Input::right); key(&Input::accept); expect(g.mode == Mode::Menu, "til start");
-	{ Input in; in.mouseMoved = in.click = true; in.mouseX = .1; in.mouseY = .5 + 60. / g.U.H; g.tick(1 / 60., in); }
+	key(&Input::map); key(&Input::up); key(&Input::accept); expect(g.mode == Mode::Menu, "til start");
+	{ Input in; in.mouseMoved = in.click = true; in.mouseX = .1; in.mouseY = .5; g.tick(1 / 60., in); }
 	expect(g.mode == Mode::Play, "klikk på start");
 	for (const std::array<int, 2>& q : {std::array<int, 2>{800, 600}, {1280, 720}, {1366, 768}, {2560, 1440}, {3440, 1440}, {3840, 2160}, {200, 100}}) { g.resize(q[0], q[1]); g.showMenu(); g.tick(1 / 60., Input()); std::printf("     %dx%d: spill %dx%d x%d, tekst %dx%d x%d\n", q[0], q[1], g.R.VW, g.R.VH, g.scale(), g.U.W, g.U.H, g.uiScale()); if (q[0] == 1280) ppm(g, dir + "/liten.ppm"); }
 	g.audio.play(Sfx::Bell); g.audio.play(Sfx::Hit);
@@ -207,6 +241,7 @@ int main(int c, char** v)
 	const std::vector<u8> d = bytes("unreal/Content/Tower/tower.bin");
 	if (!g.init(d.data(), d.size(), 3)) { std::puts("Fikk ikke lest tower.bin"); return 1; }
 	if (mode == "shot") shots(g, arg);
+	else if (mode == "film") film(g, arg);
 	else if (mode == "bot") bot(g, arg == "wizard" ? Cls::Wizard : arg == "hunter" ? Cls::Hunter : Cls::Warrior);
 	else input(g, arg);
 	return failed;

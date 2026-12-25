@@ -160,5 +160,8 @@ def crumble(P,k,seed=5):
         v,sp,h=grp[g];e=np.clip(k*1.35-h*.25,0,1)**1.4;y0=1.53 if g>=40 and g<50 else 1.15 if 20<=g<40 or g>=59 else .45;R_=rx(v[0]*1.3*e)@rz(v[1]*1.4*e);c=np.array([0,y0,.05]);t_=c+np.array([v[0]*.17*e,-(y0-.09-.06*h)*e,v[2]*.17*e])
         Q.append((lambda p,f=f,R_=R_,c=c,t_=t_:f((p-t_)@R_+c),m,dict(o,**({'tex':(lambda T,R_=R_,c=c,t_=t_:lambda p,n:T((p-t_)@R_+c,n))(o['tex'])} if 'tex' in o else {}))))
     return Q
-def roll(P,k):
-    a=k*2*np.pi;R_=rx(a);c=np.array([0,.8,.0]);n=np.array([0,.55+.10*abs(np.cos(a)),0]);sc=np.interp(k,[0,.25,.75,1],[1,.74,.74,1]);return [(lambda p,f=f:f(((p-n)/sc)@R_+c)*sc,m,dict(o,**({'tex':(lambda T:lambda p,nn:T(((p-n)/sc)@R_+c,nn))(o['tex'])} if 'tex' in o else {}))) for f,m,o in P]
+def body(P,lean=0.,bob=0.,twist=0.,squash=1.):
+    """Bøyer hele figuren uten å flytte føttene: lent framover, løftet i hofta, vridd oppover og presset sammen."""
+    def q(p):
+        y=p[:,1]/squash;y=y-bob*np.clip(y/.8,0,1);h=np.clip(y,0,1.7);z=p[:,2]-lean*h*(.35+.4*h);a=twist*np.clip((h-.3)/1.1,0,1);c,s=np.cos(a),np.sin(a);return np.stack([p[:,0]*c-z*s,y,p[:,0]*s+z*c],1)
+    k=min(1,squash)/(1+abs(lean)*.75);return [(lambda p,f=f:f(q(p))*k,m,dict(o,**({'tex':(lambda T:lambda p,n:T(q(p),n))(o['tex'])} if 'tex' in o else {}))) for f,m,o in P]

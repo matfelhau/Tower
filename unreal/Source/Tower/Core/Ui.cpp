@@ -1,4 +1,4 @@
-// GRENSESNITTET: menyer, HUD, lagring og statistikk. Alt tegnes i de samme pikslene som spillet.
+// GRENSESNITTET: menyer, HUD, kart, musepeker, lagring og statistikk. Alt tegnes som piksler over spillbildet.
 #include "TowerCore.h"
 #include <cstdio>
 #include <sstream>
@@ -7,11 +7,10 @@ namespace tower
 {
 namespace
 {
-const u32 Text = hexColor("#f3e6c8"), Dim = hexColor("#b8a58f"), Gold = hexColor("#ffd36a"), Bright = hexColor("#fff3d2"), Line = hexColor("#0b0610");
-const u32 Stone = hexColor("#3a2f45"), Hi = hexColor("#6b5a78"), Lo = hexColor("#1f1728"), Deep = hexColor("#140c1c");
-enum Id { Class0 = 1, Class1, Class2, Start, OpenLab, OpenStats, OpenControls, Mute, Quit, LabTheme, LabRule, LabGoal, LabLayout, LabGo, Back, Resume, ToMenu, Again };
-constexpr int ColumnW = 300, LineH = 14;
-enum Style { Plain, Go, Choice, Pick };
+const u32 Text = hexColor("#f3e6c8"), Dim = hexColor("#a4937f"), Gold = hexColor("#ffd36a"), Bright = hexColor("#fff3d2"), Line = hexColor("#0b0610");
+const u32 Teal = hexColor("#6af0d0"), Foe_ = hexColor("#f0503a");
+enum Id { Start = 1, OpenRecords, OpenSettings, Quit, Prev, Next, Mute, Back, Resume, ToMenu, Again };
+constexpr int LineH = 14, RowH = 30;
 
 std::string mmss(double t)
 {
@@ -36,8 +35,9 @@ std::string Save::write() const
 	if (hasGhost) o << "ghost=" << ghostDepth << " " << static_cast<int>(ghostCls) << "\n";
 	o << "runs=" << stats.runs << "\nwins=" << stats.wins << "\nbest=" << stats.best << "\ntime=" << static_cast<long long>(stats.time) << "\n";
 	for (const auto& q : stats.kills) o << "kill=" << q.second << " " << q.first << "\n";
-	for (const auto& q : stats.deaths) o << "death=" << q.second << " " << q.first << "\n";
+	for (const auto& q : stats.deaths) o << "slain=" << q.second << " " << q.first << "\n";
 	for (const auto& q : stats.byClass) o << "played=" << q.second << " " << q.first << "\n";
+	for (const auto& q : stats.count) o << "count=" << q.second << " " << q.first << "\n";
 	for (const std::string& l : stats.log) o << "log=" << l << "\n";
 	return o.str();
 }
@@ -64,7 +64,8 @@ void Save::read(const std::string& s)
 		else if (k == "best") stats.best = n;
 		else if (k == "time") stats.time = n;
 		else if (k == "kill") stats.kills[rest] = n;
-		else if (k == "death") stats.deaths[rest] = n;
+		else if (k == "slain") stats.deaths[rest] = n;
+		else if (k == "count") stats.count[rest] = n;
 		else if (k == "played") stats.byClass[rest] = n;
 		else if (k == "log" && stats.log.size() < 100) stats.log.push_back(v);
 	}
@@ -79,7 +80,7 @@ void Game::record(bool w)
 	for (const auto& q : run.kills) s.kills[q.first] += q.second;
 	if (!w) s.deaths[cause]++;
 	std::ostringstream o;
-	o << classDef(run.cls).id << " frø " << run.seed << " runde " << run.loop + 1 << " etasje " << run.i + 1 << " " << F.theme().id << " " << mmss(run.time) << " felt " << total(run.kills) << " skade " << run.dealt << " dyttet " << run.pushed << " " << (w ? "seier" : cause);
+	o << classDef(run.cls).id << " seed " << run.seed << " loop " << run.loop + 1 << " floor " << run.i + 1 << " " << F.theme().id << " " << mmss(run.time) << " kills " << total(run.kills) << " damage " << run.dealt << " pushed " << run.pushed << " " << (w ? "victory" : cause);
 	s.log.insert(s.log.begin(), o.str());
 	if (s.log.size() > 100) s.log.resize(100);
 	saveDirty = true;
@@ -91,72 +92,59 @@ void Game::endScreen(bool w)
 	saveDirty = true;
 }
 
-// ---------------------------------------------------------------- knapper
+// ---------------------------------------------------------------- menyvalg
+/** Alle menyer er en liste med ord. Bare klassevalget har piler på siden. */
 void Game::layout()
 {
 	buttons.clear();
-	auto add = [&](int id, int x, int y, int w, int h, const std::string& label, const std::string& sub = "", int style = Plain, bool selected = false) { buttons.push_back({id, x, y, w, h, label, sub, style, selected}); };
-	const int L = U.W / 22, cx = U.W / 2, cy = U.H / 2;
+	const int L = U.W / 14, cy = U.H / 2;
+	int x = L, y = cy;
+	bool middle = false;
+	auto add = [&](int id, const std::string& label)
+	{
+		const int w = U.textWidth(label, 2);
+		buttons.push_back({id, middle ? x - w / 2 : x, y, w, 20, label, 2});
+		y += RowH;
+	};
 	if (mode == Mode::Menu)
 	{
-		const int y = cy - 66;
-		for (int i = 0; i < 3; i++) { const ClassDef& C = classDef(static_cast<Cls>(i)); add(Class0 + i, L + i * 102, y, 96, 42, C.name, C.weapon, Choice, save.cls == static_cast<Cls>(i)); }
-		add(Start, L, y + 108, ColumnW, 38, "Våkn opp", "", Go);
-		add(OpenLab, L, y + 154, 147, 26, "Etasjeverksted");
-		add(OpenStats, L + 153, y + 154, 147, 26, "Statistikk");
-		add(OpenControls, L, y + 186, 147, 26, "Kontroller");
-		add(Mute, L + 153, y + 186, 70, 26, save.mute ? "Lyd av" : "Lyd på");
-		add(Quit, L + 229, y + 186, 71, 26, "Avslutt");
+		y = cy - 10;
+		add(Start, "Enter the tower"); add(OpenRecords, "Records"); add(OpenSettings, "Settings"); add(Quit, "Quit");
+		const int X = U.W * 73 / 100, Y = cy + 150;
+		buttons.push_back({Prev, X - 88, Y, 16, 20, "", 2});
+		buttons.push_back({Next, X + 72, Y, 16, 20, "", 2});
 	}
-	else if (mode == Mode::Lab)
+	else if (mode == Mode::Records || mode == Mode::Settings)
 	{
-		const int y = cy - 92;
-		add(LabTheme, L, y, ColumnW, 26, "Tema", themeDef(static_cast<Theme>(labTheme)).name, Pick);
-		add(LabRule, L, y + 32, ColumnW, 26, "Lov", labRule < 4 ? ruleDef(static_cast<Rule>(labRule)).name : "Ingen", Pick);
-		add(LabGoal, L, y + 64, ColumnW, 26, "Mål", goalText(static_cast<Goal>(labGoal)), Pick);
-		add(LabLayout, L, y + 96, ColumnW, 26, "Planløsning", labLayout ? layoutName(static_cast<Layout>(labLayout - 1)) : "Tilfeldig", Pick);
-		add(LabGo, L, y + 136, ColumnW, 38, "Bygg og spill", "", Go);
-		add(Back, L, y + 182, 147, 26, "Tilbake");
+		y = cy - 76;
+		if (mode == Mode::Settings) add(Mute, save.mute ? "Sound: off" : "Sound: on");
+		y = cy + 118;
+		add(Back, "Back");
 	}
-	else if (mode == Mode::Stats || mode == Mode::Controls) add(Back, L, cy + 100, 147, 26, "Tilbake");
-	else if (mode == Mode::Pause) { add(Resume, cx - 134, cy, 130, 34, "Fortsett", "", Go); add(ToMenu, cx + 4, cy, 130, 34, "Til start"); add(Mute, cx - 134, cy + 42, 130, 26, save.mute ? "Lyd av" : "Lyd på"); add(Quit, cx + 4, cy + 42, 130, 26, "Avslutt"); }
-	else if (mode == Mode::End) { add(Again, cx - 134, cy + 44, 130, 34, won && !run.lab ? "Stig videre" : "Prøv igjen", "", Go); add(ToMenu, cx + 4, cy + 44, 130, 34, "Til start"); }
-	const int first = mode == Mode::Menu ? 3 : 0;
-	if (focus < 0 || focus >= static_cast<int>(buttons.size())) focus = first;
+	else if (mode == Mode::Pause) { y = cy - 44; add(Resume, "Resume"); add(OpenSettings, "Settings"); add(ToMenu, "Leave the tower"); }
+	else if (mode == Mode::End) { middle = true; x = U.W / 2; y = cy + 34; add(Again, won && !run.lab ? "Climb again" : "Try again"); add(ToMenu, "Main menu"); }
+	if (focus < 0 || focus >= static_cast<int>(buttons.size())) focus = 0;
 }
 
-void Game::press(int id, int dir)
+void Game::press(int id, int)
 {
-	auto cycle = [&](int& v, int n) { v = ((v + dir) % n + n) % n; };
-	auto go = [&](Mode m, int f) { mode = m; focus = f; };
+	auto go = [&](Mode m) { mode = m; focus = 0; };
 	audio.play(Sfx::Click);
 	switch (id)
 	{
-	case Class0: case Class1: case Class2: save.cls = static_cast<Cls>(id - Class0); setHero(save.cls); saveDirty = true; break;
+	case Prev: case Next: save.cls = static_cast<Cls>((static_cast<int>(save.cls) + (id == Next ? 1 : 2)) % 3); setHero(save.cls); saveDirty = true; break;
 	case Start: startRun(0); break;
-	case OpenLab: go(Mode::Lab, 4); break;
-	case OpenStats: go(Mode::Stats, 0); break;
-	case OpenControls: go(Mode::Controls, 0); break;
+	case OpenRecords: go(Mode::Records); break;
+	case OpenSettings: fromPause = mode == Mode::Pause; go(Mode::Settings); break;
 	case Mute: save.mute = !save.mute; audio.setMute(save.mute); saveDirty = true; break;
 	case Quit: quit = true; break;
-	case LabTheme: cycle(labTheme, 4); labRule = labTheme; labGoal = static_cast<int>(themeDef(static_cast<Theme>(labTheme)).goals[0]); break;
-	case LabRule: cycle(labRule, 5); break;
-	case LabGoal: cycle(labGoal, 3); break;
-	case LabLayout: cycle(labLayout, 5); break;
-	case LabGo:
-	{
-		Run r;
-		FloorSpec s;
-		s.theme = static_cast<Theme>(labTheme);
-		if (labRule < 4) s.rules = {static_cast<Rule>(labRule)};
-		s.goal = static_cast<Goal>(labGoal); s.layout = labLayout - 1; s.seed = static_cast<u32>(rand() * 1e9); s.depth = 1;
-		r.cls = save.cls; r.lab = true; r.plan = {s};
-		begin(r);
-		break;
-	}
-	case Back: go(Mode::Menu, 3); break;
+	case Back: go(fromPause ? Mode::Pause : Mode::Menu); fromPause = false; break;
 	case Resume: pause(false); break;
-	case ToMenu: showMenu(); break;
+	case ToMenu:
+		// En runde som forlates, teller ikke som runde, men det som er gjort, blir med i statistikken
+		if (mode == Mode::Pause && !run.lab) { for (const auto& q : run.kills) save.stats.kills[q.first] += q.second; save.stats.time += run.time; saveDirty = true; }
+		showMenu();
+		break;
 	case Again: again(); break;
 	default: break;
 	}
@@ -164,181 +152,233 @@ void Game::press(int id, int dir)
 
 void Game::navigate()
 {
-	if (buttons.empty()) return;
+	if (buttons.empty() || (mode == Mode::End && endT < .5)) return; // så et siste slag ikke velger noe på dødsskjermen
 	const int mx = fl(mouseX * U.W), my = fl(mouseY * U.H);
 	int over_ = -1;
-	for (size_t i = 0; i < buttons.size(); i++) { const Button& b = buttons[i]; if (mx >= b.x && my >= b.y && mx < b.x + b.w && my < b.y + b.h) over_ = static_cast<int>(i); }
-	if (over_ >= 0 && (in_.mouseMoved || in_.click)) focus = over_;
-	const Button cur = buttons[static_cast<size_t>(focus)];
-	if (in_.click && over_ >= 0) { press(cur.id, cur.style == Pick && mx < cur.x + cur.w / 2 ? -1 : 1); return; }
-	if (in_.accept) { press(cur.id); return; }
-	if (in_.back) { if (mode == Mode::Lab || mode == Mode::Stats || mode == Mode::Controls) press(Back); else if (mode == Mode::Pause) press(Resume); return; }
-	if (cur.style == Pick && (in_.left || in_.right)) { press(cur.id, in_.right ? 1 : -1); return; }
-	const int dx = in_.right - in_.left, dy = in_.down - in_.up;
-	if (!dx && !dy) return;
-	double best = 1e9;
-	int to = focus;
-	for (size_t i = 0; i < buttons.size(); i++)
-	{
-		const Button& b = buttons[i];
-		const double x = b.x + b.w / 2. - cur.x - cur.w / 2., y = b.y + b.h / 2. - cur.y - cur.h / 2., along = x * dx + y * dy, side = std::fabs(dx ? y : x);
-		if (along <= 1 || (dx && side > 2)) continue;
-		const double s = along * 3 + side;
-		if (s < best) { best = s; to = static_cast<int>(i); }
-	}
-	if (to != focus) { focus = to; audio.play(Sfx::Click); }
-	if (buttons[static_cast<size_t>(focus)].style == Choice && (dx || cur.style == Choice)) press(buttons[static_cast<size_t>(focus)].id);
-}
-
-/** Steinflate med lys kant oppe til venstre og avkuttede hjørner. */
-void Game::panel(int x, int y, int w, int h, u32 stone, u32 hi, u32 lo)
-{
-	U.rect(x - 2, y, w + 4, h, Line); U.rect(x, y - 2, w, h + 4, Line);
-	U.rect(x, y, w, h, stone);
-	U.rect(x, y, w, 2, hi); U.rect(x, y, 2, h, hi);
-	U.rect(x, y + h - 2, w, 2, lo); U.rect(x + w - 2, y + 2, 2, h - 2, lo);
+	for (size_t i = 0; i < buttons.size(); i++) { const Button& b = buttons[i]; if (mx >= b.x - 8 && my >= b.y - 5 && mx < b.x + b.w + 8 && my < b.y + b.h + 5) over_ = static_cast<int>(i); }
+	const int list = static_cast<int>(buttons.size()) - (mode == Mode::Menu ? 2 : 0); // pilene ved klassen er bare for musen
+	if (over_ >= 0 && over_ < list && (in_.mouseMoved || in_.click)) focus = over_;
+	if (in_.click) { if (over_ >= 0) press(buttons[static_cast<size_t>(over_)].id); return; }
+	if (in_.accept) { press(buttons[static_cast<size_t>(focus)].id); return; }
+	if (in_.back) { if (mode == Mode::Records || mode == Mode::Settings) press(Back); else if (mode == Mode::Pause) press(Resume); return; }
+	if (mode == Mode::Menu && (in_.left || in_.right)) { press(in_.right ? Next : Prev); return; }
+	const int d = in_.down - in_.up;
+	if (d) { focus = (focus + d + list) % list; audio.play(Sfx::Click); }
 }
 
 void Game::drawButton(const Button& b, bool hot)
 {
-	u32 s = Stone, hi = Hi, lo = Lo, c = Text;
-	if (b.style == Go) { s = hexColor(hot ? "#cc5526" : "#b8441f"); hi = hexColor("#f59a4a"); lo = hexColor("#6e2018"); c = Bright; }
-	else if (b.selected) { s = hexColor("#7c5a2a"); hi = Gold; lo = hexColor("#4a2f1c"); c = Bright; }
-	else if (hot) s = hexColor("#4c3f5a");
-	if (hot) { U.rect(b.x - 4, b.y - 2, b.w + 8, b.h + 4, Bright); U.rect(b.x - 2, b.y - 4, b.w + 4, b.h + 8, Bright); }
-	panel(b.x, b.y, b.w, b.h, s, hi, lo);
-	if (b.style == Pick)
+	const int mx = fl(mouseX * U.W), my = fl(mouseY * U.H);
+	if (b.id == Prev || b.id == Next)
 	{
-		const int y = b.y + (b.h - 10) / 2;
-		U.text(b.x + 10, y, b.label, Dim);
-		U.text(b.x + b.w - 22 - U.textWidth(b.sub), y, b.sub, Bright);
-		for (int i = 0; i < 5; i++) U.rect(b.x + b.w - 15 + i, b.y + b.h / 2 - 5 + i, 1, 10 - i * 2, Gold);
+		const bool on = mx >= b.x - 8 && mx < b.x + b.w + 8 && my >= b.y - 5 && my < b.y + b.h + 5 && hasMouse;
+		for (int pass = 0; pass < 2; pass++)
+			for (int i = 0; i < 6; i++)
+			{
+				const int h = 20 - i * 3, q = b.id == Next ? b.x + 4 + i * 2 : b.x + 10 - i * 2, g = pass ? 0 : 2;
+				U.rect(q - g, b.y + (20 - h) / 2 - g, 2 + g * 2, h + g * 2, pass ? (on ? Bright : Gold) : Line);
+			}
 		return;
 	}
-	const bool two = !b.sub.empty();
-	const int k = b.style == Go && b.w > 200 ? 2 : 1, y = b.y + (b.h - 10 * k - (two ? 16 : 0)) / 2;
-	U.text(b.x + (b.w - U.textWidth(b.label, k)) / 2, y, b.label, c, k);
-	if (two) U.text(b.x + (b.w - U.textWidth(b.sub)) / 2, y + 16, b.sub, b.selected ? hexColor("#ffe0a0") : Dim);
+	U.text(b.x, b.y, b.label, hot ? Gold : Text, b.scale, true);
+	if (hot) for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 5; i++) { const int g = pass ? 0 : 2, h = 2 + (i < 3 ? i : 4 - i) * 4; U.rect(b.x - 18 + i * 2 - g, b.y + 10 - h / 2 - g, 2 + g * 2, h + g * 2, pass ? Gold : Line); }
 }
 
+// ---------------------------------------------------------------- kart
+/** Husker det helten har sett: hele rommet hen står i, og et stykke av gangene. */
+void Game::look()
+{
+	const Cell* c = cellAt(p.x, p.z);
+	const int room = c ? c->room : -1;
+	for (size_t n = 0; n < F.cells.size(); n++)
+	{
+		const Cell& q = F.cells[n];
+		if (q.used && ((room >= 0 && q.room == room) || hyp(q.i - p.x, q.j - p.z) < 3.6)) seen[n] = 1;
+	}
+}
+
+/** Kart med midten i (cx, cy). Det er vendt slik spillet er på skjermen. Med s = 0 velges størrelsen så hele etasjen får plass. */
+void Game::map(int cx, int cy, int s, int clipW, int clipH)
+{
+	double ox = p.x - p.z, oy = p.x + p.z;
+	if (!s)
+	{
+		int a0 = 999, a1 = -999, b0 = 999, b1 = -999;
+		for (const Cell& c : F.cells) if (c.used) { a0 = std::min(a0, c.i - c.j); a1 = std::max(a1, c.i - c.j); b0 = std::min(b0, c.i + c.j); b1 = std::max(b1, c.i + c.j); }
+		s = clampi(std::min(clipW / (2 * (a1 - a0 + 4)), clipH / (b1 - b0 + 4)), 1, 4);
+		ox = (a0 + a1) / 2.; oy = (b0 + b1) / 2.;
+	}
+	const int x0 = cx - clipW / 2, x1 = cx + clipW / 2, y0 = cy - clipH / 2, y1 = cy + clipH / 2;
+	auto X = [&](double i, double j) { return cx + rnd((i - j - ox) * 2 * s); };
+	auto Y = [&](double i, double j) { return cy + rnd((i + j - oy) * s); };
+	auto box = [&](int x, int y, int w, int h, u32 c) { const int a = std::max(x, x0), b = std::max(y, y0); U.rect(a, b, std::min(x + w, x1) - a, std::min(y + h, y1) - b, c); };
+	const Cell* here = cellAt(p.x, p.z);
+	const int room = here ? here->room : -1;
+	const u32 now = hexColor("#b39ab8"), old = hexColor("#6f5c7c"), way = hexColor("#574764");
+	for (int pass = 0; pass < 2; pass++)
+		for (size_t n = 0; n < F.cells.size(); n++)
+		{
+			const Cell& c = F.cells[n];
+			if (!c.used || !seen[n]) continue;
+			const int g = pass ? 0 : 2;
+			box(X(c.i, c.j) - 2 * s - g, Y(c.i, c.j) - g, 4 * s + g * 2, s + g * 2, !pass ? Line : c.room < 0 ? way : c.room == room ? now : old);
+		}
+	auto mark = [&](double i, double j, u32 c, int r, bool edge)
+	{
+		int x = X(i, j), y = Y(i, j);
+		if (edge) { x = clampi(x, x0 + r + 2, x1 - r - 2); y = clampi(y, y0 + r + 2, y1 - r - 2); }
+		else if (x < x0 + r || y < y0 + r || x > x1 - r || y > y1 - r) return;
+		for (int pass = 0; pass < 2; pass++) for (int b = -r; b <= r; b++) { const int w = r - std::abs(b), g = pass ? 0 : 2; U.rect(x - w - g, y + b - g, w * 2 + 1 + g * 2, 1 + g * 2, pass ? c : Line); }
+	};
+	auto known = [&](double x, double z) { const int n = at(rnd(x), rnd(z)); return n >= 0 && seen[static_cast<size_t>(n)]; };
+	for (const Actor& f : foes) if (f.alive() && known(f.x, f.z)) mark(f.x, f.z, Foe_, 2, false);
+	if (!F.theme().boss && known(F.gate_().i, F.gate_().j)) mark(F.gate_().i, F.gate_().j, open ? Teal : Dim, 4, false);
+	for (const Candle& l : candles) if (!l.on && known(l.x, l.z)) mark(l.x, l.z, Gold, 3, false);
+	double x, z;
+	if (target(x, z)) mark(x, z, open ? Teal : Gold, 4, true);
+	mark(p.x, p.z, Bright, 3, false);
+}
+
+/** Tårnet i snitt: én blokk per etasje, nederste først. */
+void Game::tower(int x, int y)
+{
+	const int n = static_cast<int>(run.plan.size());
+	for (int i = 0; i < n; i++)
+	{
+		const bool now = i == run.i, done = i < run.i;
+		const int w = 46 - i * 3, yy = y - i * 24;
+		U.rect(x - w / 2 - 2, yy - 2, w + 4, 24, Line);
+		U.rect(x - w / 2, yy, w, 20, now ? Gold : done ? hexColor("#8a7396") : hexColor("#3a2f45"));
+		U.rect(x - 3, yy + 6, 6, 9, now ? Line : done ? hexColor("#ffb14d") : hexColor("#1b1420"));
+	}
+}
+
+// ---------------------------------------------------------------- under spill
+/** Liv og rull nede til venstre, kart og mål oppe til høyre, og sjefens liv nederst. Ikke noe mer. */
 void Game::hud()
 {
 	static const char* Heart[] = {".##.##.", "#ab#aa#", "#baaaa#", "#aaaac#", ".#aac#.", "..#c#..", "...#..."};
-	const ThemeDef& T = F.theme();
-	U.text(14, 14, T.name, Bright, 2, true);
+	const int M = 16, y = U.H - M - 34;
 	for (int i = 0; i < p.max; i++)
 		for (int b = 0; b < 7; b++)
 			for (int a = 0; a < 7; a++)
 			{
 				const char k = Heart[b][a];
 				const bool full = i < p.hp;
-				if (k != '.') U.rect(14 + i * 24 + a * 3, 44 + b * 3, 3, 3, k == '#' ? hexColor(full ? "#1a0710" : "#6b5468") : !full ? hexColor("#1a0f1c") : hexColor(k == 'a' ? "#d8322c" : k == 'b' ? "#ffb08a" : "#8c1828"));
+				const int hop = red > 0 && i == p.hp ? -rnd(red * 6) : 0;
+				if (k != '.') U.rect(M + i * 24 + a * 3, y + b * 3 + hop, 3, 3, k == '#' ? Line : red > .5 && i == p.hp ? Bright : !full ? hexColor("#3a2f3e") : hexColor(k == 'a' ? "#d8322c" : k == 'b' ? "#ffb08a" : "#8c1828"));
 			}
-	std::string goal = open ? "Gå gjennom porten" : goalText(F.spec.goal);
-	if (!open && F.need > 1) goal += " " + std::to_string(std::min(got, F.need)) + "/" + std::to_string(F.need);
-	U.text(14, 76, goal, Gold, 1, true);
-	int y = 94;
-	for (const Rule r : F.spec.rules) for (const std::string& l : U.wrap(ruleDef(r).text, 230)) { U.text(14, y, l, hexColor("#d8c6ac"), 1, true); y += LineH; }
-	// Tårnet: én blokk per etasje, nederste først
-	const int n = static_cast<int>(run.plan.size());
-	for (int i = 0; i < n; i++)
-	{
-		const u32 c = themeDef(run.plan[static_cast<size_t>(i)].theme).flame;
-		const bool now = i == run.i;
-		const int w = now ? 34 : 26, h = 16, x = U.W - 34 - w / 2, yy = 18 + (n - 1 - i) * 22;
-		if (now) U.rect(x - 4, yy - 4, w + 8, h + 8, c);
-		panel(x, yy, w, h, now ? Stone : hexColor("#2a2033"), now ? Hi : hexColor("#4a3c56"), Lo);
-		U.rect(x + w / 2 - 3, yy + 5, 6, 7, i <= run.i ? c : Line);
-	}
-	if (T.boss)
+	const int w = p.max * 24 - 3, ready = rnd(w * (1 - clampd(p.dcd / DashCool, 0, 1)));
+	U.rect(M - 2, y + 26, w + 4, 8, Line);
+	U.rect(M, y + 28, w, 4, hexColor("#3a2f3e"));
+	U.rect(M, y + 28, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
+
+	const int mw = 150, mh = 90, mx = U.W - M - mw / 2;
+	map(mx, M + mh / 2, 1, mw, mh);
+	std::string goal;
+	switch (F.spec.goal) { case Goal::Sjeler: goal = "Souls"; break; case Goal::Lys: goal = "Candles"; break; case Goal::Nokkel: goal = "Find the key"; break; default: break; }
+	if (open) goal = "Gate open";
+	else if (F.need > 1) goal += " " + std::to_string(std::min(got, F.need)) + "/" + std::to_string(F.need);
+	U.text(U.W - M - U.textWidth(goal), M + mh + 8, goal, open ? Teal : Gold, 1, true);
+
+	if (F.theme().boss)
 	{
 		const Actor* b = boss();
-		const int w = std::min(460, U.W * 7 / 10), x = (U.W - w) / 2, yy = U.H - 32;
-		U.text((U.W - U.textWidth("Klokkeren", 2)) / 2, yy - 28, "Klokkeren", Bright, 2, true);
-		panel(x, yy, w, 14, Deep, Lo, Stone);
-		const int q = b ? std::max(1, (w - 8) * std::max(0, b->hp) / b->max) : 0;
-		U.rect(x + 4, yy + 4, q, 2, hexColor("#ff7a4a"));
-		U.rect(x + 4, yy + 6, q, 4, hexColor("#c8281f"));
+		const int W = std::min(360, U.W / 2), x = (U.W - W) / 2, yy = U.H - M - 8;
+		const std::string name = foeDef(Foe::Klokkeren).name;
+		U.text((U.W - U.textWidth(name)) / 2, yy - 18, name, Bright, 1, true);
+		U.rect(x - 2, yy - 2, W + 4, 10, Line);
+		U.rect(x, yy, W, 6, hexColor("#3a1a20"));
+		U.rect(x, yy, b ? W * std::max(0, b->hp) / b->max : 0, 6, hexColor("#d8322c"));
 	}
 }
 
-void Game::drawTestRing(double dt)
+/** Musepekeren: trådkors i spillet, pil i menyene. */
+void Game::pointer()
 {
-	ringT += dt;
-	const u32 ramp[] = {hexColor("#7a2417"), hexColor("#cc5526"), hexColor("#f0a03c"), hexColor("#ffe9a8")};
-	const int B = 3, step = static_cast<int>(ringT * 9);
-	// Hver blokk langs kanten får en egen høyde, som skifter litt i utakt med naboene.
-	auto height = [&](int i) { const u32 h = static_cast<u32>(i * 7 + (step + i * 5) / 3) * 2654435761u; return 2 + static_cast<int>((h >> 28) & 3); };
-	auto side = [&](int length, int seed, auto put)
+	if (!hasMouse || (mode == Mode::Play && !mouseUsed)) return;
+	const int x = fl(mouseX * U.W), y = fl(mouseY * U.H);
+	if (mode == Mode::Play)
 	{
-		for (int i = 0; i * B < length; i++)
+		const int gap = p.hit > .5 ? 7 : 5;
+		for (int pass = 0; pass < 2; pass++)
 		{
-			const int h = height(i + seed);
-			for (int k = 0; k < h; k++) put(i * B, k * B, ramp[std::max(0, 3 - k - (h < 4 ? 1 : 0))]);
+			const int g = pass ? 0 : 1;
+			const u32 c = pass ? Bright : Line;
+			U.rect(x - gap - 6 - g, y - 1 - g, 6 + g * 2, 2 + g * 2, c); U.rect(x + gap - g, y - 1 - g, 6 + g * 2, 2 + g * 2, c);
+			U.rect(x - 1 - g, y - gap - 6 - g, 2 + g * 2, 6 + g * 2, c); U.rect(x - 1 - g, y + gap - g, 2 + g * 2, 6 + g * 2, c);
+			U.rect(x - 1 - g, y - 1 - g, 2 + g * 2, 2 + g * 2, pass ? Gold : Line);
 		}
-	};
-	side(U.W, 0, [&](int a, int d, u32 c) { U.rect(a, d, B, B, c); });
-	side(U.W, 900, [&](int a, int d, u32 c) { U.rect(a, U.H - B - d, B, B, c); });
-	side(U.H, 1800, [&](int a, int d, u32 c) { U.rect(d, a, B, B, c); });
-	side(U.H, 2700, [&](int a, int d, u32 c) { U.rect(U.W - B - d, a, B, B, c); });
+		return;
+	}
+	static const char* Arrow[] = {"#", "##", "#a#", "#aa#", "#aaa#", "#aaaa#", "#aaaaa#", "#aaaaaa#", "#aaaa####", "#a#aa#", "## #aa#", "#  #aa#", "    ##"};
+	for (int b = 0; b < 13; b++) for (int a = 0; Arrow[b][a]; a++) if (Arrow[b][a] != ' ') U.rect(x + a * 2, y + b * 2, 2, 2, Arrow[b][a] == '#' ? Line : Bright);
 }
 
 void Game::ui(double dt)
 {
+	endT = mode == Mode::End ? endT + dt : 0;
 	U.clear();
 	layout();
 	const Mode before = mode;
 	navigate();
 	if (mode == Mode::Play) buttons.clear();
-	else if (mode != before) layout();
-	const int L = U.W / 22, cy = U.H / 2, cx = U.W / 2;
-	auto center = [&](int y, const std::string& s, u32 c, int scale = 1, bool title = false) { U.text(cx - U.textWidth(s, scale) / 2, y, s, c, scale, true, title); };
+	else if (mode != before || in_.click || in_.accept) layout();
+	const int L = U.W / 14, cy = U.H / 2, cx = U.W / 2;
+	auto center = [&](int x, int y, const std::string& s, u32 c, int scale = 1, bool title = false) { U.text(x - U.textWidth(s, scale) / 2, y, s, c, scale, true, title); };
 
 	if (mode == Mode::Menu)
 	{
-		U.text(L, cy - 156, "Det våkne", Bright, 3, true, true);
-		U.text(L, cy - 112, "tårnet", Bright, 3, true, true);
+		U.text(L, cy - 150, "The Waking", Bright, 4, true, true);
+		U.text(L, cy - 98, "Tower", Bright, 4, true, true);
 		const ClassDef& C = classDef(save.cls);
-		int y = cy - 14;
-		for (const std::string& l : U.wrap(std::string(C.text) + " " + std::to_string(C.hp) + " liv.", ColumnW)) { U.text(L, y, l, hexColor("#d8c6ac"), 1, true); y += LineH; }
+		const int X = U.W * 73 / 100;
+		center(X, cy + 150, C.name, Bright, 2);
+		center(X, cy + 178, C.text, Text);
 	}
-	else if (mode == Mode::Lab || mode == Mode::Stats || mode == Mode::Controls)
+	else if (mode == Mode::Records || mode == Mode::Settings)
 	{
-		U.text(L, cy - 144, mode == Mode::Lab ? "Verksted" : mode == Mode::Stats ? "Statistikk" : "Kontroller", Bright, 3, true, true);
+		if (fromPause) R.dim(2);
+		U.text(L, cy - 150, mode == Mode::Records ? "Records" : "Settings", Bright, 3, true, true);
 		std::vector<std::pair<std::string, std::string>> rows;
 		const Stats& s = save.stats;
-		if (mode == Mode::Stats)
+		if (mode == Mode::Records)
 		{
-			const std::string cl = top(s.byClass), de = top(s.deaths);
-			std::string name = "-";
-			for (int i = 0; i < 3; i++) if (cl == classDef(static_cast<Cls>(i)).id) name = classDef(static_cast<Cls>(i)).name;
-			rows = {{"Runder", std::to_string(s.runs)}, {"Klokkeren felt", std::to_string(s.wins)}, {"Høyeste etasje", s.best ? std::to_string(s.best) : "-"}, {"Fiender felt", std::to_string(total(s.kills))}, {"Tid i tårnet", mmss(s.time)}, {"Vanligste død", de.empty() ? "-" : de}, {"Mest brukt", name}};
+			const std::string de = top(s.deaths);
+			rows = {{"Runs", std::to_string(s.runs)}, {"Victories", std::to_string(s.wins)}, {"Highest floor", s.best ? std::to_string(s.best) : "-"}, {"Enemies slain", std::to_string(total(s.kills))}, {"Time in the tower", mmss(s.time)}, {"Slain most by", de.empty() ? "-" : de}};
+			for (const auto& q : {std::pair<const char*, const char*>{"Sword swings", "swings"}, {"Arrows shot", "arrows"}, {"Bolts cast", "bolts"}, {"Dashes", "dashes"}, {"Damage dealt", "damage"}, {"Steps taken", "steps"}}) { const auto it = s.count.find(q.second); rows.push_back({q.first, std::to_string(it == s.count.end() ? 0 : it->second)}); }
 		}
-		else if (mode == Mode::Controls) rows = {{"Gå", "WASD, piler, venstre spak"}, {"Angrip", "Mus, mellomrom, X"}, {"Rull", "Shift, høyreklikk, A"}, {"Pause", "Esc, Start"}};
-		if (!rows.empty()) panel(L, cy - 92, ColumnW, static_cast<int>(rows.size()) * 24 + 12, Lo, Stone, Deep);
-		int y = cy - 79;
-		for (const auto& q : rows) { U.text(L + 12, y, q.first, Dim); U.text(L + ColumnW - 12 - U.textWidth(q.second), y, q.second, Gold); y += 24; }
+		else rows = {{"Move", "WASD / left stick"}, {"Attack", "Left mouse / X"}, {"Dash", "Right mouse, Shift / A"}, {"Map and pause", "Tab, Esc / Start"}};
+		int y = mode == Mode::Records ? cy - 98 : cy - 26;
+		for (const auto& q : rows) { U.text(L, y, q.first, Dim, 1, true); U.text(L + 150, y, q.second, Text, 1, true); y += mode == Mode::Records ? 17 : 26; }
 	}
-	else hud();
-	if (mode == Mode::Pause || mode == Mode::End) { R.dim(3, false); U.clear(); }
-	if (mode == Mode::Pause) center(cy - 60, "Tårnet venter", Bright, 3, true);
-	if (mode == Mode::End)
+	else if (mode == Mode::Play) hud();
+	else if (mode == Mode::Pause)
 	{
-		center(cy - 104, run.lab ? (won ? "Etasjen er klar" : "Du falt") : won ? "Klokken tier" : "Tårnet tok deg", Bright, 3, true);
-		std::string s = won ? (run.lab ? "" : "For et øyeblikk ser du morgenen. Så bygger tårnet seg om, og lovene bytter etasje. ") : "Felt av " + cause + " i " + F.theme().name + ". " + (run.lab ? "" : "Skjelettet ditt blir igjen der. ");
-		s += std::to_string(total(run.kills)) + " felt, " + mmss(run.time) + ".";
-		int y = cy - 46;
-		for (const std::string& l : U.wrap(s, 380)) { center(y, l, Text); y += LineH + 2; }
+		R.dim(2);
+		U.text(L, cy - 110, "Paused", Bright, 3, true, true);
+		const int X = U.W * 64 / 100, w = U.W * 48 / 100, h = U.H * 60 / 100;
+		center(X, cy - h / 2 - 42, F.theme().name, Bright, 2);
+		center(X, cy - h / 2 - 16, goalText(F.spec.goal), Gold);
+		map(X, cy + 10, 0, w, h);
+		if (!F.spec.rules.empty()) center(X, cy + h / 2 + 22, ruleDef(F.spec.rules[0]).text, Dim);
+		if (!run.lab) tower(U.W - L - 20, cy + 60);
+	}
+	else if (mode == Mode::End)
+	{
+		R.dim(2);
+		center(cx, cy - 96, won ? "The bell is silent" : "You died", Bright, 4, true);
+		center(cx, cy - 38, won ? "For a moment you see the morning." : "Slain by " + cause + " on floor " + std::to_string(run.i + 1), Text);
+		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time), Dim);
 	}
 	for (size_t i = 0; i < buttons.size(); i++) drawButton(buttons[i], static_cast<int>(i) == focus);
 	if (cardT > 0 && mode == Mode::Play)
 	{
-		// Under helten, og over helten mot sjefen, der livslinjen står nederst.
-		const int top = F.theme().boss ? cy - 66 : cy + 44;
-		center(top, cardA, Bright, 3, true);
-		int y = top + 46;
-		for (const std::string& l : U.wrap(cardB, 380)) { center(y, l, Text); y += LineH + 2; }
+		const int y = U.H / 7;
+		center(cx, y, cardA, Bright, 3, true);
+		center(cx, y + 42, cardB, Gold);
+		center(cx, y + 60, cardC, Text);
 	}
-	if (testRing) drawTestRing(dt);
+	pointer();
 }
 }

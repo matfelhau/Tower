@@ -1,6 +1,6 @@
 # Det våkne tårnet
 
-Isometrisk roguelite i detaljert pixel art, i et mystisk dødstårn. Repoet har to utgaver: spillet i **Unreal Engine** ([unreal/](unreal/README.md)), som skal til Steam, og **nettleserprototypen**, der nye ideer kan prøves raskt.
+Isometrisk roguelite i detaljert pixel art, i et mystisk dødstårn. Repoet har to utgaver: spillet i **Unreal Engine** ([unreal/](unreal/README.md)), som skal til Steam, og **nettleserprototypen**, der de første ideene ble prøvd. Nye endringer gjøres i Unreal-utgaven.
 
 ![Startklassene](docs/klasser.png)
 
