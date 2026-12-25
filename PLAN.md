@@ -2,6 +2,13 @@
 
 Forslag til rekkefølge. Ikke noe her er låst.
 
+## 0. Nytt uttrykk: detaljert pixel art
+3D-stilen er forkastet. Kampen, lovene og etasjegeneratoren beholdes, men alt du ser byttes ut.
+- Stilprøve: Warrior, skjelett og ett rom i krypten (`docs/pixelart`).
+- Etter godkjent stil: Wizard, Hunter, alle fiender og Klokkeren i åtte retninger.
+- Fliser, vegger og pynt til alle fem etasjene, så effekter, tekst og UI.
+- 480×270 piksler, skalert i hele trinn, så pikslene alltid er skarpe.
+
 ## 1. Finn ut om det er gøy (nettleser)
 - Spill 5 til 10 runder med hver klasse, og noter hva som er kjedelig, urettferdig eller uklart.
 - Juster tallene i `src/data.js`.
@@ -17,7 +24,7 @@ Forslag til rekkefølge. Ikke noe her er låst.
 
 ## 3. Unreal: ett rom
 - Kamera, én klasse, én fiende og ett rom, med samme tallverdier.
-- Ferdig riggede modeller og animasjoner for hovedpersonen.
+- Figurene legges inn som spriteark (Paper2D) i stedet for riggede 3D-modeller. Lys og piksler må testes tidlig i Unreal.
 - Git LFS før de første Unreal-filene legges inn i repoet.
 
 **Ferdig når** kampen føles minst like god som her.
