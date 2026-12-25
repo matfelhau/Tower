@@ -1,6 +1,6 @@
 # Det våkne tårnet i Unreal
 
-Krever Unreal Engine 5 (5.1 eller nyere) og Visual Studio med «Game development with C++».
+Bygget med Unreal Engine 5.9. Krever Visual Studio med «Game development with C++».
 
 1. Hent repoet med Git LFS (`git lfs install` én gang, så `git clone`).
 2. Dobbeltklikk `Tower.uproject` og svar ja til å bygge modulen.

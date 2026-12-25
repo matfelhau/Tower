@@ -66,6 +66,8 @@ static void shots(Game& g, const std::string& dir)
 	auto play = [&](int n) { Input in; for (int i = 0; i < n; i++) g.tick(.0166, in); };
 	g.resize(1920, 1080);
 	for (int c = 0; c < 3; c++) { g.save.cls = static_cast<Cls>(c); g.showMenu(); play(3); ppm(g, dir + "/meny" + std::to_string(c) + ".ppm"); }
+	g.resize(1280, 720); g.startRun(0); play(20); ppm(g, dir + "/kort.ppm");
+	g.begin(labRun(Cls::Hunter, Theme::Klokke, Goal::Boss, -1, 5)); play(20); ppm(g, dir + "/kortboss.ppm"); g.resize(1920, 1080);
 	const Goal goals[] = {Goal::Sjeler, Goal::Lys, Goal::Lys, Goal::Nokkel, Goal::Boss};
 	for (int t = 0; t < 5; t++)
 	{

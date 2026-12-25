@@ -312,8 +312,10 @@ void Game::ui(double)
 	for (size_t i = 0; i < buttons.size(); i++) drawButton(buttons[i], static_cast<int>(i) == focus);
 	if (cardT > 0 && mode == Mode::Play)
 	{
-		center(cy - 128, cardA, Bright, 3, true);
-		int y = cy - 82;
+		// Under helten, og over helten mot sjefen, der livslinjen står nederst.
+		const int top = F.theme().boss ? cy - 66 : cy + 44;
+		center(top, cardA, Bright, 3, true);
+		int y = top + 46;
 		for (const std::string& l : U.wrap(cardB, 380)) { center(y, l, Text); y += LineH + 2; }
 	}
 }
