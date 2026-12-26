@@ -82,14 +82,6 @@ bool Assets::load(const u8* data, size_t size)
 		g.w = r.get<u8>(); g.adv = r.get<u8>(); g.left = r.get<std::int8_t>();
 		for (u16& v : g.rows) v = r.get<u16>();
 	}
-	sounds.assign(std::size(SfxNames), {});
-	for (int n = r.get<u16>(); n > 0 && r.ok; n--)
-	{
-		const std::string k = r.name();
-		std::vector<float> a(std::min<size_t>(r.get<u32>(), size));
-		for (float& v : a) v = static_cast<float>(r.get<std::int16_t>()) / 32768.f;
-		for (size_t i = 0; i < std::size(SfxNames); i++) if (k == SfxNames[i]) sounds[i].push_back(std::move(a));
-	}
 	return r.ok;
 }
 
