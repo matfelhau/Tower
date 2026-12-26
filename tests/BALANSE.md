@@ -30,6 +30,29 @@ Alle tjue ferdighetene koster 668 sjeler til sammen. Det er omtrent fem til sju 
 
 Kistene i The Drowned Hall gjør lite i 0.0.6 (b5464fc): Knuser man alt bak dør 2 eller 3, gir de i snitt 3 sjeler per runde, og krukkene gir 1 færre enn før. Det er regnet ut fra 300 frø per dør. Tabellen for 0.0.6 er målt før kistene ble færre og fikk én sjel i stedet for to, og boten knuser få av dem.
 
+## Etasjer bygget av rom i 0.0.8 (436def1) mot 0.0.7 (5ceed96)
+Målt med 100 runder per rad, uten ferdigheter, med samme bot.
+
+- Bak dør 2 er det like vanskelig som før. Bak dør 3 vinner alle litt sjeldnere, men forskjellene kan være tilfeldige.
+- Det blir 8 til 15 % færre sjeler per runde, fordi det rolige rommet ikke har fiender.
+- Dør 1 uten ferdigheter og dør 3 med alle ferdigheter vinnes alltid (40 runder per rad).
+- I én runde bak dør 3 kom Hunter ikke videre: to Tomb Guards ble holdt unna av skudd uten stopp (sak 114).
+
+| Dør | Helt | Utgave | Seire | Etasje nådd | Hjerter mistet | Sjeler | Tid | Døde oftest av |
+|---|---|---|---|---|---|---|---|---|
+| 2 | hunter | 0.0.7 | 44 % | 5.0 av 5 | 9.4 | 113.2 | 4:03 | The Bell Ringer 46, Bone Archer 7, Burning Skull 1 |
+| 2 | hunter | 0.0.8 | 43 % | 5.0 av 5 | 9.2 | 104.3 | 3:53 | The Bell Ringer 50, Bone Archer 7 |
+| 2 | warrior | 0.0.7 | 84 % | 5.0 av 5 | 9.0 | 96.0 | 3:08 | The Bell Ringer 14, Bone Archer 1, Ghoul 1 |
+| 2 | warrior | 0.0.8 | 81 % | 5.0 av 5 | 8.9 | 87.5 | 2:56 | The Bell Ringer 16, Burning Skull 2, Ghoul 1 |
+| 2 | wizard | 0.0.7 | 83 % | 5.0 av 5 | 6.0 | 122.9 | 4:04 | The Bell Ringer 16, Ghoul 1 |
+| 2 | wizard | 0.0.8 | 81 % | 5.0 av 5 | 5.9 | 111.7 | 3:50 | The Bell Ringer 17, Bone Archer 2 |
+| 3 | hunter | 0.0.7 | 4 % | 4.3 av 5 | 14.1 | 105.5 | 4:31 | The Bell Ringer 62, Bone Archer 13, Wraith 7 |
+| 3 | hunter | 0.0.8 | 3 % | 4.4 av 5 | 12.7 | 94.5 | 4:23 | The Bell Ringer 61, Bone Archer 18, Burning Skull 6 |
+| 3 | warrior | 0.0.7 | 44 % | 4.9 av 5 | 14.6 | 101.2 | 3:35 | The Bell Ringer 45, Bone Archer 4, Grave Caller 3 |
+| 3 | warrior | 0.0.8 | 34 % | 4.9 av 5 | 13.6 | 86.2 | 3:24 | The Bell Ringer 56, Bone Archer 5, Grave Caller 3 |
+| 3 | wizard | 0.0.7 | 44 % | 4.9 av 5 | 9.6 | 133.9 | 4:49 | The Bell Ringer 46, Bone Archer 8, Ghoul 1 |
+| 3 | wizard | 0.0.8 | 37 % | 5.0 av 5 | 10.1 | 117.5 | 4:36 | The Bell Ringer 57, Bone Archer 6 |
+
 ## Lettere nærkamp i 0.0.7 (5ceed96) mot 0.0.6 (5fe9f3c)
 Målt med 100 runder per rad, uten ferdigheter. Boten går nå til det målet som er nærmest å gå til, og ingen runder satt fast. Den vinglet før mellom to like nære mål. Tabellene under er målt med den gamle boten, så de kan ikke sammenlignes helt med denne.
 
