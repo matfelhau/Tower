@@ -52,7 +52,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.0.5";
+constexpr const char* GameVersion = "0.0.6";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 5;
@@ -214,6 +214,10 @@ public:
 	void shadow(double x, double z, double h, double r);
 	int frame(const Sheet& s, const char* anim, double dir, int i) const;
 	void actor(const Sheet& s, int fi, double x, double y, double z, const ActorStyle& o);
+	/** Én lys piksel rundt figuren og én mørk utenfor. Hull i figuren regnes med. */
+	void outline(const Sheet& s, int fi, double x, double y, double z, u32 c);
+	/** Om (X, Y) i spillbildet er på figuren. */
+	bool touches(const Sheet& s, int fi, double x, double y, double z, double X, double Y) const;
 	void flame(double x, double y, double z, double s, double t, double i, const char* ramp = nullptr);
 	/** Døråpningen med fløyer. open 0..1, chains 0..1 er lenkene som faller av. */
 	void door(const Doorway& d, double t, double open, double chains);
@@ -339,7 +343,7 @@ struct Input
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
 	bool map = false, use = false; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
-enum class Mode { Menu, Records, News, Settings, Controls, Skills, Play, Pause, End };
+enum class Mode { Menu, Records, News, Settings, Controls, Skills, Ask, Play, Pause, End };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
 struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
@@ -412,7 +416,7 @@ public:
 private:
 	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
 	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false, padUsed = false; double mouseX = .5, mouseY = .5;
-	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened;
+	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
 	/** Et fast trinn i kampen, i sekunder. */
@@ -426,7 +430,20 @@ private:
 	/** I The Hearth er våpenet hylstret, unntatt i øvingsrommet. */
 	bool peaceful() const { return F.spec.hub && lastRoom != 2; }
 	/** Knappen for å bruke noe, på det spilleren holder i. */
-	std::string useKey() const { return padUsed ? "Y: " : "E: "; }
+	std::string useKey() const { return padUsed ? "Y" : "E"; }
+	/** Noe som kan brukes i The Hearth. i er døren eller helten, og lock er grunnen til at den er stengt. */
+	struct Thing { enum Kind { Door, Hero, Altar, Stone } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
+	static constexpr int AskW = 372, AskH = 150;
+	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
+	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
+	std::vector<Thing> things() const;
+	const Sheet& body(Cls c, bool rest) const;
+	const Sheet& body(const Player& h) const { return body(h.cls, peaceful() && h.dash <= 0 && h.hit <= 0); }
+	void outlines();
+	void hearth();
+	void sign(const Thing& a, bool near_);
+	void ask();
+	int keycap(int x, int y, const std::string& s, bool show = true);
 	bool stand(double x, double z, double r = .26);
 	bool has(Rule r) const { return F.spec.has(r); }
 	double groundH(double x, double z) { const Cell* c = cellAt(x, z); return c ? c->h : 0; }
