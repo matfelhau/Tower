@@ -26,8 +26,8 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | **0.0.8** (ferdig) Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.6. Kan lages samtidig med 0.0.7 |
 | **0.0.9** (ferdig) The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner | 0.0.8. Kan lages samtidig med 0.1.0 |
 | **0.1.0** Din egen klasse | Aktive evner, eget talenttre per helt, ny UI, og sjefene får egne entréer | 0.0.6 |
-| **0.1.1** The Endless Stair | Den evige modusen, med Echoes, The Bargain og Killing Spree | 0.1.0 |
-| **0.1.2** Oppslagsverket | Bestiary, Tower notes og Records, Living Light og The Horde | 0.1.0 |
+| **0.1.1** The Endless Stair | Den evige modusen, med Echoes og The Bargain | 0.1.0 |
+| **0.1.2** Oppslagsverket | Bestiary, Tower notes og Records, Living Light, The Horde og Killing Spree | 0.1.0 |
 | **0.1.3** To nye sjefer | The Drowned Queen i The Drowned Hall og The Choirmaster i The Unlit Chapel | 0.1.0 |
 | **0.2.0** Gear | Inventory, karakterpanel og The Vault | 0.1.0 |
 | **0.2.1** The Forge | Selg, oppgrader og enchant. To oppsett per helt | 0.2.0 |
@@ -107,7 +107,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 **Ferdig når** ti runder på rad ser ulike ut, og Mathias forstår regelen uten forklaring.
 
 ## 0.1.0 til 0.1.3: Din egen klasse
-Først evner, talenttre, ny UI og Boss Entrances (0.1.0). Så Echoes, The Endless Stair og Killing Spree (0.1.1). Så oppslagsverket, Living Light og The Horde (0.1.2). Til slutt to nye sjefer på stedene som finnes (0.1.3).
+Først evner, talenttre, ny UI og Boss Entrances (0.1.0). Så Echoes, The Endless Stair og The Bargain (0.1.1). Så oppslagsverket, Living Light, The Horde og Killing Spree (0.1.2). Til slutt to nye sjefer på stedene som finnes (0.1.3).
 
 - [Bestemt] Talenter som gir aktive evner på egne taster.
 - [Bestemt] Boss Entrances (0.1.0): hver sjef får sin egen entré på to sekunder. Kameraet glir inn, dørene låses og navnet fyller skjermen. Den kan hoppes over, og er kortere andre gang.
