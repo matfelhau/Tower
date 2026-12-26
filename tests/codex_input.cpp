@@ -131,6 +131,7 @@ void home(Game& g)
 			if (!g.buttons.empty() && g.buttons.at(g.focus).label == goal) in.accept = true;
 			else in.down = true;
 		}
+		else if (g.mode == Mode::Echoes) in.accept = true; // valget må tas, det kan ikke lukkes
 		else in.back = true;
 		g.tick(1./60, in);
 		check(!g.quit, "uventet avslutning");
@@ -173,10 +174,10 @@ void keys(const std::vector<u8>& data)
 	expect(g.mode == Mode::Pause, "P + Space må pause");
 	home(g);
 	g.save.souls = 500;
-	std::array<int, 12> visited{};
-	for (trial = 0; trial < 60; ++trial)
+	std::array<int, 13> visited{};
+	for (trial = 0; trial < 65; ++trial)
 	{
-		const int scene = trial % 12;
+		const int scene = trial % 13;
 		if (scene < 5)
 		{
 			g.showMenu();
@@ -212,7 +213,8 @@ void keys(const std::vector<u8>& data)
 			g.startRun(0);
 			if (scene == 8) tap(&Input::pause);
 			if (scene == 9) { Input in; in.open[3] = true; g.tick(1./60, in); check(g.mode == Mode::Map, "kartet"); }
-			if (scene >= 10)
+			if (scene == 12) { g.run.echoes = true; g.offer(static_cast<Gift>(trial / 13 % 3)); check(g.mode == Mode::Echoes, "valg av Echo"); }
+			else if (scene >= 10)
 			{
 				g.p.inv = 0;
 				check(g.hurt(g.p, g.p.hp, "test"), "dødelig treff");
@@ -233,7 +235,7 @@ void keys(const std::vector<u8>& data)
 		home(g);
 	}
 	for (int n : visited) check(n > 0, "manglende meny");
-	std::puts("ok   3840 tilfeldige bilder, alle 12 tilstander og 60 returer til The Hearth");
+	std::puts("ok   4160 tilfeldige bilder, alle 13 tilstander og 65 returer til The Hearth");
 }
 }
 

@@ -303,9 +303,9 @@ static void input(Game& g, const std::string& dir)
 	key(&Input::down); key(&Input::down); key(&Input::accept); expect(g.mode == Mode::News && std::string(releases()[0].version) == GameVersion, "What's New viser denne utgaven"); ppm(g, dir + "/nytt.ppm"); key(&Input::back);
 	key(&Input::right); expect(g.save.cls == Cls::Wizard, "velger klasse med pil");
 	key(&Input::accept); expect(g.mode == Mode::Play && g.F.spec.hub, "våkner i den trygge etasjen"); for (int i = 0; i < 60; i++) one(Input()); ppm(g, dir + "/hub.ppm");
-	auto to = [&](int n) { const Cell& e = g.F.cells[static_cast<size_t>(n)]; g.p.x = e.i; g.p.z = e.j + 1; for (int i = 0; i < 40; i++) one(Input()); };
+	auto to = [&](int n, int beside = 1) { const Cell& e = g.F.cells[static_cast<size_t>(n)]; g.p.x = e.i; g.p.z = e.j + beside; for (int i = 0; i < 40; i++) one(Input()); };
 	auto through = [&] { for (int i = 0; i < 300 && g.F.spec.hub; i++) one(Input()); };
-	to(g.F.doors[1].front); key(&Input::use); expect(g.F.spec.hub && !g.unlocked(1), "den andre døren er låst"); ppm(g, dir + "/laast.ppm");
+	to(g.F.doors[1].front, 0); key(&Input::use); expect(g.F.spec.hub && !g.unlocked(1), "den andre døren er låst"); ppm(g, dir + "/laast.ppm");
 	to(g.F.posts[1]); key(&Input::use); expect(g.p.cls == Cls::Warrior, "bytter helt ved bålet"); ppm(g, dir + "/bytte.ppm");
 	to(g.F.posts[0]); key(&Input::use); expect(g.p.cls == Cls::Wizard, "bytter tilbake");
 	to(g.F.stone); key(&Input::use); ppm(g, dir + "/stein.ppm"); expect(g.mode == Mode::Records, "leser steinen"); key(&Input::back); expect(g.mode == Mode::Play && g.F.spec.hub, "tilbake til bålet");
@@ -324,8 +324,8 @@ static void input(Game& g, const std::string& dir)
 		g.R.project(40, 0, 40, X1, Y1); expect(X0 == X1 && Y0 == Y1, "kameraet er låst ved alteret"); key(&Input::back);
 		// Steinen står inntil veggen
 		const Cell& c = g.F.cells[static_cast<size_t>(g.F.stone)]; bool flush = false;
-		for (const Wall& w : g.F.walls) flush |= w.fz && w.i == c.i && w.j == c.j - 1;
-		for (const Fixture& f : g.F.fixtures) if (f.cell == g.F.stone) flush &= f.z < -.1 && std::string(f.prop) != "krypt_s2";
+		for (const Wall& w : g.F.walls) flush |= w.fx && w.i == c.i - 1 && w.j == c.j;
+		for (const Fixture& f : g.F.fixtures) if (f.cell == g.F.stone) flush &= f.x < -.1 && std::string(f.prop) != "krypt_s2";
 		expect(flush, "steinen står inntil veggen");
 	}
 	{ const Room& m = g.F.rooms[2]; to(at(m.cx + 1, m.cz + 2)); ppm(g, dir + "/oving.ppm"); }
