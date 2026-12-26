@@ -201,13 +201,17 @@ static void companion(Game& g)
 	Rng r(5); int lost = 0, idle = 0, tries = 0;
 	auto open = [&] { for (size_t k = 0; k < g.F.bars.size(); k++) { g.latches[k].pulled = g.latches[k].open = g.latches[k].freed = true; for (const int n : g.F.bars[k].tiles) g.F.cells[static_cast<size_t>(n)].solid = false; } };
 	auto spot = [&](double& x, double& z) { do { const Cell& c = r.pick(g.F.cells); x = c.i + r.next() - .5; z = c.j + r.next() - .5; } while (!g.stand(x, z, .26)); };
-	for (u32 seed = 60; seed < 72; seed++) for (int n = 0; n < 40; n++)
+	for (u32 seed = 81; seed < 93; seed++) for (int n = 0; n < 40; n++)
 	{
 		if (!n) { room(g, Theme::Celler, Goal::Sjeler, seed); g.useBot = false; open(); }
 		g.foes.clear(); g.shots.clear(); g.pots.clear(); while (g.heroes > 1) g.party[static_cast<size_t>(--g.heroes)] = Player();
 		spot(g.p.x, g.p.z); g.p.inv = 1e9;
 		Player& h = g.join(n % 2 ? Cls::Hunter : Cls::Warrior); h.guest = true; h.hp = h.max = 4; h.inv = 1e9; spot(h.x, h.z);
-		if (seed == 67 && !n) { h.x = 32.49; h.z = 28.37; g.p.x = 10.29; g.p.z = 51.91; }
+		// Tre steder der vennen hang fast før
+		if (seed == 88 && !n) { h.x = 47.724; h.z = 64.797; g.p.x = 47.301; g.p.z = 38.067; }
+		if (seed == 89 && !n) { h.x = 44.771; h.z = 45.726; g.p.x = 32.858; g.p.z = 45.726; }
+		if (seed == 91 && !n) { h.x = 29.251; h.z = 32.803; g.p.x = 29.821; g.p.z = 11.954; }
+		if (!n) expect(g.stand(h.x, h.z, .26) && g.stand(g.p.x, g.p.z, .26), "vennen og helten står på gulvet");
 		tries++;
 		if (n % 4 == 3)
 		{
@@ -410,6 +414,20 @@ static void arrivals(Game& g)
 	g.save = Save();
 }
 
+/** Hvert sted har en form man kjenner igjen, men ikke hver gang. */
+static void shapes()
+{
+	const std::pair<Theme, Layout> own[] = {{Theme::Krypt, Layout::Floke}, {Theme::Druknet, Layout::Ring}, {Theme::Kapell, Layout::Stjerne}, {Theme::Galleri, Layout::Slange}, {Theme::Celler, Layout::Floke}};
+	for (const auto& q : own)
+	{
+		int n[5] = {};
+		for (u32 seed = 1; seed <= 200; seed++) { FloorSpec s; s.theme = q.first; s.goal = themeDef(q.first).goals[0]; s.seed = seed; n[static_cast<int>(buildFloor(s).layout)]++; }
+		int kinds = 0; for (const int k : n) kinds += k > 0;
+		const int mine = n[static_cast<int>(q.second)];
+		expect(mine > 110 && mine < 160 && kinds == (q.first == Theme::Celler ? 3 : 4), (std::string(themeDef(q.first).name) + " har sin egen form omtrent to av tre ganger").c_str());
+	}
+}
+
 int main()
 {
 	std::ifstream f("unreal/Content/Tower/tower.bin", std::ios::binary);
@@ -422,6 +440,7 @@ int main()
 	holstered(g);
 	volley(g);
 	doorlight(g);
+	shapes();
 	hugged(g);
 	covered(g);
 	companion(g);

@@ -415,6 +415,26 @@ bool raisePorts(Floor& F, Rng& r, int start, int goal, std::vector<char>& used)
 	return true;
 }
 
+/** Hvert sted har sin egen form to av tre ganger, så man kjenner det igjen. Ellers er det en av de andre. */
+Layout pickLayout(Theme t, Rng& r)
+{
+	const auto own = [t]
+	{
+		switch (t)
+		{
+		case Theme::Druknet: return Layout::Ring; // man kan gå rundt når vannet stiger
+		case Theme::Kapell: return Layout::Stjerne;
+		case Theme::Galleri: return Layout::Slange;
+		default: return Layout::Floke;
+		}
+	}();
+	std::vector<Layout> rest;
+	for (const Layout l : {Layout::Slange, Layout::Stjerne, Layout::Ring, Layout::Floke})
+		if (l != own && !(l == Layout::Ring && t == Theme::Celler)) rest.push_back(l); // i en ring kan man gå utenom portene
+	const double v = r.next() * 3;
+	return v < 2 ? own : rest[static_cast<size_t>((v - 2) * static_cast<double>(rest.size()))];
+}
+
 bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 {
 	F = Floor();
@@ -422,9 +442,9 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 	const ThemeDef& T = themeDef(spec.theme);
 	F.cells.assign(GridN * GridN, Cell());
 	const auto pool = graded(T.foes, spec.grade, [](const std::pair<Foe, double>& q) { return foeDef(q.first).grade; });
-	F.layout = T.boss ? Layout::Arena : spec.rooms ? Layout::Slange : spec.layout >= 0 ? static_cast<Layout>(spec.layout) : static_cast<Layout>(fl(r.next() * 4));
+	F.layout = T.boss ? Layout::Arena : spec.rooms ? Layout::Slange : spec.layout >= 0 ? static_cast<Layout>(spec.layout) : pickLayout(spec.theme, r);
 	const bool cages = spec.theme == Theme::Celler;
-	if (cages && F.layout == Layout::Ring) F.layout = Layout::Floke; // i en ring kan man gå utenom porten
+	if (cages && F.layout == Layout::Ring) F.layout = Layout::Floke; // bare når formen er bestemt utenfra
 	Plan L = T.boss ? Plan{{{1.5, 1.5}}, {}} : makePlan(F.layout, r);
 	if (spec.rooms && !T.boss) { L.p.resize(static_cast<size_t>(spec.rooms)); L.e.resize(static_cast<size_t>(spec.rooms) - 1); }
 	auto put = [&](int i, int j, double h, bool solid, int room)
