@@ -15,15 +15,15 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 | Kjernetesten | `tests/core.cpp` | Utviklerteam til v5 er slått sammen, deretter testteam. Nye tester legges i egne filer. |
 | Utviklerpanel | `Core/Dev.h`, `Core/Dev.cpp` | Testteam. Utviklerteamet legger inn kallene i sine filer etter v5. |
 | Plan og arbeidsmåte | `PLAN.md`, `docs/ARBEIDSMATE.md` | Planteam |
-| Pakket innhold | `unreal/Content/Tower/tower.bin` | Planteam. Pakkes på nytt ved sammenslåing, så ikke ta den med i en gren. |
+| Pakket innhold | `unreal/Content/Tower/tower.bin` | Utviklerteam. Pakkes på nytt på utgavegrenen når figurer og lyd er inne. Andre tar den ikke med. |
 
 ## Fra sak til ferdig
 
-1. Ta en sak som er merket med teamet ditt. Lag en egen gren fra `unreal`.
+1. Ta en sak som er merket med teamet ditt. Lag en egen gren. Arbeid til en utgave samles på utgavegrenen, for eksempel `v5`.
 2. Skriv testen først og se at den feiler. Gjelder saken utseende eller følelse, legg ved bilde før og etter i stedet.
 3. Åpne en pull request mot `unreal`, med «Closes #nummer» og en linje om hva som ikke er prøvd.
 4. Et annet team enn det som skrev koden, ser over. Testteamet gjør det vanligvis.
-5. Planteamet slår sammen når testene er grønne, og pakker `tower.bin` på nytt.
+5. Planteamet slår sammen når testene er grønne og noen andre har sett over.
 
 `unreal` er arbeidsgrenen. Den slås sammen med `main` når Mathias har godkjent en utgave.
 
