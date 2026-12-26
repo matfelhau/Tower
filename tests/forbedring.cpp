@@ -391,6 +391,13 @@ static void arrivals(Game& g)
 		expect(!g.arriving() && g.mode == Mode::Play && g.save.stats.count["swings"] == swings && g.save.stats.count["dashes"] == dashes, "den kan hoppes over uten at helten slår eller kaster seg");
 		enter(door); Input keys; keys.open.fill(true); g.tick(1 / 60., keys);
 		expect(g.mode == Mode::Play && g.arriving(), "vinduene kan ikke åpnes under entréen"); last();
+		// Pause midt i: entréen står stille, og fortsetter der den var. Knappen som lukker pausen, hopper ikke over den
+		enter(door); for (int i = 0; i < 40; i++) g.tick(1 / 60., none);
+		const double held_ = g.arriveT; Input esc; esc.pause = true; g.tick(1 / 60., esc);
+		for (int i = 0; i < 60; i++) g.tick(1 / 60., none);
+		expect(g.mode == Mode::Pause && g.arriveT <= held_ + .02, "entréen står stille i pausen");
+		Input back; back.back = true; g.tick(1 / 60., back); if (g.mode == Mode::Pause) g.tick(1 / 60., esc);
+		g.tick(1 / 60., none); expect(g.mode == Mode::Play && g.arriving() && g.arriveT < held_ + .1, "entréen fortsetter etter pausen"); last();
 		// Når sjefen faller, går alt sakte et øyeblikk
 		for (int i = 0; i < 30; i++) g.tick(1 / 60., none);
 		g.p.inv = 1e9; g.audio.since.fill(99); g.kill(*g.boss());
