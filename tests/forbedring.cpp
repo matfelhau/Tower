@@ -343,6 +343,57 @@ static void prison(Game& g)
 	expect(g.over > 0 && g.p.down, "runden er tapt når du faller, selv om vennen står");
 }
 
+/** Sjefens entré: kameraet, låsen og navnet. Ingenting kan skade helten imens. */
+static void arrivals(Game& g)
+{
+	const Input none; Input use; use.use = true;
+	auto heard = [&](Sfx s) { return g.audio.since[static_cast<size_t>(s)] < 50; };
+	auto enter = [&](int door)
+	{
+		if (!g.run.plan.empty()) g.enterHub();
+		g.startRun(door); g.run.i = static_cast<int>(g.run.plan.size()) - 1; g.enter(); g.useBot = false; g.p.inv = 0;
+		g.audio.since.fill(99); g.audio.voices.clear();
+		for (int i = 0; i < 600 && !g.arriving(); i++)
+		{
+			if (Actor* b = g.boss()) { const double d = hyp(b->x - g.p.x, b->z - g.p.z); if (d > 6) { g.p.x += (b->x - g.p.x) / d * .05; g.p.z += (b->z - g.p.z) / d * .05; } }
+			g.tick(1 / 60., none);
+		}
+		return g.arriving();
+	};
+	auto last = [&] { double s = 0; while (g.arriving() && s < 9) { g.tick(1 / 60., none); s += 1 / 60.; } return s; };
+	g.save = Save();
+	std::vector<std::string> names; std::vector<Sfx> sounds;
+	for (const int door : {0, 1})
+	{
+		const std::string who = foeDef(doorDefs()[static_cast<size_t>(door)].boss).name;
+		expect(enter(door), (who + " har en entré").c_str());
+		Actor& b = *g.boss(); const double x = b.x, z = b.z, px = g.p.x, clock = g.run.time; const int hp = g.p.hp;
+		Shot q{}; q.dmg = 1; q.life = 9; g.shoot(g.p.x, g.p.z, 0, .1, q);
+		expect(!g.hurt(g.p, 1, "test"), "helten kan ikke bli skadet under entréen");
+		Input held; held.attack = true; held.moveX = 1;
+		for (int i = 0; i < 40; i++) g.tick(1 / 60., held);
+		expect(g.arriving() && g.p.x == px && b.x == x && b.z == z && g.run.time == clock, "alt annet står stille, og klokken går ikke");
+		const double rest = last();
+		expect(rest + 40 / 60. > 1.8 && rest + 40 / 60. < 2.2, "første gang tar det to sekunder");
+		expect(g.p.hp == hp && heard(Sfx::Seal) && heard(Sfx::Herald) && heard(door ? Sfx::Ringer : Sfx::Warden) && !heard(door ? Sfx::Warden : Sfx::Ringer), "hver sjef har sin egen lyd");
+		expect(hyp(g.lookX - x, g.lookZ - z) < 2.5, "kameraet har glidd bort til sjefen");
+		expect(enter(door) && last() < 1.1, "andre gang er entréen kortere");
+		enter(door); for (int i = 0; i < 20; i++) g.tick(1 / 60., none);
+		const int swings = g.save.stats.count["swings"], dashes = g.save.stats.count["dashes"];
+		Input skip; skip.accept = skip.attack = skip.dash = true; g.tick(1 / 60., skip);
+		expect(!g.arriving() && g.mode == Mode::Play && g.save.stats.count["swings"] == swings && g.save.stats.count["dashes"] == dashes, "den kan hoppes over uten at helten slår eller kaster seg");
+		// Når sjefen faller, går alt sakte et øyeblikk
+		for (int i = 0; i < 30; i++) g.tick(1 / 60., none);
+		g.p.inv = 1e9; g.audio.since.fill(99); g.kill(*g.boss());
+		const double t0 = g.t; for (int i = 0; i < 24; i++) g.tick(1 / 60., none);
+		expect(g.t - t0 < .2 && heard(Sfx::Fallen), "når sjefen faller, går alt sakte et øyeblikk");
+		int n = 0; while (g.mode == Mode::Play && n < 600) { g.tick(1 / 60., none); n++; }
+		expect(g.mode == Mode::End && g.won && n < 240, "belønningen kommer like etterpå");
+	}
+	g.enterHub(); g.startRun(1); expect(!g.arriving(), "vanlige etasjer har ingen entré");
+	g.save = Save();
+}
+
 int main()
 {
 	std::ifstream f("unreal/Content/Tower/tower.bin", std::ios::binary);
@@ -359,5 +410,6 @@ int main()
 	covered(g);
 	companion(g);
 	prison(g);
+	arrivals(g);
 	return failed;
 }

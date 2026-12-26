@@ -678,6 +678,7 @@ void Game::ui(double dt)
 	}
 	else if (mode == Mode::Records) records();
 	else if (mode == Mode::Skills) skillTree();
+	else if (mode == Mode::Play && arriving()) drawArrival();
 	else if (mode == Mode::Play) hud();
 	else if (mode == Mode::Pause)
 	{
