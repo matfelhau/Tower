@@ -84,6 +84,8 @@ def sfx():
     S['click'] = [mix(-37, rec(R + c, 0, p, cut=.12, hi=2400), top=3000) for c, p in (('bookPlace1', 1.3), ('bookPlace2', 1.3), ('bookPlace3', 1.2))]
     # Nye
     S['smash'] = [mix(-24, rec(f'{F}porcelain-{q}', -3, .72, 0, .3, a, hi=2600), grain(30 + i, [F + 'porcelain-1', I + 'impactGlass_light_000', *WOOD], 9, .5, -5, (.6, .95), 2600), rec(O + 'wood_chop-4', 0, .7, hi=1500), thump(85, .14, -4), top=3800) for i, (q, a) in enumerate(((2, .42), (3, .23), (4, .49), (5, 0)))]
+    S['crate'] = [mix(-24, rec(f'{O}wood_chop-{q}', 0, p, hi=2200), rec(f'{I}impactWood_heavy_00{i % 2}', -2, .8, .005, hi=1300), grain(60 + i, [*WOOD, R + 'chop', O + 'wood_chop-2'], 8, .4, -5, (.65, 1.), 2400), rec(R + 'creak3', -14, .9, .03, .3, hi=1600), thump(92, .14, -5), top=3600) for i, (q, p) in enumerate(((3, .85), (5, .8), (4, .72), (3, .74)))]
+    S['chest'] = [mix(-22, rec(O + 'wood_chop-3', 0, .62, hi=1700), rec(f'{I}impactWood_heavy_00{i}', 0, .6, .005, hi=1000), grain(66 + i, [*WOOD, R + 'chop'], 10, .55, -5, (.5, .8), 2000), rec(O + 'unlock-4', -12, .7, .06, hi=2200), rec(O + 'chain-3', -17, .55, .16, .6, hi=2400), thump(68, .22, -3), top=3200) for i in range(2)]
     S['freeze'] = [mix(-25, rec(f'{O}ice-{q}', 0, .72, 0, 1., a, hi=2600, down=.4), rec(I + 'impactGlass_light_002', -12, .6, .05, hi=2400), glow(1.498, -7, .02, 1.4, .02, i), air(.8, [900, 500, 260], -7, 0, 1., .1, i), top=3600) for i, (q, a) in enumerate(((2, .35), (4, .1)))]
     S['slam'] = [mix(-18, rec(f'{O}ground_slam-{q}', 0, .75, hi=1100), rec(K + 'impact-deep-hard', 0, .9, hi=700), grain(50 + i, [I + 'impactMining_000', I + 'impactMining_001'], 6, .5, -10, (.5, .7), 1500), thump(50, .4, 1), top=3000) for i, q in enumerate((4, 3))]
     S['vanish'] = [mix(-28, rec(K + 'reverse-whoosh-medium-soft', 0, 1.2, 0, hi=1600), air(.7, [700, 300, 150], -3, .5, 1., .05, i), glow(.75, -7, .4, 1., .05, i), top=2600) for i in range(2)]
@@ -121,6 +123,12 @@ def bed(n_, p, lo, hi, lufs, sec):
             y = fade(pitch(a, p * r.uniform(.96, 1.04)), 1.5, 1.5); i = max(0, -at); e = min(y.size, L.size - at); L[at + i:at + e] += y[i:e]; at += y.size - k
         o.append(L)
     return level(ring(band(np.array(o), lo, hi), int(sec * RATE)), lufs, 3)
+def door():
+    """Lyset i en åpen dør: et teppe av tre rolige toner som svever, og et svakt pust. Går i ring."""
+    n = 16; t = T(n + 3); r = np.random.default_rng(12); x = np.zeros(t.size)
+    for f, a, q in ((146.8, .5, 3), (220, 1, 2), (293.7, .7, 5), (440, .28, 4)):
+        for s in (-1, 1): x += a * np.sin(2 * np.pi * (f + s * .21) * t + r.uniform(0, 6)) * (.65 + .35 * np.sin(2 * np.pi * q * t / n + r.uniform(0, 6)))
+    b = band(r.normal(size=t.size), 260, 900) * (.6 + .4 * np.sin(2 * np.pi * 3 * t / n)); return level(ring(level(x, -20, 3) + level(b, -29, 3), int(n * RATE)), -37, 3)
 def ambience():
     wind = bed(O + 'wind-4', .6, 70, 480, -40, 30); return [bed(O + 'campfire-1', 1, 60, 2600, -38, 30) + .4 * wind, wind]
 
@@ -150,5 +158,5 @@ def write(path, groups):
 
 if __name__ == '__main__':
     import music
-    G = {**sfx(), 'far': far(), 'drip': drip(), 'ambience': ambience(), **music.tracks()}
+    G = {**sfx(), 'far': far(), 'drip': drip(), 'ambience': ambience(), 'door': [door()], **music.tracks()}
     write(os.path.join(HERE, '..', '..', 'unreal', 'Content', 'Tower', 'sound.bin'), G)

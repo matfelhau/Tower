@@ -276,10 +276,11 @@ struct Canvas
 };
 
 // ---------------------------------------------------------------- lyd (Audio.cpp)
+// Ting som knuses: Smash er krukker, Crate er kasser og tønner, Chest er kister.
 // Evnene: Shield, Harvest, Reap, Slam, Lance, Freeze (Winter Grave), Vanish (Shadow Step) og Fan.
 // Echoes: Flame, Bones og Souls når en i familien velges, og ...All når alle tre er samlet. Curse er The Bargain.
-enum class Sfx { Swing, Heavy, Lunge, Hit, Crush, Stick, Block, Draw, Shot, Magic, Hex, Boom, Dash, Hurt, Bone, Collapse, Slump, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Smash, Freeze, Slam, Vanish, Shield, Harvest, Reap, Lance, Fan, Flame, Bones, Souls, FlameAll, BonesAll, SoulsAll, Curse };
-constexpr const char* SfxNames[] = {"swing", "heavy", "lunge", "hit", "crush", "stick", "block", "draw", "shot", "magic", "hex", "boom", "dash", "hurt", "bone", "collapse", "slump", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "smash", "freeze", "slam", "vanish", "shield", "harvest", "reap", "lance", "fan", "flame", "bones", "souls", "flameall", "bonesall", "soulsall", "curse"};
+enum class Sfx { Swing, Heavy, Lunge, Hit, Crush, Stick, Block, Draw, Shot, Magic, Hex, Boom, Dash, Hurt, Bone, Collapse, Slump, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Smash, Freeze, Slam, Vanish, Shield, Harvest, Reap, Lance, Fan, Flame, Bones, Souls, FlameAll, BonesAll, SoulsAll, Curse, Crate, Chest };
+constexpr const char* SfxNames[] = {"swing", "heavy", "lunge", "hit", "crush", "stick", "block", "draw", "shot", "magic", "hex", "boom", "dash", "hurt", "bone", "collapse", "slump", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "smash", "freeze", "slam", "vanish", "shield", "harvest", "reap", "lance", "fan", "flame", "bones", "souls", "flameall", "bonesall", "soulsall", "curse", "crate", "chest"};
 constexpr size_t SfxCount = std::size(SfxNames);
 /** Hvor sterkt en lyd høres, og fra hvilken side: -1 er venstre, 1 er høyre. */
 struct Spot { double volume = 1, pan = 0; Spot() = default; Spot(double v, double p = 0) : volume(v), pan(p) {} Spot operator*(double k) const { return {volume * k, pan}; } };
@@ -310,6 +311,8 @@ public:
 	void setTension(double v) { std::lock_guard<std::mutex> g(lock); tension = clampd(v, 0, 1); }
 	/** Hvor høyt i The Endless Stair vi er, fra 0 til 1. Legger lag på lag oppå Stair. */
 	void setClimb(double v) { std::lock_guard<std::mutex> g(lock); climb = clampd(v, 0, 1); }
+	/** Lyden av lyset i en åpen dør. Kalles hvert steg med stedet til den nærmeste åpne døren, eller {0, 0} når ingen er åpen. */
+	void setDoor(Spot at) { std::lock_guard<std::mutex> g(lock); doorAt = at; }
 	/** Alt, musikk, effekter og bakgrunn, alle fra 0 til 1. */
 	void setVolume(double all, double tunes, double effects, double ambience) { std::lock_guard<std::mutex> g(lock); all *= all; musicGain = all * tunes * tunes; fxGain = all * effects * effects; ambGain = all * ambience * ambience; }
 	void render(float* out, int frames, int channels, int rate);
@@ -324,7 +327,7 @@ private:
 	std::mutex lock; std::map<std::string, std::vector<Clip>> bank; std::array<const std::vector<Clip>*, SfxCount> clips{}; std::map<std::string, size_t> lastOf; std::array<size_t, SfxCount> last{};
 	/** Hvor mye hver lyd er brukt i det siste, og hvor lenge siden den startet. */
 	std::array<double, SfxCount> heat{}, since{};
-	std::vector<Voice> voices, phrases, fars; std::array<Loop, 8> music; std::array<Loop, 2> amb; Hall hall; int hallRate = 0;
+	std::vector<Voice> voices, phrases, fars; std::array<Loop, 8> music; std::array<Loop, 2> amb; Loop door; Spot doorAt{0, 0}; double doorL = 0, doorR = 0; Hall hall; int hallRate = 0;
 	double musicGain = 1, fxGain = 1, ambGain = 1, musicNow = 0, fxNow = 0, ambNow = 0, tension = 0, climb = 0, dense = 0, held = 0, nextPhrase = 5, nextFar = 6, nextDrip = 2; int want = Silence;
 	std::vector<std::array<float, 2>> ahead; size_t aheadAt = 0; double holdCut = 0; int holdFor = 0; Rng rng{77};
 };

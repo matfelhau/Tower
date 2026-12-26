@@ -407,6 +407,11 @@ static void audio(const std::vector<u8>& file)
 		play(a, 12); a.play(Sfx::Hit); expect(rms(play(a, .4)) > one * .8, "og kommer tilbake etter en pause");
 	}
 	{
+		Audio a; const std::vector<u8> b = bank("door", 1, 32000, 220, .1); a.load(b.data(), b.size()); a.setVolume(1, 1, 1, 1);
+		a.setDoor({1, .8}); play(a, 3); const Sound by = play(a, 1); a.setDoor({.3, .8}); play(a, 4); const double away = rms(play(a, 1)); a.setDoor({0, 0}); play(a, 8);
+		expect(rms(by, 1) > rms(by, 0) * 1.4 && away < rms(by) * .4 && top(play(a, 1)) < .001, "døren høres fra riktig side, svakere på avstand, og er stille når den er lukket");
+	}
+	{
 		// Pakket lyd skal gi nøyaktig samme lyd som upakket, også over grensen mellom to blokker og ved de ytterste verdiene
 		const int n = 9000; std::vector<int> x; for (int i = 0; i < n; i++) x.push_back(rnd(std::sin(Tau * 300 * i / Audio::Rate) * 32767));
 		std::vector<u8> plain = bank("hit", 1, n, 300, 1), tight = packed(x, 9);
@@ -419,8 +424,11 @@ static void audio(const std::vector<u8>& file)
 	}
 	Audio a; expect(a.load(file.data(), file.size()), "leser sound.bin"); a.setVolume(1, 1, 1, 1);
 	bool all = true; for (const char* n : SfxNames) if (!a.variants(n)) { std::printf("     mangler %s\n", n); all = false; }
-	for (const char* n : {"music_hub", "music_floor", "music_tension", "music_boss", "music_stair1", "music_stair2", "music_stair3", "music_stair4", "ambience", "far", "drip"}) all &= a.variants(n) > 0;
+	for (const char* n : {"music_hub", "music_floor", "music_tension", "music_boss", "music_stair1", "music_stair2", "music_stair3", "music_stair4", "ambience", "door", "far", "drip"}) all &= a.variants(n) > 0;
 	expect(all && a.variants("music_phrase") >= 8, "alle lydene og låtene finnes");
+	const double still = rms(play(a, 4)); a.setDoor({1, 0}); play(a, 3); const Sound glow = play(a, 8); a.setDoor({0, 0}); play(a, 6);
+	std::printf("     åpen dør rett ved siden av: %.1f dB, bare vinden: %.1f dB\n", 20 * std::log10(rms(glow)), 20 * std::log10(still));
+	expect(rms(glow) > still * 1.2 && rms(glow) < .025, "en åpen dør høres, men bare svakt");
 	double loudest = 0, quiet = 9;
 	for (size_t i = 0; i < SfxCount; i++) { play(a, 6); a.play(static_cast<Sfx>(i)); const double t = top(play(a, 1)); loudest = std::max(loudest, t); quiet = std::min(quiet, t); }
 	std::printf("     topp per effekt: %.2f til %.2f\n", quiet, loudest); expect(quiet > .01 && loudest < .8, "ingen effekt er borte eller for høy");
