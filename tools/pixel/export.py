@@ -81,10 +81,15 @@ def kor(a):
     # The Choirmaster og sangerne: figurene står i choir.py
     from choir import frame,ARK
     nm,an,d,i=a;A,sc=ARK[nm];return raw(frame(nm,an,i),d*(np.pi/4 if A[an][1]==8 else np.pi/2),sc,420,420,210,320,rad=2.1,hgt=3.7)
+def dronning(a):
+    # The Drowned Queen: figuren står i queen.py
+    from queen import frame,ARK
+    nm,an,d,i=a;A,sc=ARK[nm];return raw(frame(an,i),d*(np.pi/4 if A[an][1]==8 else np.pi/2),sc,420,420,210,300,rad=2.1,hgt=3.4)
 if __name__=='__main__':
     from prisoner import ARK
     from choir import ARK as KOR
-    OWN={n:fange for n in ARK}|{n:kor for n in KOR};ARK={**ARK,**KOR}
+    from queen import ARK as DRONNING
+    OWN={n:fange for n in ARK}|{n:kor for n in KOR}|{n:dronning for n in DRONNING};ARK={**ARK,**KOR,**DRONNING}
     import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in sys.argv[1:] if a in CAST or a in ARK] if len(sys.argv)>1 else [*CAST,*ARK]
     with Pool(4) as p:
         for nm in names:

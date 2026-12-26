@@ -22,10 +22,11 @@ const Page Pages[] = {
 	{Foe::Sanger, "Every singer has an attack. Silence her, and it stops.", "She has held one note for a hundred years."},
 	{Foe::Vokter, "Slow, heavy blows. Step aside, then strike back.", "He locked every door, and swallowed the key."},
 	{Foe::Klokkeren, "Rings the great bell. Dash through the waves.", "He rings so the dead will not sleep."},
-	{Foe::Kormester, "He strikes on the beat. Watch his hands, and the light on the floor.", "He is still waiting for one perfect note."}};
+	{Foe::Kormester, "He strikes on the beat. Watch his hands, and the light on the floor.", "He is still waiting for one perfect note."},
+	{Foe::Dronning, "Water is her road. Stand on stone, and watch for the shadow.", "Her court drowned with her. They still answer when she calls."}};
 /** Arket med figuren. Sangerne har tre. */
 const char* sheetOf(Foe f) { return f == Foe::Sanger ? "singergold" : foeDef(f).id; }
-constexpr int PageCount = static_cast<int>(std::size(Pages)), Bosses = 3, PlaceCount = static_cast<int>(Theme::Koret) + 1, FoundCount = EchoCount + FamilyCount + CurseCount;
+constexpr int PageCount = static_cast<int>(std::size(Pages)), Bosses = 4, PlaceCount = static_cast<int>(Theme::Hoffet) + 1, FoundCount = EchoCount + FamilyCount + CurseCount;
 const u32 Violet = hexColor("#b86cc4"), Night = hexColor("#120c15"), Lit = hexColor("#241923");
 
 /** Dager siden 1970 som dato. */

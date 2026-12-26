@@ -18,6 +18,7 @@ public:
 	 *   boss <dør>                  siste etasje bak døren
 	 *   hearth                      den trygge etasjen
 	 *   choir                       kampen mot The Choirmaster
+	 *   queen                       kampen mot The Drowned Queen
 	 *   hero <warrior|wizard|hunter>
 	 *   foe <id fra Data.cpp> <antall>
 	 *   echo <id> [antall]          og echo on: velg en etter hver etasje

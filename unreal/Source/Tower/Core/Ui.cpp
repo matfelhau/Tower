@@ -513,7 +513,7 @@ void Game::ui(double dt)
 	else if (mode == Mode::End)
 	{
 		R.dim(2);
-		center(cx, cy - 96, won ? (F.spec.boss == Foe::Klokkeren ? "The bell is silent" : F.spec.boss == Foe::Kormester ? "The choir is silent" : "The way is open") : "You died", Bright, 4, true);
+		center(cx, cy - 96, won ? (F.spec.boss == Foe::Klokkeren ? "The bell is silent" : F.spec.boss == Foe::Kormester ? "The choir is silent" : F.spec.boss == Foe::Dronning ? "The water is still" : "The way is open") : "You died", Bright, 4, true);
 		center(cx, cy - 38, won ? (opened.empty() ? "For a moment you see the morning." : "A new door has opened: " + opened) : "Slain by " + cause + " on floor " + std::to_string(run.i + 1), Text);
 		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time) + (run.souls ? ",  " + std::to_string(run.souls) + " souls gathered" : ""), run.souls ? Teal : Dim);
 	}

@@ -36,6 +36,7 @@ const FoeDef& foeDef(Foe f)
 		{"false", "False Prisoner", 0, 3, 2.7, 1.3, .55, .8, Move::Hugg, 8, 1, false},
 		{"choirmaster", "The Choirmaster", 1, 44, 1.2, 2.2, .9, .6, Move::Boss, 8, 1.55, false},
 		{"singer", "Choir Singer", 1, 7, 0, 0, 1, 1, Move::Hugg, 4.2, 1.05, true},
+		{"queen", "The Drowned Queen", 1, 44, 1.5, 2.9, .8, 1, Move::Boss, 8, 1.5, false},
 		{"dukke", "Training Dummy", 9, 99, 0, 0, 1, 1, Move::Hugg, 8, 1, false}};
 	return D[static_cast<int>(f)];
 }
@@ -49,7 +50,8 @@ const ThemeDef& themeDef(Theme t)
 		{"galleri", "The Shattered Gallery", static_cast<int>(Rule::Speil), {Goal::Nokkel, Goal::Sjeler}, {{Foe::Gjenferd, 2}, {Foe::Bueskytter, 2}, {Foe::Skjelett, 1.5}, {Foe::Skalle, 1.2}, {Foe::Vakt, 1.4}}, false, hexColor("#7ff5e2"), hexColor("#ffffff")},
 		{"klokke", "The Bell Chamber", -1, {Goal::Boss}, {{Foe::Skjelett, 1}}, true, hexColor("#ff4326"), hexColor("#ff8860")},
 		{"celler", "The Endless Cells", static_cast<int>(Rule::Fanger), {Goal::Nokkel, Goal::Sjeler}, {{Foe::Vakt, 2}, {Foe::Skjelett, 3}, {Foe::Bueskytter, 1.5}, {Foe::Gast, 1.5}, {Foe::Kaller, .6}}, false, hexColor("#ffb060"), hexColor("#d8b090")},
-		{"koret", "The Unlit Choir", static_cast<int>(Rule::Morke), {Goal::Boss}, {{Foe::Gjenferd, 1}}, true, hexColor("#ffc85a"), hexColor("#c8c4ff")}};
+		{"koret", "The Unlit Choir", static_cast<int>(Rule::Morke), {Goal::Boss}, {{Foe::Gjenferd, 1}}, true, hexColor("#ffc85a"), hexColor("#c8c4ff")},
+		{"hoffet", "The Sunken Court", static_cast<int>(Rule::Tidevann), {Goal::Boss}, {{Foe::Druknet, 1}}, true, hexColor("#c9ff7d"), hexColor("#b8ffe0")}};
 	return D[static_cast<int>(t)];
 }
 

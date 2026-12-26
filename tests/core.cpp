@@ -86,7 +86,7 @@ static int gen()
 		// Kartene: odde mål, gulv i enden av midtradene, og minst tre møbleringer (sjefen har én)
 		const size_t H = d.map.size(), W = std::string(d.map[0]).size();
 		bool ok = H % 2 && W % 2 && H <= (themeDef(d.theme).boss ? 23 : 15) && W <= (themeDef(d.theme).boss ? 23 : 15) && (themeDef(d.theme).boss || d.sets.size() >= 3);
-		for (const char* row : d.map) ok &= std::string(row).size() == W && std::string(row).find_first_not_of(d.theme == Theme::Celler ? " .Fabcdefgho#=DJL" : " .Fabcdefgh") == std::string::npos;
+		for (const char* row : d.map) ok &= std::string(row).size() == W && std::string(row).find_first_not_of(d.theme == Theme::Celler ? " .Fabcdefgho#=DJL" : d.theme == Theme::Hoffet ? " .^a" : " .Fabcdefgh") == std::string::npos;
 		ok = ok && d.map[0][W / 2] != ' ' && d.map[H - 1][W / 2] != ' ' && d.map[H / 2][0] != ' ' && d.map[H / 2][W - 1] != ' ';
 		if (!ok) { std::printf("      kartet til %s er feil\n", d.name); bad++; }
 	}
