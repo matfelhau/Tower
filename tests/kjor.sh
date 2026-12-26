@@ -27,7 +27,7 @@ compile() {
 	"${CXX:-g++}" -std=c++17 -O2 $kontroll -Iunreal/Source/Tower/Core -pthread $private -c "$2" -o "$1/$(dirname "$2" | tr '/' '_')_$(basename "$2" .cpp).o"
 }
 export -f compile
-tests=(core play dev look forbedring horde spree lys choir queen named codex_souls codex_lang codex_input codex_lagring trapp)
+tests=(core play dev look forbedring horde spree lys choir queen named codex_souls codex_lang codex_input codex_lagring codex_rom codex_vault codex_ways trapp)
 printf '%s\n' "${tests[@]/%/.cpp}" | sed 's|^|tests/|' | cat - <(printf '%s\n' "${src[@]}") | xargs -P "$(nproc)" -I{} bash -c 'compile "$0" "$1"' "$out" {} || { echo "Bygget feilet"; exit 1; }
 for t in "${tests[@]}"; do "${CXX:-g++}" $kontroll "$out/tests_$t.o" "$out"/unreal_*.o -o "$out/$t" -pthread || { echo "Bygget feilet"; exit 1; }; done
 
@@ -38,7 +38,7 @@ jobs=(
 	"codex_souls 1 3" "play veier" "forbedring" "codex_souls 10 12" "play fiender" "play helter" "play echoes" "trapp hunter 50" "trapp wizard 50"
 	"codex_input" "play likt" "choir" "trapp warrior 50" "play sjefer" "core gen" "play utgang" "core bot wizard 2" "core bot warrior 2"
 	"core bot hunter 2" "core bot hunter 1" "core bot warrior 1" "core bot wizard 1" "codex_lang" "play skjerm" "core input $out/bilder" "horde" "spree"
-	"core bot hunter 0" "play lagring" "lys" "queen" "look" "core bot wizard 0" "play dorer" "dev" "core bot warrior 0" "codex_lagring" "play opprydding"
+	"core bot hunter 0" "play lagring" "lys" "queen" "look" "core bot wizard 0" "play dorer" "dev" "core bot warrior 0" "codex_rom" "codex_ways" "codex_vault" "codex_lagring" "play opprydding"
 	"play kontroll"
 )
 # Delene får prøvene fram og tilbake (1 2 3 3 2 1), så de tar omtrent like lang tid
