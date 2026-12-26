@@ -176,6 +176,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 		Actor& e = foes[static_cast<size_t>(spawn(f.type, F.cells[static_cast<size_t>(f.cell)].i, F.cells[static_cast<size_t>(f.cell)].j))];
 		// Mestere: gullkant, mer liv, raskere, og tre sjeler
 		if (f.type != Foe::Skalle && f.type != Foe::Vokter && f.type != F.spec.boss && r.next() < (spec.grade ? .09 + .03 * spec.grade : spec.depth > 1 ? .06 : 0)) { e.elite = true; e.hp = e.max = e.max * 2 + 1; }
+		if (run.endless && realRun) teach(e, r);
 	}
 	if (save.hasGhost && realRun && save.ghostDoor == run.door && save.ghostDepth == spec.depth && !F.theme().boss)
 	{
@@ -199,11 +200,11 @@ int Game::spawn(Foe type, double x, double z, bool rise)
 	f.ai = f.move = ranged ? Move::Skudd : D.ai;
 	f.sheet = &assets.sheets.at(f.cls >= 0 ? std::string("m_") + classDef(static_cast<Cls>(f.cls)).id : type == Foe::Vokter && F.spec.theme == Theme::Celler ? "jailer" : D.id);
 	f.x = x; f.z = z; f.y = 0;
-	f.hp = f.max = D.hp + run.loop * (type == Foe::Minne || type == Foe::Klokkeren ? 8 : 1);
+	f.hp = f.max = D.hp + run.loop * (type == Foe::Minne || type == Foe::Klokkeren ? 8 : 1) + stairLife(type);
 	f.st = rise ? St::Rise : St::Idle; f.t = rise ? .7 : rand() * 2;
 	f.dir = rand() * Tau; f.ph = rand() * 9; f.safe = std::max(0, at(rnd(x), rnd(z)));
 	f.voice = 2 + rand() * 8; f.reach = ranged ? 6.5 : D.reach; f.shot = D.shot; f.sz = D.size; f.wl = 1; f.clear = true;
-	if (type == Foe::Vokter && F.spec.goal == Goal::Boss) f.hp = f.max = 16;
+	if (type == Foe::Vokter && F.spec.goal == Goal::Boss) f.hp = f.max = 16 + stairLife(type);
 	foes.push_back(f);
 	return static_cast<int>(foes.size()) - 1;
 }
@@ -309,6 +310,15 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 		if (dmg > 1 || ++f.blocks >= 3) { f.blocks = 0; f.st = St::Rest; f.t = 1.1; }
 		return;
 	}
+	if (f.ward > 0 && f.st != St::Pile)
+	{
+		// Beinskjoldet tar hele slaget, så mange små treff bryter det fortere enn ett stort
+		f.ward--; f.flash = .05; f.kx = dx / l * knock * .4; f.kz = dz / l * knock * .4;
+		audio.play(f.ward ? Sfx::Block : Sfx::Bone, near(f.x, f.z)); burst(f.x, f.y + .9, f.z, BoneCol, 12, 4);
+		if (f.st == St::Idle) { f.st = St::Chase; f.prey = who(h); pack(f); }
+		meet(f);
+		return;
+	}
 	if (lit(f)) dmg *= 2;
 	if (!h.guest) dmg += run.grown / 2;
 	if (skill(h, Stat::Rage) && h.hp <= 2) dmg++;
@@ -336,7 +346,7 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	kick(quiet ? .04 : dmg > 1 ? .22 : .1, dmg > 1 ? .08 : .045);
 	if (f.type != Foe::Klokkeren) f.stun = (dmg > 1 ? .28 : .14) * (skill(h, Stat::Knock) ? 1.8 : 1);
 	wound(f, dmg);
-	if (f.st == St::Idle) { f.st = St::Chase; f.prey = who(h); }
+	if (f.st == St::Idle) { f.st = St::Chase; f.prey = who(h); pack(f); }
 	meet(f);
 	if (f.st == St::Wind && dmg > 1 && f.type != Foe::Klokkeren && f.type != Foe::Vokter) { f.st = St::Rest; f.t = .5; }
 	if (f.hp > 0) return;
@@ -360,6 +370,7 @@ void Game::kill(Actor& f, Player* h)
 		if (skill(*h, Stat::Blood) && ++run.blood % 12 == 0) heal(*h, 1);
 		if (skill(*h, Stat::KillDash)) h->dcd = 0;
 	}
+	if (f.trick == Trick::Burst && fuses.size() < 40) fuses.push_back({f.x, f.z, 0});
 	dropped(f);
 	Player& by = party[static_cast<size_t>(h ? who(*h) : f.burnBy)];
 	echoKill(f, by);
@@ -405,7 +416,7 @@ void Game::meet(Actor& f)
 void Game::wound(Actor& f, int n)
 {
 	if (save.numbers && hits.size() < 60) hits.push_back({f.x, f.y + 1.6 * f.sz, f.z, .8, n});
-	run.dealt += n; tally("damage", n); tally(std::string("dealt.foe.") + f.D->id, n);
+	run.dealt += n; run.top = std::max(run.top, n); tally("damage", n); tally(std::string("dealt.foe.") + f.D->id, n);
 }
 
 void Game::dropped(Actor& f)
@@ -438,6 +449,7 @@ void Game::dropped(Actor& f)
 bool Game::hurt(Player& h, int n, const std::string& why)
 {
 	if (h.down || h.inv > 0 || h.dash > 0 || mode != Mode::Play || over > 0 || win > 0 || arriving()) return false;
+	if (run.endless) n += fl(std::max(0, run.i - 14) / 30. + rand()); // høyere oppe slår de oftere og oftere hardere, uten et brått hopp
 	if (h.shield > 0)
 	{
 		h.shield--; h.inv = .5;
@@ -889,12 +901,13 @@ void Game::foe(Actor& f, double dt)
 	const int i = rnd(f.x), j = rnd(f.z), n = at(i, j), pd = n < 0 ? -1 : dist_[static_cast<size_t>(n)];
 	if (f.st == St::Idle)
 	{
-		if ((D.fly ? d < 8 : pd >= 0 && pd < 9) || (f.ai == Move::Boss && d < 9)) { f.st = St::Chase; f.t = .3 + rand() * .4; }
+		if ((D.fly ? d < 8 : pd >= 0 && pd < 9) || (f.ai == Move::Boss && d < 9)) { f.st = St::Chase; f.t = .3 + rand() * .4; pack(f); }
 		else return;
 	}
 	meet(f);
 	if (f.stun > 0) { f.stun -= dt; if (f.st == St::Chase) return; }
-	const double slow = (lit(f) ? .55 : 1) * (f.cold > 0 ? f.chill : 1) * (f.elite ? 1.15 : 1), face = std::atan2(dx, dz);
+	const double hurry = 1 + .15 * run.cursed(Curse::Swift);
+	const double slow = (lit(f) ? .55 : 1) * (f.cold > 0 ? f.chill : 1) * (f.elite ? 1.15 : 1) * (f.trick == Trick::Pack ? 1.2 : 1) * hurry, face = std::atan2(dx, dz);
 	if (f.st == St::Chase)
 	{
 		f.dir += wrapAngle(face - f.dir) * (1 - std::exp(-dt * 9));
@@ -937,7 +950,8 @@ void Game::foe(Actor& f, double dt)
 		{
 			if (f.ai == Move::Boss) bossPick(f, h); else f.move = f.ai;
 			f.st = St::Wind;
-			f.wl = (f.move == Move::Bolge ? 1.05 : f.move == Move::Vekk ? .8 : D.wind) / (f.max > 20 && f.hp < f.max / 2 ? 1.25 : 1);
+			f.wl = (f.move == Move::Bolge ? 1.05 : f.move == Move::Vekk ? .8 : D.wind) / (f.max > 20 && f.hp < f.max / 2 && f.ai == Move::Boss ? 1.25 : 1);
+			f.wl = std::max(std::min(f.wl, .25), f.wl / hurry); // Swift Dead tar aldri hele forvarselet
 			f.t = f.wl; f.dir = face;
 		}
 	}
@@ -1128,6 +1142,7 @@ void Game::world(double dt)
 		if (r.r > 14) r.gone = true;
 	}
 	echoes(dt);
+	burnFuses(dt);
 	auto gone = [](const auto& q) { return q.gone; };
 	pots.erase(std::remove_if(pots.begin(), pots.end(), gone), pots.end());
 	souls.erase(std::remove_if(souls.begin(), souls.end(), gone), souls.end());
@@ -1252,7 +1267,9 @@ void Game::begin(const Run& r)
 
 void Game::enter()
 {
-	const FloorSpec& s = run.plan[static_cast<size_t>(run.i)];
+	while (run.endless && static_cast<int>(run.plan.size()) <= run.i) run.plan.push_back(stairFloor(run.seed, static_cast<int>(run.plan.size())));
+	FloorSpec s = run.plan[static_cast<size_t>(run.i)];
+	s.unlit = run.cursed(Curse::Dark) > 0;
 	rng = Rng(s.seed + 99u); // samme frø og samme styring gir samme kamp
 	loadFloor(s, !run.lab);
 	if (run.door >= 0)
@@ -1261,7 +1278,7 @@ void Game::enter()
 		const int high = run.loop * 5 + run.i + 1;
 		if (run.i == 0) { tally("visits." + door); tallyFirst("first." + door); }
 		tally("visits." + floor); tallyFirst("first." + floor);
-		tallyTop("top." + door, run.i + 1); tallyTop("top." + floor, high); tallyTop(std::string("top.hero.") + classDef(run.cls).id, high);
+		tallyTop("top." + door, run.i + 1); if (!run.endless) tallyTop("top." + floor, high); if (!run.endless) tallyTop(std::string("top.hero.") + classDef(run.cls).id, high); // tårnet uten topp har egen rekord
 	}
 	say(F.name(), s.goal == Goal::Boss ? std::string("Defeat ") + (s.boss == Foe::Vokter ? "the " : "") + foeDef(s.boss).name : goalText(s.goal), s.rules.empty() ? "" : ruleDef(s.rules[0]).text);
 	if (std::any_of(foes.begin(), foes.end(), [](const Actor& f) { return f.type == Foe::Minne; })) { laterT = 4.2; laterA = "You died here"; laterB = "Your skeleton still walks. Defeat it to be fully healed."; }
@@ -1269,11 +1286,18 @@ void Game::enter()
 
 void Game::startRun(int door)
 {
+	begin(runFor(door, static_cast<u32>(rand() * 1e9)));
+}
+
+Run Game::runFor(int door, u32 seed) const
+{
 	const DoorDef& d = doorDefs()[static_cast<size_t>(door)];
 	Run r;
-	r.cls = save.cls; r.door = door; r.loop = d.loop; r.seed = static_cast<u32>(rand() * 1e9);
-	r.plan = planDoor(d, r.seed);
-	begin(r);
+	r.cls = save.cls; r.door = door; r.loop = d.loop; r.seed = seed;
+	r.plan = planDoor(d, seed);
+	r.endless = r.echoes = d.endless;
+	if (d.endless) if (const auto q = save.stats.count.find("top.door.stair"); q != save.stats.count.end()) r.best = q->second;
+	return r;
 }
 
 /** Den trygge etasjen. Her våkner helten etter hver runde. */
@@ -1314,7 +1338,7 @@ void Game::doorways(double dt)
 			if (F.spec.hub) { R.addLight({d.x() + (d.fx ? .8 : 0), 1.2, d.z() + (d.fx ? 0 : .8), .6, 3.2, true}); opened.clear(); }
 		}
 		const bool wide = may && chains[i] <= 0 && (!F.spec.hub || hyp(p.x - d.x(), p.z - d.z()) < 3 || leaving == static_cast<int>(i));
-		if (wide && swing[i] <= 0 && hyp(p.x - d.x(), p.z - d.z()) < 12) audio.play(Sfx::Gate, F.spec.hub ? .55 : 1);
+		if (wide && !d.stair && swing[i] <= 0 && hyp(p.x - d.x(), p.z - d.z()) < 12) audio.play(Sfx::Gate, F.spec.hub ? .55 : 1);
 		swing[i] = clampd(swing[i] + (wide ? dt * 1.3 : -dt * 1.6), 0, 1);
 		if (swing[i] > .4 && spark() < dt * 11)
 		{
@@ -1372,22 +1396,28 @@ void Game::again()
 	begin(r);
 }
 
+/** Sjefen falt: hvor fort, og hvor mange ganger. */
+void Game::beaten()
+{
+	if (!counts()) return;
+	const std::string id_ = std::string("boss.") + foeDef(F.spec.boss).id;
+	int& fast = save.stats.count["fastest." + id_];
+	const int took = std::max(1, rnd(fight * 10)); // tideler av et sekund
+	fast = fast ? std::min(fast, took) : took;
+	tally("beaten." + id_);
+	if (!run.endless) tally(std::string("wins.hero.") + classDef(run.cls).id);
+}
+
 void Game::finish(bool boss_)
 {
+	if (run.endless && !run.lab) { if (boss_) beaten(); reward(); return; }
 	if (run.lab || boss_)
 	{
 		opened.clear();
 		if (!run.lab)
 		{
 			record(true);
-			if (counts())
-			{
-				const std::string id_ = std::string("boss.") + foeDef(F.spec.boss).id;
-				int& fast = save.stats.count["fastest." + id_];
-				const int took = std::max(1, rnd(fight * 10)); // tideler av et sekund
-				fast = fast ? std::min(fast, took) : took;
-				tally("beaten." + id_); tally(std::string("wins.hero.") + classDef(run.cls).id);
-			}
+			beaten();
 			const std::string id = doorDefs()[static_cast<size_t>(run.door)].id;
 			if (!save.done(id)) { save.cleared.push_back(id); for (const DoorDef& d : doorDefs()) if (d.needs && id == d.needs) opened = d.name; }
 		}
@@ -1408,7 +1438,7 @@ void Game::climb()
 
 void Game::die()
 {
-	if (!run.lab) { save.hasGhost = true; save.ghostDoor = run.door; save.ghostDepth = std::min(static_cast<int>(run.plan.size()) - 2, run.i); save.ghostCls = run.cls; record(false); }
+	if (!run.lab) { save.hasGhost = true; save.ghostDoor = run.door; save.ghostDepth = run.endless ? run.i : std::min(static_cast<int>(run.plan.size()) - 2, run.i); save.ghostCls = run.cls; record(false); }
 	endScreen(false);
 }
 
@@ -1455,7 +1485,7 @@ ActorStyle Game::foeStyle(const Actor& f) const
 	else if (f.st == St::Rise && !dies) o.dissolve = f.t / .7;
 	o.flash = f.flash > 0 && save.flash ? R.White : 0;
 	o.lean = f.joltX * f.jolt * f.jolt;
-	o.rim = f.cold > 0 ? hexColor("#6ab8e8") : f.elite ? hexColor("#e6b33e") : 0;
+	o.rim = f.cold > 0 ? hexColor("#6ab8e8") : f.elite ? hexColor("#e6b33e") : f.trick == Trick::Burst ? hexColor(std::sin(t * 7 + f.ph) > 0 ? "#ff8a34" : "#a33a1c") : f.trick == Trick::Pack ? hexColor("#b86cc4") : 0;
 	o.fade = f.type == Foe::Gjenferd; o.ghost = f.type == Foe::Minne;
 	return o;
 }
@@ -1560,6 +1590,7 @@ void Game::draw(double dt)
 		AbilityFx floor_(R);
 		for (const Spell& sp : spells) floor_.under(cast_(sp), sp.t);
 		drawEchoFloor();
+		drawFuses();
 		for (const Candle& l : candles)
 		{
 			if (l.on) continue;
@@ -1583,7 +1614,7 @@ void Game::draw(double dt)
 			return Ink{hexColor("#2a8f86"), v * wave * k > .22 + R.dither(X, Y) * .55 ? 1 : 0};
 		});
 	}
-	for (size_t i = 0; i < F.doors.size(); i++) R.door(F.doors[i], t, swing[i], menu ? 0 : chains[i]);
+	for (size_t i = 0; i < F.doors.size(); i++) if (F.doors[i].stair) R.stair(F.doors[i], t); else R.door(F.doors[i], t, swing[i], menu ? 0 : chains[i]);
 	if (!menu && !F.bars.empty()) drawBars();
 	if (!menu && (F.spec.hub || !F.bars.empty())) outlines();
 	aimed = false;
@@ -1601,6 +1632,7 @@ void Game::draw(double dt)
 			const double bx = std::sin(f.dir) * sats, bz = std::cos(f.dir) * sats;
 			if (&f == under) R.outline(*f.sheet, foeFrame(f), f.x + bx, f.y + (floats ? .12 + std::sin(t * 3 + f.ph) * .05 : 0), f.z + bz, hexColor("#ff5038"));
 			R.actor(*f.sheet, foeFrame(f), f.x + bx, f.y + (floats ? .12 + std::sin(t * 3 + f.ph) * .05 : 0), f.z + bz, foeStyle(f));
+			if (f.ward > 0 && f.alive()) drawWard(f);
 			if (f.type == Foe::Minne && f.alive() && spark() < dt * 9) { const double a = spark() - .5, b = spark() - .5; bits.push_back({f.x + a * .6, .3, f.z + b * .6, 0, .9, 0, .9, hexColor("#8df0cc"), 1, true}); }
 		}
 		static const char* const PotName[] = {"krukke", "kasse", "tonne", "kisteZ", "kisteX"};
@@ -1686,7 +1718,7 @@ void Game::draw(double dt)
 	}
 	bits.erase(std::remove_if(bits.begin(), bits.end(), [](const Bit& b) { return b.l <= 0; }), bits.end());
 	if (has(Rule::Tidevann)) R.water(water, t);
-	if (has(Rule::Morke) && !menu) R.dark();
+	if ((has(Rule::Morke) || F.spec.unlit) && !menu) R.dark();
 	R.eyes();
 	drawMotes(dt);
 	if (menu) { R.dim(windowed() ? 2 : 3); if (mode == Mode::Menu) R.portrait(static_cast<int>(save.cls), fl(t * 5) % 6, rnd(R.VW * .73), R.VH / 2 + 62, t); }

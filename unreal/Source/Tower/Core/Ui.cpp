@@ -10,6 +10,7 @@ using namespace ink;
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
+		{"0.1.1", {"The Endless Stair: a tower without a top, behind a door of its own in the Hearth.", "Nine Echoes make you stronger. Three of a kind wake something greater.", "The Bargain: take a curse, and gain two Echoes for it.", "The higher you climb, the more the dead have learned."}},
 		{"0.1.0", {"Nine abilities, three for each hero, on Q, R and F.", "Every hero has a talent tree of their own, with sixty-four talents.", "Souls spent in the old tree are yours to spend again.", "A new window for hero, talents, bestiary, map, records and settings.", "A cleaner screen in the tower, with a map of the rooms around you.", "New settings: full screen, large text, screen shake, flashes and damage numbers."}},
 		{"0.0.9", {"A new floor: The Endless Cells. Levers open cells and gates.", "Prisoners may join you, hide treasure or attack. Listen before you pull.", "The Bell Tower now draws four of five kinds of floor each run."}},
 		{"0.0.8", {"Floors are built from twenty-eight rooms, each furnished in three ways.", "Every full floor hides a treasure room and a quiet room.", "Rooms come in many sizes, and pools lie open in the floor."}},
@@ -105,7 +106,7 @@ void Save::read(const std::string& s)
 			}
 			if (!known) foreign.push_back(l);
 		}
-		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 3); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
+		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 9999); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
 		else if (k == "ghostdoor") ghostDoor = n;
 		else if (k == "cleared") { if (!done(rest)) cleared.push_back(rest); }
 		else if (k == "runs") stats.runs = n;
@@ -146,7 +147,7 @@ void Game::record(bool w)
 	if (!counts()) { saveDirty = true; return; }
 	keep();
 	s.runs++; s.wins += w;
-	s.best = std::max(s.best, run.loop * 5 + run.i + 1);
+	if (!run.endless) s.best = std::max(s.best, run.loop * 5 + run.i + 1); // tårnet uten topp har egen rekord
 	s.byClass[classDef(run.cls).id]++;
 	if (!w) s.deaths[cause]++;
 	std::ostringstream o;
@@ -195,6 +196,11 @@ void Game::layout()
 		int row = cy - PauseH / 2 + 78;
 		for (const auto& q : {std::pair<int, const char*>{Resume, "Resume"}, {OpenSettings, "Settings"}, {ToMenu, F.spec.hub ? "Main menu" : "Return to the Hearth"}}) { buttons.push_back({q.first, (U.W - PauseW) / 2 + 24, row, PauseW - 48, 26, q.second, 1}); row += 34; }
 	}
+	else if (mode == Mode::End && run.endless)
+	{
+		const bool s = tight(); const int X = s ? 196 : U.W / 2 - 124, Y = s ? U.H - 36 : U.H / 2 + 190;
+		buttons.push_back({Again, X, Y, s ? 130 : 170, 26, "Climb again", 1}); buttons.push_back({ToMenu, X + (s ? 142 : 186), Y, s ? 170 : 190, 26, "Return to the Hearth", 1});
+	}
 	else if (mode == Mode::End) { middle = true; x = U.W / 2; y = cy + 34; if (won) add(ToMenu, "Return to the Hearth"); add(Again, won ? "Climb again" : "Try again"); if (!won) add(ToMenu, "Return to the Hearth"); }
 	if (focus < 0 || focus >= static_cast<int>(buttons.size())) focus = 0;
 }
@@ -238,6 +244,9 @@ void Game::press(int id)
 		if (F.spec.hub) showMenu(); else enterHub();
 		break;
 	case Again: again(); break;
+	case TakeAll: for (const Echo e : offers) gain(e); taken(true); break;
+	case Strike: suffer(curse_); gain(offers[0]); gain(offers[1]); taken(true); break;
+	case Walk: taken(false); break;
 	case Stay: go(Mode::Play); break;
 	case EnterDoor: go(Mode::Play); leave(asking); break;
 	default:
@@ -270,7 +279,7 @@ void Game::navigate()
 	if (mode == Mode::Ask && in_.use) { press(EnterDoor); return; }
 	if (in_.back) { if (mode == Mode::Ask) press(Stay); else if (mode == Mode::News) press(Back); else if (mode == Mode::Pause) press(Resume); return; }
 	if (mode == Mode::Menu && (in_.left || in_.right)) { press(in_.right ? Next : Prev); return; }
-	const int d = clampi(in_.down - in_.up + (mode == Mode::Ask ? in_.right - in_.left : 0), -1, 1);
+	const int d = clampi(in_.down - in_.up + (mode == Mode::Ask || (mode == Mode::End && run.endless) ? in_.right - in_.left : 0), -1, 1);
 	if (d) { focus = (focus + d + list) % list; audio.play(Sfx::Click); }
 }
 
@@ -349,7 +358,15 @@ void Game::hud()
 	U.rect(M, y + 25, w, 4, hexColor("#33262e"));
 	U.rect(M, y + 25, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
 	abilities();
-	echoStrip(M, M);
+	int sy = M;
+	if (run.endless)
+	{
+		const std::string at_ = "Floor " + std::to_string(run.i + 1);
+		U.text(M, M - 2, at_, Bright, 2, true, true);
+		if (run.best) U.text(M + U.textWidth(at_, 2) + 12, M + 8, "Best " + std::to_string(run.best), run.i + 1 > run.best ? Gold : Dim, 1, true);
+		sy += small ? 28 : 36;
+	}
+	echoStrip(M, sy);
 
 	const int mw = small ? 124 : 176, mh = small ? 78 : 108, mx = W - M - mw;
 	U.rect(mx - 3, M - 3, mw + 6, mh + 6, Line); U.rect(mx - 2, M - 2, mw + 4, mh + 4, Rust); U.rect(mx, M, mw, mh, Deep);
@@ -357,6 +374,12 @@ void Game::hud()
 	for (const int a : {mx - 3, mx + mw - 2}) for (const int b : {M - 3, M + mh - 2}) { U.rect(a - 1, b - 1, 7, 7, Line); U.rect(a, b, 5, 5, Edge); }
 	right(W - M, M + mh + (small ? 7 : 10), F.name(), Bright);
 	right(W - M, M + mh + (small ? 22 : 27), goalLine(), open ? Teal : Gold);
+	if (run.endless)
+	{
+		int boss_ = 0; const std::string s = ahead(boss_); int y0 = M + mh + (small ? 40 : 52);
+		if (!s.empty()) { right(W - M, y0, s, hexColor("#b86cc4")); y0 += small ? 15 : 17; }
+		if (boss_) right(W - M, y0, boss_ == 1 ? "Boss on the next floor" : "Boss in " + std::to_string(boss_) + " floors", Dim);
+	}
 	microbar();
 
 	if (F.theme().boss)
@@ -477,6 +500,7 @@ void Game::ui(double dt)
 		middle(cx, cy - PauseH / 2 + 48, F.spec.hub ? std::string("The Hearth") : std::string(F.name()) + ", " + goalLine(), Text);
 		for (size_t i = 0; i < buttons.size(); i++) { const Button& b = buttons[i]; const bool hot = static_cast<int>(i) == focus; box(b.x, b.y, b.w, b.h, hot ? Gold : Edge, hexColor(hot ? "#4a3022" : "#2e1f22")); middle(b.x + b.w / 2, b.y + 8, b.label, hot ? Bright : Gold); }
 	}
+	else if (mode == Mode::End && run.endless) { stairEnd(); pointer(); return; }
 	else if (mode == Mode::End)
 	{
 		R.dim(2);

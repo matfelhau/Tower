@@ -213,7 +213,7 @@ void keys(const std::vector<u8>& data)
 			g.startRun(0);
 			if (scene == 8) tap(&Input::pause);
 			if (scene == 9) { Input in; in.open[3] = true; g.tick(1./60, in); check(g.mode == Mode::Map, "kartet"); }
-			if (scene == 12) { g.run.echoes = true; g.offer(); check(g.mode == Mode::Echoes, "valg av Echo"); }
+			if (scene == 12) { g.run.echoes = true; g.offer(static_cast<Gift>(trial / 13 % 3)); check(g.mode == Mode::Echoes, "valg av Echo"); }
 			else if (scene >= 10)
 			{
 				g.p.inv = 0;
