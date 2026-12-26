@@ -1216,6 +1216,9 @@ static void stair()
 	{
 		auto time = [&](int n) { Play q; q.room(); q.g.run.curse[0] = n; Actor& f = q.foe(Foe::Druknet, 5); f.st = St::Chase; f.t = 0; q.g.p.inv = 99; double s = 0; while (s < 9 && hyp(q.g.foes[0].x - q.g.p.x, q.g.foes[0].z - q.g.p.z) > 1.4) { q.wait(1 / 60.); s += 1 / 60.; } return s; };
 		const double a = time(0), b = time(3); expect(b < a * .85, "Swift Dead gjør dem raskere, og den kan stables");
+		// Forvarselet skal alltid være langt nok til at et menneske rekker å reagere
+		auto warn = [&](int n) { Play q; q.room(); q.g.run.curse[0] = n; Actor& f = q.foe(Foe::Druknet, 1); f.st = St::Chase; f.t = 0; q.g.p.inv = 99; for (int i = 0; i < 600 && q.g.foes[0].st != St::Wind; i++) q.wait(1 / 60.); return q.g.foes[0].st == St::Wind ? q.g.foes[0].wl : -1; };
+		const double w0 = warn(0), w2 = warn(2), w40 = warn(40); expect(w0 > w2 && w2 > w40 && w40 >= .25, "men forvarselet blir aldri kortere enn et kvart sekund (" + std::to_string(w40) + ")");
 	}
 	{
 		Play a; climb(a, 1); const size_t lights = a.g.R.flames.size(); Play b; Run r = b.g.runFor(door, 77); r.i = 1; r.curse[2] = 1; b.g.begin(r); b.wait(.1); expect(b.g.F.spec.unlit && b.g.R.flames.size() < lights, "Dead Candles slukker faklene");

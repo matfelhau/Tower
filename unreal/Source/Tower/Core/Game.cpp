@@ -950,7 +950,8 @@ void Game::foe(Actor& f, double dt)
 		{
 			if (f.ai == Move::Boss) bossPick(f, h); else f.move = f.ai;
 			f.st = St::Wind;
-			f.wl = (f.move == Move::Bolge ? 1.05 : f.move == Move::Vekk ? .8 : D.wind) / (f.max > 20 && f.hp < f.max / 2 && f.ai == Move::Boss ? 1.25 : 1) / hurry;
+			f.wl = (f.move == Move::Bolge ? 1.05 : f.move == Move::Vekk ? .8 : D.wind) / (f.max > 20 && f.hp < f.max / 2 && f.ai == Move::Boss ? 1.25 : 1);
+			f.wl = std::max(std::min(f.wl, .25), f.wl / hurry); // Swift Dead tar aldri hele forvarselet
 			f.t = f.wl; f.dir = face;
 		}
 	}
