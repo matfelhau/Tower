@@ -10,8 +10,9 @@ namespace tower
 {
 namespace
 {
-constexpr const char* TrackNames[] = {"music_hub", "music_floor", "music_boss", "music_stair1", "music_cells", "music_tension", "music_stair2", "music_stair3", "music_stair4"};
-constexpr size_t Tension = 5, Climb = 6; // de første er låter, resten er lag som følger en av dem
+constexpr const char* TrackNames[] = {"music_hub", "music_floor", "music_boss", "music_stair1", "music_cells", "music_queen", "music_choir", "music_tension", "music_stair2", "music_stair3", "music_stair4", "music_spree", "music_queen2", "music_choir1", "music_choir2", "music_choir3", "music_choir4", "music_choir5"};
+// De første er låter, resten er lag som går i takt med en av dem
+constexpr size_t Tension = 7, Climb = 8, Spree = 11, Water = 12, Singers = 13;
 constexpr float Ceiling = .84f, Gain = 1.5f;
 /** Hvor mye av lyden som sendes ut i rommet, og kortest tid mellom to av samme slag. */
 struct Manner { double room = .22, gap = .05; };
@@ -22,13 +23,13 @@ Manner manner(Sfx s)
 	case Sfx::Click: return {0, .03};
 	case Sfx::Draw: case Sfx::Swing: case Sfx::Dash: case Sfx::Lunge: return {.14, .06};
 	case Sfx::Magic: case Sfx::Hex: case Sfx::Soul: case Sfx::Freeze: case Sfx::Vanish: case Sfx::Lance: case Sfx::Harvest: case Sfx::Flame: case Sfx::Bones: case Sfx::Souls: return {.4, .06};
-	case Sfx::Groan: case Sfx::Rattle: case Sfx::Whisper: case Sfx::Fade: return {.5, .35};
-	case Sfx::Bell: case Sfx::Gate: case Sfx::Unlock: case Sfx::Learn: case Sfx::Death: case Sfx::Roar: case Sfx::FlameAll: case Sfx::BonesAll: case Sfx::SoulsAll: case Sfx::Curse: case Sfx::Bars: case Sfx::Cage: case Sfx::Friend: case Sfx::Fiend: case Sfx::Alarm: case Sfx::Seal: case Sfx::Ringer: case Sfx::Warden: case Sfx::Herald: case Sfx::Fallen: return {.45, .3};
+	case Sfx::Groan: case Sfx::Rattle: case Sfx::Whisper: case Sfx::Fade: case Sfx::Hush: return {.5, .35};
+	case Sfx::Bell: case Sfx::Gate: case Sfx::Unlock: case Sfx::Learn: case Sfx::Death: case Sfx::Roar: case Sfx::FlameAll: case Sfx::BonesAll: case Sfx::SoulsAll: case Sfx::Curse: case Sfx::Bars: case Sfx::Cage: case Sfx::Friend: case Sfx::Fiend: case Sfx::Alarm: case Sfx::Seal: case Sfx::Ringer: case Sfx::Warden: case Sfx::Herald: case Sfx::Fallen: case Sfx::Spree: case Sfx::Blaze: case Sfx::Rampage: case Sfx::Cooled: case Sfx::Wave: case Sfx::Cleared: case Sfx::Queen: case Sfx::Rise: case Sfx::Maestro: return {.45, .3};
 	default: return {};
 	}
 }
 /** Lyder med tone holder tonen, så de passer til musikken. */
-bool steady(Sfx s) { return s == Sfx::Bell || s == Sfx::Death || s == Sfx::Gate || s == Sfx::Unlock || s == Sfx::Learn || s == Sfx::Magic || s == Sfx::Hex || s == Sfx::Soul || s == Sfx::Freeze || s == Sfx::Candle || s == Sfx::Lance || s == Sfx::Harvest || (s >= Sfx::Flame && s <= Sfx::Curse) || s == Sfx::Friend || s == Sfx::Fiend || s >= Sfx::Alarm; }
+bool steady(Sfx s) { return s == Sfx::Bell || s == Sfx::Death || s == Sfx::Gate || s == Sfx::Unlock || s == Sfx::Learn || s == Sfx::Magic || s == Sfx::Hex || s == Sfx::Soul || s == Sfx::Freeze || s == Sfx::Candle || s == Sfx::Lance || s == Sfx::Harvest || (s >= Sfx::Flame && s <= Sfx::Curse) || s == Sfx::Friend || s == Sfx::Fiend || (s >= Sfx::Alarm && s <= Sfx::Rise) || s >= Sfx::Maestro; }
 /** Leser mellom prøvene langs en myk kurve. Rette streker ville lagt til en skarp sus. */
 double sample(const Clip& c, double at, int ch, bool loop)
 {
@@ -104,6 +105,27 @@ void Hall::step(float in, float& l, float& r)
 		line[i][pos[i]] = in + v[i] - sum * .25f;
 		if (++pos[i] == line[i].size()) pos[i] = 0;
 	}
+}
+
+const std::vector<double>& Choir::hits(int voice)
+{
+	static const std::array<std::vector<double>, Voices> All = []
+	{
+		// Slagene i fire takter. Runden er tre slike
+		const std::array<std::vector<double>, Voices> phrase = {{{3, 11}, {0, 8}, {5, 6, 7}, {13}, {0, 1, 2, 3.5, 5, 6, 7, 8, 9, 10, 11.5, 13, 14, 15}}};
+		std::array<std::vector<double>, Voices> a;
+		for (size_t v = 0; v < a.size(); v++) for (int i = 0; i < Round; i += 16) for (double h : phrase[v]) a[v].push_back(i + h);
+		return a;
+	}();
+	return All[static_cast<size_t>(voice)];
+}
+
+double Choir::next(int voice, double t)
+{
+	const double beat = std::fmod(t / Beat, Round);
+	double best = Round;
+	for (double h : hits(voice)) { double d = h - beat; if (d < -1e-9) d += Round; best = std::min(best, std::max(0., d)); }
+	return best * Beat;
 }
 
 bool Audio::load(const u8* data, size_t size)
@@ -200,6 +222,11 @@ void Audio::render(float* out, int frames, int channels, int rate)
 	distant(block);
 	const bool floors = want == Floors || want == Cells;
 	const double quick = 1 - std::exp(-dt * 30), drift = 1 - std::exp(-dt / .35), in = 1 - std::exp(-dt / .9), slow = 1 - std::exp(-dt / 1.6), denseUp = 1 - std::exp(-dt / .012), denseDown = 1 - std::exp(-dt / .22), release = std::exp(-dt / .12);
+	// Det tar litt tid fra spillet sier hvor det er til lyden høres, så små avvik er ikke utakt
+	Loop* song = want >= 0 && place >= 0 && music[static_cast<size_t>(want)].c ? &music[static_cast<size_t>(want)] : nullptr;
+	const double length = song ? static_cast<double>(song->c->frames()) : 1;
+	auto astray = [&] { const double d = std::fabs(std::fmod(place * Rate, length) - song->at); return std::min(d, length - d) > .08 * Rate; };
+	bool jump = song && astray();
 	const double squeeze = 1 - std::exp(-dt / .0011);
 	auto voice = [&](Voice& v, double& l, double& r, double& send)
 	{
@@ -212,12 +239,26 @@ void Audio::render(float* out, int frames, int channels, int rate)
 		v.at += step * v.pitch;
 	};
 	// Kamplaget følger den av etasjelåtene som høres best
-	const size_t beat = music[Cells].gain > music[Floors].gain ? Cells : Floors;
+	const size_t beat = music[Cells].gain > music[Floors].gain ? Cells : Floors, drums = music[Stair].gain > music[beat].gain ? static_cast<size_t>(Stair) : beat;
+	auto leads = [&](size_t k) { return k == Tension ? beat : k < Spree ? static_cast<size_t>(Stair) : k == Spree ? drums : k == Water ? static_cast<size_t>(Drowned) : static_cast<size_t>(Chapel); };
+	auto wanted = [&](size_t k) -> double
+	{
+		if (k < Tension) return want == static_cast<int>(k) ? 1 : 0;
+		if (k == Tension) return floors ? tension : 0;
+		// Lagene i trappen puster: de trekker seg halvveis tilbake når ingen fiender er våkne, så det ikke blir slitsomt
+		if (k < Spree) return want == Stair ? clampd(climb * 3 - static_cast<double>(k - Climb), 0, 1) * (.5 + .5 * tension) : 0;
+		if (k == Spree) return floors || want == Stair ? spree : 0;
+		if (k == Water) return want == Drowned ? water : 0;
+		return want == Chapel && (singing >> (k - Singers) & 1u) ? 1 : 0;
+	};
 	double doorToL, doorToR; side(doorAt.pan * .8, doorToL, doorToR); doorToL *= doorAt.volume; doorToR *= doorAt.volume;
 	for (int i = 0; i < frames; i++)
 	{
 		musicNow += (musicGain - musicNow) * quick; fxNow += (fxGain - fxNow) * quick; ambNow += (ambGain - ambNow) * quick;
 		double fl_ = 0, fr = 0, fs = 0, ml = 0, mr = 0, ms = 0, al = 0, ar = 0, as = 0;
+		if (place >= 0) place += dt;
+		if (jump && dip < .02) { song->at = std::fmod(place * Rate, length); jump = false; }
+		dip += ((jump ? 0 : 1) - dip) * quick * 4;
 		for (Voice& v : voices) voice(v, fl_, fr, fs);
 		for (Voice& v : phrases) voice(v, ml, mr, ms);
 		for (Voice& v : fars) voice(v, al, ar, as);
@@ -225,13 +266,14 @@ void Audio::render(float* out, int frames, int channels, int rate)
 		{
 			Loop& q = music[k];
 			const bool layer = k >= Tension;
-			// Lagene i trappen puster: de trekker seg halvveis tilbake når ingen fiender er våkne, så det ikke blir slitsomt
-			const double goal = k == Tension ? (floors ? tension : 0) : k >= Climb ? (want == Stair ? clampd(climb * 3 - static_cast<double>(k - Climb), 0, 1) * (.5 + .5 * tension) : 0) : want == static_cast<int>(k) ? 1 : 0;
-			q.gain += (goal - q.gain) * (goal > q.gain ? in : slow);
+			const double goal = wanted(k);
+			// En sanger tier med en gang den faller, og den som tar over, begynner med en gang
+			const double rise = k >= Singers ? drift : in, sink = k >= Singers ? drift : slow;
+			q.gain += (goal - q.gain) * (goal > q.gain ? rise : sink);
 			if (!q.c || (q.gain < .001 && goal <= 0)) { if (!layer) q.at = 0; continue; }
 			const double len = static_cast<double>(q.c->frames());
-			if (layer) q.at = std::fmod(music[k == Tension ? beat : static_cast<size_t>(Stair)].at, len); // lagene går i takt med låten
-			ml += sample(*q.c, q.at, 0, true) * q.gain; mr += sample(*q.c, q.at, 1, true) * q.gain;
+			if (layer) q.at = std::fmod(music[leads(k)].at, len); // lagene går i takt med låten
+			ml += sample(*q.c, q.at, 0, true) * q.gain * dip; mr += sample(*q.c, q.at, 1, true) * q.gain * dip;
 			if (!layer && (q.at += step) >= len) q.at -= len;
 		}
 		for (size_t k = 0; k < amb.size(); k++)
