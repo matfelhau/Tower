@@ -9,3 +9,4 @@ unreal/Packaged/
 __pycache__/
 unreal/Build/
 Bygg/
+tools/sound/instruments/
