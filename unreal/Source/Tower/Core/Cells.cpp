@@ -141,13 +141,13 @@ void Game::ally(Player& h)
 	}
 	const Cell* c = cellAt(h.x, h.z);
 	// Rett fram når det er fri bane, ellers til den naboruten som er nærmest målet
-	const auto toward = [&](double x, double z, const std::vector<int>& way, double& gx, double& gz)
+	const auto toward = [&](double x, double z, const std::vector<int>& steps, double& gx, double& gz)
 	{
 		gx = x; gz = z;
-		if (!c || way.empty() || clear(x, z, .26)) return;
-		int least = way[static_cast<size_t>(at(c->i, c->j))];
+		if (!c || steps.empty() || clear(x, z, .26)) return;
+		int least = steps[static_cast<size_t>(at(c->i, c->j))];
 		for (const int m : {at(c->i + 1, c->j), at(c->i - 1, c->j), at(c->i, c->j + 1), at(c->i, c->j - 1)})
-			if (m >= 0 && way[static_cast<size_t>(m)] >= 0 && way[static_cast<size_t>(m)] < least) { least = way[static_cast<size_t>(m)]; gx = m / GridN; gz = m % GridN; }
+			if (m >= 0 && steps[static_cast<size_t>(m)] >= 0 && steps[static_cast<size_t>(m)] < least) { least = steps[static_cast<size_t>(m)]; gx = m / GridN; gz = m % GridN; }
 	};
 	const double away = hyp(p.x - h.x, p.z - h.z);
 	if (foe_ && away < 10)

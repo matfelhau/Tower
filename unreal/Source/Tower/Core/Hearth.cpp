@@ -74,8 +74,8 @@ void Game::hub()
 			audio.play(Sfx::Magic);
 			burst(p.x, p.y + .8, p.z, classDef(save.cls).color, 26, 4);
 		}
-		else if (a.kind == Thing::Altar) { mode = Mode::Skills; audio.play(Sfx::Click); }
-		else { fromPause = false; fromHub = true; mode = Mode::Records; audio.play(Sfx::Click); }
+		else if (a.kind == Thing::Altar) openWindow(Mode::Skills);
+		else openWindow(Mode::Records);
 	}
 	const Cell* here = cellAt(p.x, p.z);
 	const int room = here ? here->room : -1;
@@ -152,13 +152,20 @@ void Game::hearth()
 	U.text(right - 12 - U.textWidth(under), 38, under, lastRoom == 1 ? hexColor("#6af0d0") : Dim);
 }
 
+/** Ramme midt på skjermen, over et mørkere spill. */
+void Game::plate(int w, int h)
+{
+	const int x = (U.W - w) / 2, y = (U.H - h) / 2;
+	R.dim(3);
+	U.rect(x - 4, y - 4, w + 8, h + 8, Line); U.rect(x - 3, y - 3, w + 6, h + 6, Rust); U.rect(x - 2, y - 2, w + 4, h + 4, Line); U.rect(x - 1, y - 1, w + 2, h + 2, Edge); U.rect(x, y, w, h, Panel);
+}
+
 /** Spørsmålet før en dør, så ingen starter en runde ved et uhell. Knappene legges av layout(). */
 void Game::ask()
 {
 	const DoorDef& d = doorDefs()[static_cast<size_t>(asking)];
-	const int w = AskW, h = AskH, x = (U.W - w) / 2, y = (U.H - h) / 2;
-	R.dim(3);
-	U.rect(x - 4, y - 4, w + 8, h + 8, Line); U.rect(x - 3, y - 3, w + 6, h + 6, Rust); U.rect(x - 2, y - 2, w + 4, h + 4, Line); U.rect(x - 1, y - 1, w + 2, h + 2, Edge); U.rect(x, y, w, h, Panel);
+	const int w = AskW, h = AskH, y = (U.H - h) / 2;
+	plate(w, h);
 	U.text((U.W - U.textWidth(d.name, 2)) / 2, y + 24, d.name, Gold, 2, true, true);
 	U.text((U.W - U.textWidth(d.text)) / 2, y + 62, d.text, Text);
 	for (size_t i = 0; i < buttons.size(); i++)

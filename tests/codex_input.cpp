@@ -144,7 +144,10 @@ void keys(const std::vector<u8>& data)
 	init(g, data);
 	std::mt19937 rand(seed);
 	constexpr bool Input::*buttons[] = {&Input::up, &Input::down, &Input::left, &Input::right,
-		&Input::attack, &Input::dash, &Input::use, &Input::accept, &Input::back, &Input::map, &Input::pause};
+		&Input::attack, &Input::dash, &Input::use, &Input::accept, &Input::back, &Input::pause,
+		&Input::tabLeft, &Input::tabRight, &Input::zoom};
+	// Tastene over, og de fem som åpner hver sin fane
+	auto any = [&](Input& in) { const size_t k = rand() % (std::size(buttons) + in.open.size()); if (k < std::size(buttons)) in.*buttons[k] = true; else in.open[k - std::size(buttons)] = true; };
 	auto tap = [&](bool Input::*k) { g.tick(1./60, key(k)); };
 	g.startRun(0);
 	Input space;
@@ -170,7 +173,7 @@ void keys(const std::vector<u8>& data)
 	expect(g.mode == Mode::Pause, "P + Space må pause");
 	home(g);
 	g.save.souls = 500;
-	std::array<int, 10> visited{};
+	std::array<int, 12> visited{};
 	for (trial = 0; trial < 60; ++trial)
 	{
 		const int scene = trial % 12;
@@ -208,7 +211,7 @@ void keys(const std::vector<u8>& data)
 		{
 			g.startRun(0);
 			if (scene == 8) tap(&Input::pause);
-			if (scene == 9) tap(&Input::map);
+			if (scene == 9) { Input in; in.open[3] = true; g.tick(1./60, in); check(g.mode == Mode::Map, "kartet"); }
 			if (scene >= 10)
 			{
 				g.p.inv = 0;
@@ -220,8 +223,8 @@ void keys(const std::vector<u8>& data)
 		{
 			++visited.at(static_cast<size_t>(g.mode));
 			Input in;
-			in.*buttons[rand() % std::size(buttons)] = true;
-			if (rand() % 2) in.*buttons[rand() % std::size(buttons)] = true;
+			any(in);
+			if (rand() % 2) any(in);
 			if (g.mode == Mode::Menu && !g.buttons.empty() && g.buttons.at(g.focus).label == "Quit")
 				in.accept = false; // Avslutt er et bevisst valg uten vei tilbake.
 			g.tick(rand() % 3 ? 1./60 : 1./240, in);
@@ -230,7 +233,7 @@ void keys(const std::vector<u8>& data)
 		home(g);
 	}
 	for (int n : visited) check(n > 0, "manglende meny");
-	std::puts("ok   3840 tilfeldige bilder, alle 10 tilstander og 60 returer til The Hearth");
+	std::puts("ok   3840 tilfeldige bilder, alle 12 tilstander og 60 returer til The Hearth");
 }
 }
 
