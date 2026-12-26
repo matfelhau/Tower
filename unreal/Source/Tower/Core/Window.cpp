@@ -44,8 +44,9 @@ const Page Pages[] = {
 	{Foe::Gast, "Fast. Do not let a pack surround you."}, {Foe::Skalle, "Flies straight at you. One hit puts it out."},
 	{Foe::Vakt, "The shield stops blows from the front. Strike from behind."}, {Foe::Druknet, "Slow and tough. Keep to dry floor."},
 	{Foe::Gjenferd, "Weaker near lit candles."}, {Foe::Kaller, "Calls up the dead. Slay it first."},
+	{Foe::Falsk, "Looks like a prisoner until you open the cell."},
 	{Foe::Vokter, "Guards the way out of the First Steps."}, {Foe::Klokkeren, "Rings the great bell. Dash through the waves."}};
-constexpr int PageCount = 10;
+constexpr int PageCount = 11;
 }
 
 // ---------------------------------------------------------------- byggeklosser
@@ -160,26 +161,26 @@ void Game::steer()
 		press(over_->id);
 		return;
 	}
+	const int dx = in_.right - in_.left, dy = in_.down - in_.up;
+	if (pick >= FirstSkill && (dx || dy))
+	{
+		// Treet er større enn vinduet, så talentene måles i treet og ikke etter hva som vises
+		const std::vector<TalentDef>& D = talentDefs(save.cls); const TalentDef& from = D[static_cast<size_t>(node)];
+		int to = -1; double least = 1e9;
+		for (int i = 0; i < TalentCount; i++)
+		{
+			const double x = (D[static_cast<size_t>(i)].x - from.x) * StepX, y = (D[static_cast<size_t>(i)].y - from.y) * StepY, a = x * dx + y * dy, d = a + 2.5 * (std::fabs(x * dy) + std::fabs(y * dx));
+			if (a > 4 && d < least) { least = d; to = i; }
+		}
+		if (to >= 0) { node = to; pick = FirstSkill + to; audio.play(Sfx::Click); return; }
+	}
 	const Button* now = nullptr;
 	for (const Button& b : buttons) if (b.id == pick) now = &b;
 	if (!now) return;
-	const int dx = in_.right - in_.left, dy = in_.down - in_.up;
 	if (now->value >= 0 && dx) { slide(now->id, std::round(now->value * 10 + dx) / 10); audio.play(Sfx::Click); return; }
 	if (dx || dy)
 	{
 		// Nærmeste valg i den retningen
-		if (pick >= FirstSkill)
-		{
-			// Treet er større enn vinduet, så talentene måles i treet og ikke etter hva som vises
-			const std::vector<TalentDef>& D = talentDefs(save.cls); const TalentDef& from = D[static_cast<size_t>(node)];
-			int to = -1; double near = 1e9;
-			for (int i = 0; i < TalentCount; i++)
-			{
-				const double x = (D[static_cast<size_t>(i)].x - from.x) * StepX, y = (D[static_cast<size_t>(i)].y - from.y) * StepY, a = x * dx + y * dy, d = a + 2.5 * (std::fabs(x * dy) + std::fabs(y * dx));
-				if (a > 4 && d < near) { near = d; to = i; }
-			}
-			if (to >= 0) { node = to; pick = FirstSkill + to; audio.play(Sfx::Click); return; }
-		}
 		const Button* best = nullptr; double bd = 1e9;
 		for (const Button& b : buttons)
 		{
@@ -415,14 +416,14 @@ void Game::journal()
 {
 	side({"Bestiary"});
 	const bool s = pane.small;
-	const int X = pane.X + (s ? 108 : 144), info = s ? 150 : 178, gp = s ? 4 : 6, cw = (pane.X + pane.W - X - info - 16 - gp * 4) / 5, ch = (pane.H - gp) / 2;
+	const int X = pane.X + (s ? 108 : 138), info = s ? 150 : 160, gp = 4, cw = (pane.X + pane.W - X - info - 16 - gp * 5) / 6, ch = (pane.H - gp) / 2;
 	const std::map<std::string, int>& kills = save.stats.kills;
 	auto slain = [&](int i) { const auto it = kills.find(foeDef(Pages[i].foe).id); return it == kills.end() ? 0 : it->second; };
 	int met = 0;
 	foePick = clampi(foePick, 0, PageCount - 1);
 	for (int i = 0; i < PageCount; i++)
 	{
-		const int x = X + i % 5 * (cw + gp), y = pane.Y + i / 5 * (ch + gp), n = slain(i);
+		const int x = X + i % 6 * (cw + gp), y = pane.Y + i / 6 * (ch + gp), n = slain(i);
 		const bool on = foePick == i, hot = hit(FirstFoe + i, x, y, cw, ch, foeDef(Pages[i].foe).name);
 		met += n > 0;
 		box(x, y, cw, ch, on ? Gold : hot ? Edge : Rule_, hexColor(on ? "#241923" : "#120c15"));
@@ -430,7 +431,7 @@ void Game::journal()
 		const int fi = R.frame(S, n && hot ? "walk" : "idle", .785, n ? fl(uiT * (hot ? 9 : 3.2) + i) : 0); const Frame& f = S.f[static_cast<size_t>(fi)];
 		U.clip(x + 2, y + 2, cw - 4, ch - 4);
 		const int feet = y + ch - 28;
-		figure(S, fi, x + cw / 2, feet, f.h * 2 < ch - 40 && f.w * 2 < cw ? 2 : 1, n == 0);
+		figure(S, fi, x + cw / 2, feet, !s && f.h * 2 < ch - 40 && f.w * 2 < cw + 10 ? 2 : 1, n == 0);
 		U.clip();
 		if (n) middle(x + cw / 2, y + ch - 18, big(n), on ? Bright : Dim);
 	}

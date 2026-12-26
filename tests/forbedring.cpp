@@ -12,11 +12,11 @@ static int failed = 0;
 static void expect(bool ok, const char* what) { std::printf("%s %s\n", ok ? "ok   " : "FEIL ", what); failed += !ok; }
 static double now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
-static void room(Game& g, Theme t, Goal goal, u32 seed)
+static void room(Game& g, Theme t, Goal goal, u32 seed, Cls c = Cls::Warrior)
 {
 	Run r; FloorSpec s;
 	s.theme = t; s.goal = goal; s.seed = seed; s.depth = 1;
-	r.lab = true; r.plan = {s};
+	r.cls = c; r.lab = true; r.plan = {s};
 	g.begin(r); g.foes.clear(); g.p.inv = 1e9;
 }
 
@@ -177,6 +177,25 @@ static void doorlight(Game& g)
 }
 
 /** The Endless Cells: spaken åpner cellen, og den som sitter der, kommer ut som venn, fiende eller skatt. */
+/** En fiende som står helt oppå helten, treffes av alle våpen. */
+static void hugged(Game& g)
+{
+	for (const Cls c : {Cls::Warrior, Cls::Wizard, Cls::Hunter}) for (const Foe k : {Foe::Skalle, Foe::Gjenferd})
+	{
+		bool all = true;
+		for (int a = 0; a < 8; a++)
+		{
+			room(g, Theme::Krypt, Goal::Sjeler, 3, c); g.useBot = false; g.p.inv = 1e9; g.foes.clear();
+			Actor& f = g.foes[static_cast<size_t>(g.spawn(k, g.p.x + std::sin(a * Tau / 8) * .03, g.p.z + std::cos(a * Tau / 8) * .03))];
+			f.st = St::Rest; f.t = 9; f.hp = f.max = 9;
+			Input in; in.attack = true;
+			for (int i = 0; i < 50; i++) { g.tick(1 / 60., in); in.attack = false; } // bare ett skudd, for etterpå har helten rygget
+			all &= f.hp < 9;
+		}
+		expect(all, (std::string(classDef(c).name) + " treffer " + foeDef(k).name + " helt inntil seg").c_str());
+	}
+}
+
 static void prison(Game& g)
 {
 	std::ifstream sf("unreal/Content/Tower/sound.bin", std::ios::binary);
@@ -281,6 +300,7 @@ int main()
 	holstered(g);
 	volley(g);
 	doorlight(g);
+	hugged(g);
 	prison(g);
 	return failed;
 }

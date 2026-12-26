@@ -9,11 +9,12 @@ Alt er CC0 1.0: fri bruk, også i spill som selges, uten krav om kreditering. Vi
 | `freesound__*` | forfattere på [Freesound](https://freesound.org) gjennom [FSD50K](https://zenodo.org/records/4060432), bare CC0 | samme pakke |
 | `sfx-kit__*` | [SFX Kit av Wyzowl](https://github.com/wyzowl/sfx-kit) | npm-pakken `sfx-brain-kit` 1.0.1 |
 | instrumentene i musikken | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) av Versilian Studios og Sam Gossner | npm-pakkene i `../fetch.py` |
+| orgel, rørklokker, vinglass og psalter i musikken | [VCSL](https://github.com/sgossner/VCSL) av Versilian Studios, orgelet spilt inn av Simon Dalzell (Ivy Audio) | GitHub, se `../fetch.py` |
 
 Lisensen er kontrollert i pakkenes egne beskrivelser og i lister fra samlingene pakken bygger på. Kildesidene er i tillegg åpnet 26. desember 2026, og de som svarte, sier CC0.
 Noen verk på OpenGameArt tilbys også under andre lisenser. Vi bruker dem under CC0.
 
-Musikken er skrevet for dette spillet i `../music.py`, og bygger ikke på andres låter.
+Musikken er skrevet for dette spillet i `../music.py`, og bygger ikke på andres låter. Koret hos The Choirmaster er regnet ut i samme fil og bygger ikke på noens stemme.
 
 ## Forfatter og kilde per fil
 
@@ -24,6 +25,9 @@ Hentet fra `more-sounds.json` i [game-sfx](https://github.com/ChrisWu132/game-sf
 - https://opengameart.org/content/100-cc0-sfx-2
 - https://opengameart.org/content/150-combat-sound-effects
 - https://opengameart.org/content/80-cc0-creture-sfx-2
+- https://opengameart.org/content/6-short-water-splashes
+- https://opengameart.org/content/bubble-sound-effects
+- https://opengameart.org/content/tiny-naval-battle-sounds-set
 - https://opengameart.org/content/breathing-tired
 - https://opengameart.org/content/fire-crackling
 - https://opengameart.org/content/fireplace-sound-loop
@@ -54,6 +58,9 @@ Hentet fra `more-sounds.json` i [game-sfx](https://github.com/ChrisWu132/game-sf
 | `opengameart__arrow-1` | MedicineStorm | [Medieval sound effects - Weapon Textures](https://opengameart.org/content/medieval-sound-effects-weapon-textures) | `Scythian Recurve Arrow Pass.wav` |
 | `opengameart__arrow-2` | MedicineStorm | [Medieval sound effects - Weapon Textures](https://opengameart.org/content/medieval-sound-effects-weapon-textures) | `Scythian Recurve Arrow Passby.wav` |
 | `opengameart__breath-3` | mikeask | [Breathing Tired](https://opengameart.org/content/breathing-tired) | `breathing tired.wav` |
+| `opengameart__bubbles-1` | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | `loop_bubbles_1.ogg` |
+| `opengameart__bubbles-3` | rubberduck | [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | `bubble_02.ogg` |
+| `opengameart__bubbles-5` | BMacZero | [Bubble Sound Effects](https://opengameart.org/content/bubble-sound-effects) | `bubbles-single2.wav` |
 | `opengameart__campfire-1` | PagDev | [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) | `fire.wav` |
 | `opengameart__campfire-2` | AntumDeluge | [Fire Crackling](https://opengameart.org/content/fire-crackling) | `fire-1_0.ogg` |
 | `opengameart__chain-1` | TokyoGeisha | [58 Random Sound Effects](https://opengameart.org/content/58-random-sound-effects) | `Small_Chain_Rattle_01.wav` |
@@ -69,9 +76,16 @@ Hentet fra `more-sounds.json` i [game-sfx](https://github.com/ChrisWu132/game-sf
 | `opengameart__magic-1` | JaggedStone | [Magic Spell SFX](https://opengameart.org/content/magic-spell-sfx) | `magical_3.ogg` |
 | `opengameart__magic-3` | JaggedStone | [Magic Spell SFX](https://opengameart.org/content/magic-spell-sfx) | `magical_2.ogg` |
 | `opengameart__magic-4` | JaggedStone | [Magic Spell SFX](https://opengameart.org/content/magic-spell-sfx) | `magical_1_0.ogg` |
+| `opengameart__ocean_wave-1` | jasinski | [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) | `wave_01_cc0-18363__jasinski__alkaibeach.flac` |
+| `opengameart__ocean_wave-2` | jasinski | [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) | `wave_03_cc0-18363__jasinski__alkaibeach.flac` |
+| `opengameart__ocean_wave-4` | jasinski | [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) | `wave_04_cc0-18363__jasinski__alkaibeach.flac` |
 | `opengameart__roar-1` | pauliuw | [Monster or beast sounds](https://opengameart.org/content/monster-or-beast-sounds) | `Beast Growl 2.wav` |
 | `opengameart__roar-3` | pauliuw | [Monster or beast sounds](https://opengameart.org/content/monster-or-beast-sounds) | `Beast Growl 5.wav` |
 | `opengameart__roar-4` | rubberduck | [80 CC0 creture SFX #2](https://opengameart.org/content/80-cc0-creture-sfx-2) | `roar_06.ogg` |
+| `opengameart__splash-1` | qubodup | [6 Short water splashes](https://opengameart.org/content/6-short-water-splashes) | `water_splash-04.flac` |
+| `opengameart__splash-2` | rubberduck | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | `splash_01.ogg` |
+| `opengameart__splash-3` | qubodup | [Tiny Naval Battle Sounds Set](https://opengameart.org/content/tiny-naval-battle-sounds-set) | `Splash.wav` |
+| `opengameart__splash-5` | rubberduck | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | `splash_02.ogg` |
 | `opengameart__squish-1` | EZduzziteh | [Squish Sounds Effects](https://opengameart.org/content/squish-sounds-effects) | `squish_05.mp3` |
 | `opengameart__squish-3` | EZduzziteh | [Squish Sounds Effects](https://opengameart.org/content/squish-sounds-effects) | `squish_06.mp3` |
 | `opengameart__squish-4` | EZduzziteh | [Squish Sounds Effects](https://opengameart.org/content/squish-sounds-effects) | `squish_01_0.mp3` |
@@ -79,6 +93,7 @@ Hentet fra `more-sounds.json` i [game-sfx](https://github.com/ChrisWu132/game-sf
 | `opengameart__thunder-1` | rubberduck | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | `sfx100v2_thunder_01.ogg` |
 | `opengameart__unlock-3` | Vehicle | [Fantasy Accessory SFX Library](https://opengameart.org/content/fantasy-accessory-sfx-library) | `keyhole-lockbox-turn-03.wav` |
 | `opengameart__unlock-4` | Cough-E | [Door Lock Sounds](https://opengameart.org/content/door-lock-sounds) | `DoorLock.wav` |
+| `opengameart__water_flow-2` | rubberduck | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | `sfx100v2_loop_water_02.ogg` |
 | `opengameart__wind-4` | Luke.RUSTLTD | [wind1](https://opengameart.org/content/wind1) | `wind2.wav` |
 | `opengameart__wing_flap-2` | Spring Spring | [Various Sound Effects](https://opengameart.org/content/various-sound-effects-0) | `snd_flap.wav` |
 | `opengameart__wood_chop-2` | rubberduck | [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | `wood_hit_01.ogg` |

@@ -23,9 +23,9 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | **0.0.5** (ferdig) Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
 | **0.0.6** (ferdig) Grunnmur | Ny Hunter, dørknapp og ny innredning i The Hearth, tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.0.5 |
 | **0.0.7** (ferdig) Lettere nærkamp | Warrior får avbryte slag, heltene trekker våpenet, og rettelser etter at 0.0.6 er prøvd | 0.0.6 |
-| **0.0.8** Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.6. Kan lages samtidig med 0.0.7 |
-| **0.0.9** The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner. Sjefene får egne entréer | 0.0.8. Kan lages samtidig med 0.1.0 |
-| **0.1.0** Din egen klasse | Aktive evner, eget talenttre per helt, ny UI | 0.0.6 |
+| **0.0.8** (ferdig) Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.6. Kan lages samtidig med 0.0.7 |
+| **0.0.9** The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner | 0.0.8. Kan lages samtidig med 0.1.0 |
+| **0.1.0** Din egen klasse | Aktive evner, eget talenttre per helt, ny UI, og sjefene får egne entréer | 0.0.6 |
 | **0.1.1** The Endless Stair | Den evige modusen, med Echoes, The Bargain og Killing Spree | 0.1.0 |
 | **0.1.2** Oppslagsverket | Bestiary, Tower notes og Records, Living Light og The Horde | 0.1.0 |
 | **0.1.3** To nye sjefer | The Drowned Queen i The Drowned Hall og The Choirmaster i The Unlit Chapel | 0.1.0 |
@@ -102,15 +102,15 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 ## 0.0.9: The Endless Cells
 - [Bestemt] Et fengsel uten slutt. Spakene åpner celler, og den som sitter der, kan være venn, skatt eller fiende.
 - [Forslag] Den kommer først av de fire nye etasjetypene, fordi den bruker fiendene som finnes og viser om modulene fra 0.0.8 holder. Da får Mathias et nytt sted å prøve før de store systemene i 0.1.0.
-- [Bestemt] Boss Entrances: hver sjef får sin egen entré på to sekunder. Kameraet glir inn, dørene låses og navnet fyller skjermen. Den kan hoppes over, og er kortere andre gang.
 - Godkjente etasjetyper bygges én om gangen: The Endless Cells (0.0.9), The Endless Ball (0.4.1), The Singing Mine (0.6.2) og The Bone Foundry (0.6.3). Hver får en regel, egne rom og et bindeledd. Detaljene står i sakene.
 
 **Ferdig når** ti runder på rad ser ulike ut, og Mathias forstår regelen uten forklaring.
 
 ## 0.1.0 til 0.1.3: Din egen klasse
-Først evner, talenttre og ny UI (0.1.0). Så Echoes, The Endless Stair og Killing Spree (0.1.1). Så oppslagsverket, Living Light og The Horde (0.1.2). Til slutt to nye sjefer på stedene som finnes (0.1.3).
+Først evner, talenttre, ny UI og Boss Entrances (0.1.0). Så Echoes, The Endless Stair og Killing Spree (0.1.1). Så oppslagsverket, Living Light og The Horde (0.1.2). Til slutt to nye sjefer på stedene som finnes (0.1.3).
 
 - [Bestemt] Talenter som gir aktive evner på egne taster.
+- [Bestemt] Boss Entrances (0.1.0): hver sjef får sin egen entré på to sekunder. Kameraet glir inn, dørene låses og navnet fyller skjermen. Den kan hoppes over, og er kortere andre gang.
 - [Bestemt] Et mye større talenttre som forgrener seg, betalt med sjeler. Det skal synes hva som er låst og hva det koster.
 - [Bestemt] Ny UI for statistikk, settings, kart og talenttre, etter skisser Mathias har godkjent. Microbar som kan utvides.
 - [Bestemt] Living Light: magi og eksplosjoner lyser opp rommet, og hver evne har sin farge. Lyset må først bli mye raskere, så spillet ikke hakker midt i kampen.

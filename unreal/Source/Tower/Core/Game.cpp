@@ -518,7 +518,8 @@ void Game::release(Player& h)
 	audio.play(h.cls == Cls::Wizard ? Sfx::Magic : Sfx::Shot, near(h.x, h.z));
 	Shot s{};
 	s.mine = true; s.by = who(h); s.dmg = C.dmg + (third ? stat(h, Stat::Third) : 0); s.pierce = C.pierce; s.splash = C.splash * (skill(h, Stat::Bounce) ? 1.35 : 1); s.knock = C.knock; s.life = C.range / C.shot * reach(h); s.kind = h.cls == Cls::Wizard ? 1 : 2;
-	shoot(h.x + dx * .55, h.z + dz * .55, h.dir, C.shot, s);
+	const double out = hugged(h) ? 0 : .55;
+	shoot(h.x + dx * out, h.z + dz * out, h.dir, C.shot, s);
 	h.lx = -dx * 1.8; h.lz = -dz * 1.8;
 	extras(h, third);
 }
@@ -617,9 +618,11 @@ bool Game::cast(Player& h, int slot)
 	wait = chance(stat(h, Stat::Echo)) ? .4 : coolOf(h, a);
 	h.dir = h.face = aim(h);
 	h.hit = 1; h.land = false; h.heavy = true; h.dur = .4; h.last = t; h.cd = std::max(h.cd, .25);
+	h.pose = a == Ability::FrostNova || a == Ability::Rain ? 0 : -1;
 	tally("abilities");
 	const int more = stat(h, Stat::AbilityDmg);
 	const double dx = std::sin(h.dir), dz = std::cos(h.dir);
+	const double out = hugged(h) ? 0 : a == Ability::Fan ? .7 : .5;
 	const Spot here = near(h.x, h.z);
 	const double fromX = h.x, fromZ = h.z;
 	auto hit = [&](const std::vector<size_t>& l, int dmg, double knock) { for (const size_t i : l) hitFoe(foes[i], h, dmg, foes[i].x - h.x, foes[i].z - h.z, knock); };
@@ -652,7 +655,7 @@ bool Game::cast(Player& h, int slot)
 	{
 		audio.play(Sfx::Lance, here);
 		Shot s{}; s.mine = true; s.by = who(h); s.dmg = 3 + more; s.pierce = 99; s.knock = 5; s.life = .19; s.kind = 4; // tegnes av AbilityFx, åtte ruter langt
-		shoot(h.x + dx * .5, h.z + dz * .5, h.dir, 40, s); h.lx = -dx * 2.5; h.lz = -dz * 2.5;
+		shoot(h.x + dx * out, h.z + dz * out, h.dir, 40, s); h.lx = -dx * 2.5; h.lz = -dz * 2.5;
 		break;
 	}
 	case Ability::FrostNova:
@@ -677,7 +680,7 @@ bool Game::cast(Player& h, int slot)
 		for (int i = -4; i <= 4; i++)
 		{
 			Shot s{}; s.mine = true; s.by = who(h); s.dmg = 1 + more; s.pierce = stat(h, Stat::Pierce); s.knock = 4; s.life = .5; s.kind = 4;
-			shoot(h.x + dx * .7, h.z + dz * .7, h.dir + i * .2, 11, s);
+			shoot(h.x + dx * out, h.z + dz * out, h.dir + i * .2, 11, s);
 		}
 		break;
 	case Ability::Rain:
@@ -769,6 +772,7 @@ void Game::player(Player& h, double dt)
 	if ((h.shieldT -= dt) <= 0) h.shield = 0;
 	rain(h, dt);
 	 h.hit = std::max(0., h.hit - dt / h.dur);
+	if (h.pose >= 0 && ((h.pose += dt) > (h.cls == Cls::Wizard ? .35 : .43) || h.dash > 0 || h.land)) h.pose = -1;
 	if (over > 0 || h.down) return;
 	double mx, mz;
 	moveDir(h, mx, mz);
@@ -1429,6 +1433,12 @@ int Game::heroFrame(const Player& h) const
 		return h.mv > .25 ? R.frame(s, "walk", h.face, fl(h.stride * 8) % 8) : R.frame(s, "idle", h.face, fl(t * 3) % 4);
 	}
 	if (h.dash > 0) return R.frame(s, "roll", h.dir, fl((1 - h.dash / DashTime) * 8));
+	if (h.pose >= 0)
+	{
+		// Evnen virker med en gang, så stillingen starter der staven treffer gulvet eller pilen er spent
+		const bool grave = h.cls == Cls::Wizard; const int first = grave ? 3 : 4, n = grave ? 8 : 10;
+		return R.frame(s, grave ? "nova" : "regn", h.dir, std::min(n - 1, h.pose < .03 ? first : first + 1 + fl((h.pose - .03) / .08)));
+	}
 	if (h.hit > 0 && h.cls == Cls::Hunter)
 	{
 		// Bildene: 0 løft, 1 og 2 hent pil, 3 til 6 trekk, 7 slipp, 8 følg etter, 9 til 11 senk. Skyter han videre, hentes neste pil i stedet for at buen senkes.

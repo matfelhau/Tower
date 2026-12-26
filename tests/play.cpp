@@ -467,10 +467,9 @@ static void vindu()
 			while (!next.empty())
 			{
 				const int from = next.back(); next.pop_back();
-				for (const char* k : {"Up", "Down", "Left", "Right"}) { q.g.node = from; q.g.pick = 100 + from; q.wait(.7); q.key(k); if (q.g.pick >= 100 && found.insert(q.g.node).second) next.push_back(q.g.node); }
+				for (const char* k : {"Up", "Down", "Left", "Right"}) { q.g.node = from; q.g.pick = 100 + from; q.wait(.05); q.key(k); if (q.g.pick >= 100 && found.insert(q.g.node).second) next.push_back(q.g.node); }
 			}
 			all &= found.size() == static_cast<size_t>(TalentCount);
-			for (int i = 0; i < TalentCount; i++) if (!found.count(i)) std::printf("  nås ikke: %s, helt %d, hele treet %d\n", talentDefs(static_cast<Cls>(c))[static_cast<size_t>(i)].id, c, whole);
 		}
 		expect(all, "piltastene når alle talentene, tett på og med hele treet");
 	}
@@ -560,6 +559,18 @@ static void evner()
 	// Talentene som endrer evnene
 	{ Play q; q.room(); give(q, {"reap", "power"}); q.g.p.dir = Tau / 4; still(q, 2); q.g.cast(q.g.p, 0); expect(lost(q.g.foes[0]) == 4, "Old Words gir evner mer skade"); }
 	{ Play q; q.room(); give(q, {"reap", "focus1", "focus2"}); q.g.cast(q.g.p, 0); expect(std::fabs(q.g.p.cool[static_cast<size_t>(Ability::Reap)] - 10 * .86) < .01, "ventetiden blir kortere"); }
+	for (const bool wiz : {true, false})
+	{
+		Play q; q.room(wiz ? Cls::Wizard : Cls::Hunter); give(q, {wiz ? "lance" : "fan"}); q.g.p.dir = Tau / 4; still(q, .2); q.g.cast(q.g.p, 0); q.wait(.4);
+		expect(lost(q.g.foes[0]) > 0, wiz ? "Soul Lance treffer en fiende helt inntil" : "Blade Fan treffer en fiende helt inntil");
+	}
+	for (const bool wiz : {true, false})
+	{
+		Play q; q.room(wiz ? Cls::Wizard : Cls::Hunter); give(q, {wiz ? "frostnova" : "rain"}); const Sheet& S = q.g.figure(q.g.p); const char* a = wiz ? "nova" : "regn"; const int first = wiz ? 3 : 4, n = wiz ? 8 : 10;
+		q.g.cast(q.g.p, 0); std::set<int> seen; bool in = false;
+		for (int k = 0; k < 90; k++) { const int now = q.g.heroFrame(q.g.p); in = false; for (int i = first; i < n; i++) if (now == q.g.R.frame(S, a, q.g.p.dir, i)) { seen.insert(i); in = true; } q.wait(1 / 60.); }
+		expect(seen.size() == static_cast<size_t>(n - first) && !in, wiz ? "Winter Grave har sin egen bevegelse, og den tar slutt" : "Rain of Arrows har sin egen bevegelse, og den tar slutt");
+	}
 	{ Play q; q.room(Cls::Wizard); give(q, {"lance", "storm"}); q.g.cast(q.g.p, 0); expect(q.g.shots.size() == 7, "Spirit Storm sender seks kuler"); }
 	// Talentene i kampen
 	auto blows = [&](std::initializer_list<const char*> ids, int n, int dmg, int hp, Foe f) { Play q; q.room(); give(q, ids); q.g.p.max = 9; q.g.p.hp = hp; Actor& a = still(q, 1.2, 0, f); a.hp = a.max = 100000; for (int i = 0; i < n; i++) { a.st = St::Rest; q.g.hitFoe(a, q.g.p, dmg, 1, 0, 0); } return std::pair<int, int>(100000 - a.hp, q.g.p.hp); };
