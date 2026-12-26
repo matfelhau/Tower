@@ -13,6 +13,7 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 | Lyd og musikk | `tools/sound/`, `assets/sounds.npz`, `Core/Audio.cpp`, og `class Audio`, `enum Sfx` og `SfxNames` i `Core/TowerCore.h` | Lydteam |
 | Tester | `tests/` og `.github/`, unntatt `tests/core.cpp` | Testteam |
 | Kjernetesten | `tests/core.cpp` | Utviklerteam til 0.05 er slått sammen, deretter testteam. Nye tester legges i egne filer. |
+| Spilletesten | `tests/play.cpp` | Testteam. Utviklerteamet endrer den i samme pull request som en feilretting, og bytter da merket `kjent(saksnummer, ...)` til `expect()`. |
 | Utviklerpanel | `Core/Dev.h`, `Core/Dev.cpp` | Testteam. Utviklerteamet legger inn kallene i sine filer etter 0.05. |
 | Plan og arbeidsmåte | `PLAN.md`, `docs/ARBEIDSMATE.md` | Planteam |
 | Pakket innhold | `unreal/Content/Tower/tower.bin` | Utviklerteam. Pakkes på nytt på utgavegrenen når figurer og lyd er inne. Andre tar den ikke med. |
@@ -22,7 +23,7 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 1. Ta en sak som er merket med teamet ditt. Lag en egen gren. Arbeid til en utgave samles på utgavegrenen, for eksempel `v5`.
 2. Skriv testen først og se at den feiler. Gjelder saken utseende eller følelse, legg ved bilde før og etter i stedet.
 3. Åpne en pull request mot `unreal`, med «Closes #nummer» og en linje om hva som ikke er prøvd.
-4. Et annet team enn det som skrev koden, ser over. Testteamet gjør det vanligvis.
+4. Et annet team enn det som skrev koden, ser over. Testteamet gjør det vanligvis. Utviklerteamet ser over testteamets pull requests.
 5. Planteamet slår sammen når testene er grønne og noen andre har sett over.
 
 `unreal` er arbeidsgrenen. Den slås sammen med `main` når Mathias har godkjent en utgave.
