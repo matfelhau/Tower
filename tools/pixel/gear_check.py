@@ -1,5 +1,5 @@
 """Hvor likt blir lagene lagt sammen av spillet, en figur tegnet i ett stykke? Alle bilder, i alle bevegelser og retninger.
-Kjør: tests/look <mappe> og så python3 tools/pixel/gear_check.py <mappe>. Sett 0 til 3 er hele sjeldenheter, 4 er blandet."""
+Kjør: tests/look <mappe> og så python3 tools/pixel/gear_check.py <mappe> [alle]. Uten «alle» prøves hvert 23. bilde (rundt ett minutt). Med «alle» tar det rundt tjue. Sett 0 til 3 er hele sjeldenheter, 4 er blandet."""
 import sys,time;from multiprocessing import Pool
 import gear as G,export;from gear import np
 from see import lit
@@ -22,7 +22,8 @@ if __name__=='__main__':
             for an,(c,dr) in G.ANIM[h].items():
                 for d in range(dr):
                     for i in range(c):J.append((h,n,an,d,i,k));k+=1
-    with Pool() as p:R=p.map(one,J,16)
+    if 'alle' not in sys.argv:J=J[::23]
+    with Pool() as p:R=p.map(one,J,4)
     for h in G.HEROES:
         for n in range(5):q=[r for r in R if r[0][:2]==(h,n)];w=max(q,key=lambda r:r[2]/r[1]);print(h,n,len(q),'bilder, ulikt %.1f %%, verst %.1f %%'%(100*sum(r[2] for r in q)/sum(r[1] for r in q),100*w[2]/w[1]),w[0][2:5],flush=True)
     print(round(time.time()-t),'s')
