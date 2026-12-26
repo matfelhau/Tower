@@ -1,6 +1,8 @@
 // Unreal-laget: gir styring og tid til spillkjernen i Core/, og viser bildet og spiller lyden den lager.
 #pragma once
 
+#include <vector>
+
 #include "CoreMinimal.h"
 #include "Components/SynthComponent.h"
 #include "GameFramework/GameModeBase.h"
