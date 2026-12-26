@@ -11,7 +11,9 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 | Spill, kart, UI-kode, Unreal | `unreal/Source/` unntatt lyddelene under | Utviklerteam |
 | Figurer og miljø | `tools/pixel/`, `assets/*.js` | Utviklerteam |
 | Lyd og musikk | `tools/sound/`, `assets/sounds.npz`, `Core/Audio.cpp`, og `class Audio`, `enum Sfx` og `SfxNames` i `Core/TowerCore.h` | Lydteam |
-| Felles tester | `tests/`, `.github/` | Testteam. Utviklerteam og lydteam legger til tester for sine egne saker. |
+| Tester | `tests/` og `.github/`, unntatt `tests/core.cpp` | Testteam |
+| Kjernetesten | `tests/core.cpp` | Utviklerteam til v5 er slått sammen, deretter testteam. Nye tester legges i egne filer. |
+| Utviklerpanel | `Core/Dev.h`, `Core/Dev.cpp` | Testteam. Utviklerteamet legger inn kallene i sine filer etter v5. |
 | Plan og arbeidsmåte | `PLAN.md`, `docs/ARBEIDSMATE.md` | Planteam |
 | Pakket innhold | `unreal/Content/Tower/tower.bin` | Planteam. Pakkes på nytt ved sammenslåing, så ikke ta den med i en gren. |
 
