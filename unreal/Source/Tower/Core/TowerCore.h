@@ -148,7 +148,7 @@ struct Item
 	int id = 0, base = 0; Rarity rarity = Rarity::Common; /** Plass i powerDefs() og mengde. Den første gir navnet. */ std::vector<std::pair<int, int>> powers;
 	/** Funnet i runden som pågår, og ikke trygt ennå. */ bool loose = false; /** Det en nyere utgave har skrevet på gjenstanden. */ std::string extra;
 	const BaseDef& def() const { return baseDefs()[static_cast<size_t>(base)]; }
-	std::string name() const; std::string icon() const; int stat(Stat s) const;
+	std::string name() const; std::string icon() const; /** Sjeldenheten og hva det er, som «Epic helm». */ std::string kind() const; int stat(Stat s) const;
 };
 /** Alt gear, felles for heltene. Hver gjenstand finnes ett sted, og heltene låner den. */
 struct Gear
@@ -767,7 +767,7 @@ private:
 	Cls guise(const Cage& c) const;
 	const Sheet& figure(const Player& h) const;
 	/** Arket til en helt med det hen har på. Det lages på nytt bare når noe er byttet. */ const Sheet& dressed(Cls c) const;
-	struct Outfit { std::vector<std::string> worn; bool plain = true, fresh = false; Sheet s, big; }; mutable std::array<Outfit, HeroCount> outfits; std::vector<u8> lookData; std::shared_ptr<class GearLook> look_;
+	struct Outfit { std::vector<std::string> worn; bool plain = true, fresh = false, tall = false; Sheet s, big, huge; }; mutable std::array<Outfit, HeroCount> outfits; std::vector<u8> lookData; std::shared_ptr<class GearLook> look_;
 	/** Noen står helt oppå helten. Da starter skudd i helten selv, ellers ville de begynt bak fienden. */
 	bool hugged(const Player& h) const { return std::any_of(foes.begin(), foes.end(), [&](const Actor& f) { return f.alive() && hyp(f.x - h.x, f.z - h.z) < .45; }); }
 	/** Et stengt gitter eller en port står mellom de to stedene. */

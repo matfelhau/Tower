@@ -153,10 +153,12 @@ void Game::character()
 	// Helten og plassene
 	const int mid = X + lw / 2, feet = top_ + down * 6 - (s ? 22 : 40);
 	for (int b = -9; b <= 9; b++) { const int w = rnd((s ? 56 : 76) * std::sqrt(1 - b * b / 90.)); U.rect(mid - w, feet - 4 + b, w * 2, 1, hexColor("#251a28")); }
-	const bool plain = &dressed(c) == &assets.sheets.at(classDef(c).id); const int first = plain ? static_cast<int>(c) * 6 : 0;
-	if (Outfit& o = outfits[static_cast<size_t>(c)]; o.fresh) { o.fresh = false; R.forget(o.big); }
-	const Sheet& P = plain ? assets.sheets.at("portrett") : outfits[static_cast<size_t>(c)].big;
-	figure(P, first + fl(uiT * 5) % 6, mid, feet, assets.sheets.at("portrett").f[static_cast<size_t>(c) * 6].h * 2 <= down * 6 ? 2 : 1, false);
+	const bool plain = &dressed(c) == &assets.sheets.at(classDef(c).id); Outfit& o = outfits[static_cast<size_t>(c)];
+	if (o.fresh) { o.fresh = o.tall = false; R.forget(o.big); R.forget(o.huge); }
+	// I det store vinduet er det plass til en større helt, som er tegnet for seg
+	const bool large = !s && look_ && (o.tall || (o.tall = look_->portrait(classDef(c).id, o.worn, o.huge, true)));
+	const Sheet& P = large ? o.huge : plain ? assets.sheets.at("portrett") : o.big;
+	figure(P, (plain && !large ? static_cast<int>(c) * 6 : 0) + fl(uiT * 5) % 6, mid, feet, !large && assets.sheets.at("portrett").f[static_cast<size_t>(c) * 6].h * 2 <= down * 6 ? 2 : 1, false);
 	for (int i = 0; i < SpotCount; i++)
 	{
 		const GearSpot g = Order[i]; const SpotDef& D = spotDef(g);
@@ -199,14 +201,15 @@ void Game::character()
 		const int iy = y + (s ? 4 : 26), tx = x + (s ? 38 : 44); pic(e.icon(), x + (s ? 3 : 6), iy);
 		const std::vector<std::string> w = U.wrap(e.name(), x + kw - 4 - tx); int v = iy + (w.size() > 1 ? 2 : s ? 10 : 2);
 		for (const std::string& p_ : w) { U.text(tx, v, p_, tint(e), 1, true); v += 15; }
-		if (!s && w.size() < 2) U.text(tx, iy + 18, rarityDef(e.rarity).name, Dim, 1, true);
-		return iy + (s ? 38 : 42);
+		if (s) return iy + 38;
+		v = std::max(v, iy + 18); if (v + 14 <= y + h) U.text(tx, v, e.kind(), Dim, 1, true);
+		return std::max(iy + 42, v + 22);
 	};
-	auto powers = [&](const Item& e, int x, int y, int most) { for (const auto& w : e.powers) if (most-- > 0) { U.text(x + (s ? 6 : 9), y, powerText(powerDefs()[static_cast<size_t>(w.first)], w.second), Text, 1, true); y += step; } };
+	auto powers = [&](const Item& e, int x, int y, int most, u32 col = Text) { for (const auto& w : e.powers) if (most-- > 0) { U.text(x + (s ? 6 : 9), y, powerText(powerDefs()[static_cast<size_t>(w.first)], w.second), col, 1, true); y += step; } return y; };
 	auto button = [&](const std::string& label, bool on, const std::string& why)
 	{
 		const std::string key = padUsed ? "A" : "Enter"; const int bh = 26, w = s ? kw : 120, x = X + pane.W - w, y = Y + pane.H - bh;
-		if (!s) { U.text(bx, y + 8, why, Dim, 1, true); bigButton(PutOn, x, y, w, label, on); return; }
+		if (!s) { U.text(bx, y + 8, why, Dim, 1, true); bigButton(PutOn, x, y, w, label, on); if (on) keycap(x - U.textWidth(key) - 18, y + 6, key); return; }
 		// På liten skjerm ligger knappen nederst i kortet
 		const bool hot = on && hit(PutOn, x + 1, Y + pane.H - 19, w - 2, 18, label); const int kx = x + 6 + (on ? keycap(x + 6, Y + pane.H - 18, key) + 6 : 0);
 		U.text(kx, Y + pane.H - 15, label, !on ? Faint : hot ? Bright : Gold, 1, true);
@@ -239,7 +242,7 @@ void Game::character()
 	else
 	{
 		for (const auto& e : change) { arrow(rx + (s ? 3 : 9), y + 1, e.second > 0); U.text(rx + (s ? 14 : 24), y, powerText(powerDefs()[static_cast<size_t>(e.first)], e.second), e.second > 0 ? Good : Bad, 1, true); y += step; }
-		if (change.empty()) U.text(rx + 9, y, G.same(c, *it), Dim, 1, true);
+		if (change.empty()) U.text(rx + (s ? 6 : 9), powers(*it, rx, y, 9, Faint), G.same(c, *it), Dim, 1, true);
 	}
 	button("Equip", fits, both ? "Click a ring to replace it" : held_ ? "The other hero loses it" : old ? "Your old piece goes in the bag" : "");
 }
