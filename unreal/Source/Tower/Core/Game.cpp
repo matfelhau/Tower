@@ -146,7 +146,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	if (realRun) saveDirty = true; // sjelene fra etasjen før er trygge selv om spillet stopper
 	water = has(Rule::Tidevann) ? -1 : -9;
 	R.build(F);
-	latches.assign(F.bars.size(), Latch()); speech.clear(); alarmed = false;
+	horde = Horde(); latches.assign(F.bars.size(), Latch()); speech.clear(); alarmed = false;
 	pots = F.pots;
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
 	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; training = false; lastRoom = -9; roomT.fill(-99); close = hover = -1;
@@ -350,7 +350,7 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	meet(f);
 	if (f.st == St::Wind && dmg > 1 && f.type != Foe::Klokkeren && f.type != Foe::Vokter) { f.st = St::Rest; f.t = .5; }
 	if (f.hp > 0) return;
-	if (has(Rule::Gjenreis) && (f.type == Foe::Skjelett || f.type == Foe::Bueskytter))
+	if (has(Rule::Gjenreis) && !f.horde && (f.type == Foe::Skjelett || f.type == Foe::Bueskytter))
 	{
 		f.st = St::Pile; f.t = 4.5; f.pileT = 0;
 		audio.play(Sfx::Bone);
@@ -443,6 +443,7 @@ void Game::dropped(Actor& f)
 		win = 1.9;
 		run.souls += f.type == Foe::Klokkeren ? 25 : 12;
 	}
+	else if (f.horde) thinned(f);
 	else { const double a = rand(), b = rand(); for (int i = 0; i < (f.elite ? 3 : 1); i++) souls.push_back({c.i + (a - .5) * .3 + i * .25, c.j + (b - .5) * .3, -i * .12, false, false}); }
 }
 
@@ -586,7 +587,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 	if (!mine) return;
 	tally("broken");
 	// En kiste har alltid noe i seg
-	if (!run.lab && (q.kind > 2 || rand() < .22)) souls.push_back({q.x, q.z, 0, false, false, true});
+	if (!run.lab && (q.kind > 2 || rand() < .22)) for (int i = 0; i < q.loot; i++) souls.push_back({q.x + (i ? spark() - .5 : 0), q.z + (i ? spark() * .8 : 0), -i * .05, false, false, true});
 }
 
 void Game::smashAll(double x, double z, double r, double dir, double half)
@@ -946,7 +947,7 @@ void Game::foe(Actor& f, double dt)
 				if (f.push > .4) { smash(*q, dx / d * .5, dz / d * .5, false); f.push = 0; }
 			}
 		}
-		if (f.t <= 0 && d < f.reach && f.clear)
+		if (f.t <= 0 && d < f.reach && f.clear && !queued(f))
 		{
 			if (f.ai == Move::Boss) bossPick(f, h); else f.move = f.ai;
 			f.st = St::Wind;
@@ -1158,6 +1159,7 @@ void Game::world(double dt)
 	doorways(dt);
 	if (F.spec.hub) { if (leaving < 0) hub(); return; }
 	if (!F.bars.empty()) cells(dt);
+	if (F.horde >= 0) hordes(dt);
 	if (!open && got >= F.need && !F.theme().boss)
 	{
 		open = true;
@@ -1184,6 +1186,7 @@ bool Game::goal(double& x, double& z)
 {
 	double best = 1e9;
 	auto see = [&](double a, double b) { const double d = hyp(a - p.x, b - p.z); if (d < best) { best = d; x = a; z = b; } };
+	if (horde.shut) { for (const Actor& f : foes) if (f.horde && f.alive()) see(f.x, f.z); if (best < 1e9) return true; x = p.x; z = p.z; return true; }
 	if (open) { x = F.gate_().i; z = F.gate_().j; return true; }
 	const Goal g = F.spec.goal;
 	if (g == Goal::Lys) { for (const Candle& l : candles) if (!l.on) see(l.x, l.z); return best < 1e9; }
@@ -1600,6 +1603,7 @@ void Game::draw(double dt)
 		for (const Ring& r : rings)
 			if (r.r > .3) R.ground(r.x, r.z, 0, r.r + .1, [&](double a, double b, int, int) { const double d = hyp(a, b) - r.r; return d > .1 || d < -.42 ? Ink{} : d > -.04 ? Ink{Fire0, 2} : d > -.18 ? Ink{Fire1, 2} : Ink{Fire2, 1}; });
 	}
+	if (!menu && F.horde >= 0) drawGlow();
 	if (arriving()) drawShock();
 	if (!menu) for (size_t i = 0; i < F.doors.size(); i++)
 	{
@@ -1616,6 +1620,7 @@ void Game::draw(double dt)
 	}
 	for (size_t i = 0; i < F.doors.size(); i++) if (F.doors[i].stair) R.stair(F.doors[i], t); else R.door(F.doors[i], t, swing[i], menu ? 0 : chains[i]);
 	if (!menu && !F.bars.empty()) drawBars();
+	if (!menu && F.horde >= 0) drawHorde();
 	if (!menu && (F.spec.hub || !F.bars.empty())) outlines();
 	aimed = false;
 	if (!menu && !F.cages.empty()) drawInmates();
