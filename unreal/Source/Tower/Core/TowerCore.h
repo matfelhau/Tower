@@ -642,6 +642,11 @@ private:
 	void drawBars();
 	void drawInmates();
 	void murmurs();
+	/** Sjefens entré (Entrance.cpp). arriveT er tiden i entréen: under 0 venter den, og ved slutten er den over. */
+	double arriveT = 2, arriveFrom = 0, arriveWait = 0, slowT = 0;
+	bool arriving() const { return arriveT >= 0 && arriveT < 2; }
+	void expectBoss(); bool arrive(double dt); void greet(Actor& b); void skipArrival(); double pace(double dt); void slowDown();
+	int arrivalFrame(const Actor& f) const; double arrivalBack(const Actor& f) const; void drawShock(); void drawArrival();
 	std::string whisper(const Cage& c) const;
 	Cls guise(const Cage& c) const;
 	const Sheet& figure(const Player& h) const;
