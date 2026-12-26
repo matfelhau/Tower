@@ -136,7 +136,11 @@ void Game::buildCard(int i, int x, int y, int w, int h)
 	if (l.empty()) U.text(gx, gy + gs / 2 - 5, "No gear", Faint, 1, true);
 	else if (const int more = static_cast<int>(l.size()) - most; more > 0) { if (s) U.text(gx, gy + 40, "and " + std::to_string(more) + " more", Dim, 1, true); else { U.text(gx + most * 52 + 4, gy + 8, "and " + std::to_string(more), Dim, 1, true); U.text(gx + most * 52 + 4, gy + 24, "more", Dim, 1, true); } }
 
-	pic("soul", x + pad - 2, foot + 5); U.text(x + pad + 18, foot + 8, left < 0 ? big(static_cast<int>(-left)) + (s ? " souls short" : " more souls needed") : left ? big(bounded(left)) + (s ? " left" : " souls left to spend") : "All souls spent", left < 0 ? Red : left ? Teal : Dim, 1, true);
+	// Det lengste som får plass ved siden av knappen
+	const int room = w - pad * 2 - 18 - (active ? 0 : (s ? 84 : 120) + 8); std::string purse_ = left ? "" : "All souls spent";
+	for (const char* q : {" left", " souls left", " souls left to spend"}) if (left > 0 && (purse_.empty() || U.textWidth(big(bounded(left)) + q) <= room)) purse_ = big(bounded(left)) + q;
+	for (const char* q : {" short", " souls short", " more souls needed"}) if (left < 0 && (purse_.empty() || U.textWidth(big(static_cast<int>(-left)) + q) <= room)) purse_ = big(static_cast<int>(-left)) + q;
+	pic("soul", x + pad - 2, foot + 5); U.text(x + pad + 18, foot + 8, purse_, left < 0 ? Red : left ? Teal : Dim, 1, true);
 	if (!active) bigButton(BuildSwap, x + w - pad - (s ? 84 : 120), foot, s ? 84 : 120, "Switch", left >= 0);
 }
 
