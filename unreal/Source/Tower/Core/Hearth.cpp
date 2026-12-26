@@ -153,7 +153,7 @@ void Game::plate(int w, int h)
 void Game::ask()
 {
 	const DoorDef& d = doorDefs()[static_cast<size_t>(asking)];
-	const int w = AskW, h = AskH, x = (U.W - w) / 2, y = (U.H - h) / 2;
+	const int w = AskW, h = AskH, y = (U.H - h) / 2;
 	plate(w, h);
 	U.text((U.W - U.textWidth(d.name, 2)) / 2, y + 24, d.name, Gold, 2, true, true);
 	U.text((U.W - U.textWidth(d.text)) / 2, y + 62, d.text, Text);

@@ -120,14 +120,14 @@ int Game::side(std::initializer_list<const char*> names)
 // ---------------------------------------------------------------- åpne, lukke og styre
 void Game::openWindow(Mode m)
 {
-	if (!windowed()) under = mode;
+	if (!windowed()) behind = mode;
 	if (!tabFits(m)) return;
 	mode = m; pick = 0; nodeOver = -1; grab = false; drag = 0; panT = 0; buttons.clear();
-	if (under == Mode::Play) saveDirty = true;
+	if (behind == Mode::Play) saveDirty = true;
 	audio.play(Sfx::Click);
 }
 
-void Game::shutWindow() { mode = under; focus = 0; pick = 0; drag = 0; buttons.clear(); }
+void Game::shutWindow() { mode = behind; focus = 0; pick = 0; drag = 0; buttons.clear(); }
 
 /** Mus, taster og kontroller i vinduet. Fanene byttes med Q og E eller skulderknappene. */
 void Game::steer()
@@ -189,7 +189,7 @@ void Game::window()
 	const int W = shownW(), H = shownH(), w = small ? clampi(W - 24, 600, 832) : 832, h = small ? clampi(H - 16, 340, 464) : 464;
 	const int x = (W - w) / 2, y = (H - h) / 2, top_ = small ? 28 : 34;
 	pane = small ? Pane{x, y, w, h, x + 14, y + 40, w - 28, h - 52, true} : Pane{x, y, w, h, x + 20, y + 52, w - 40, h - 70, false};
-	if (under != Mode::Menu) R.dim(2);
+	if (behind != Mode::Menu) R.dim(2);
 	const int was = pick; buttons.clear();
 	U.rect(x - 3, y - 3, w + 6, h + 6, Line); U.rect(x - 2, y - 2, w + 4, h + 4, Rust); U.rect(x - 1, y - 1, w + 2, h + 2, Line); U.rect(x, y, w, h, Ground);
 	U.rect(x, y, w, top_, Well); U.rect(x, y + top_, w, 1, Rust);
@@ -234,17 +234,17 @@ void Game::character()
 	const bool s = pane.small;
 	const int X = pane.X, Y = pane.Y, lw = s ? 214 : 300;
 	U.text(X, Y - (s ? 0 : 4), C.name, Bright, s ? 1 : 2, true, !s);
-	const int fx = X + lw / 2, feet = Y + pane.H - (s ? 62 : 70), k = 2;
-	for (int b = -9; b <= 9; b++) { const int w = rnd(66 * std::sqrt(1 - b * b / 90.)); U.rect(fx - w, feet - 4 + b, w * 2, 1, hexColor("#251a28")); }
+	const int mid = X + lw / 2, feet = Y + pane.H - (s ? 62 : 70), k = 2;
+	for (int b = -9; b <= 9; b++) { const int w = rnd(66 * std::sqrt(1 - b * b / 90.)); U.rect(mid - w, feet - 4 + b, w * 2, 1, hexColor("#251a28")); }
 	const Sheet& P = assets.sheets.at("portrett");
 	const int fi = static_cast<int>(save.cls) * 6 + fl(uiT * 5) % 6; const Frame& f = P.f[static_cast<size_t>(fi)];
 	const int k2 = f.h * k <= pane.H - (s ? 60 : 80) ? k : 1;
-	figure(P, fi, fx, feet, k2, false);
+	figure(P, fi, mid, feet, k2, false);
 	const int n = [&] { int q = 0; for (int i = 0; i < TalentCount; i++) q += T.has(i); return q; }();
-	const int max = under == Mode::Menu ? C.hp + T.stat(Stat::Hearts) : p.max, hp = under == Mode::Menu ? max : p.hp;
+	const int max = behind == Mode::Menu ? C.hp + T.stat(Stat::Hearts) : p.max, hp = behind == Mode::Menu ? max : p.hp;
 	pic("mv", X, Y + pane.H - 40); U.text(X + 28, Y + pane.H - 33, std::to_string(hp) + "/" + std::to_string(max), Bright, 1, true);
 	pic("mw", X + 84, Y + pane.H - 40); U.text(X + 112, Y + pane.H - 33, std::to_string(C.dmg), Bright, 1, true);
-	pic("soul", X + 148, Y + pane.H - 35); U.text(X + 166, Y + pane.H - 33, std::to_string(save.souls + (under == Mode::Menu ? 0 : run.souls)), Teal, 1, true);
+	pic("soul", X + 148, Y + pane.H - 35); U.text(X + 166, Y + pane.H - 33, std::to_string(save.souls + (behind == Mode::Menu ? 0 : run.souls)), Teal, 1, true);
 	U.rect(X + lw + 10, Y, 1, pane.H, Rule_);
 
 	const int rx = X + lw + 26, rw = X + pane.W - rx;

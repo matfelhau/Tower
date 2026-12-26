@@ -596,16 +596,16 @@ private:
 	int mouseAtY() const { return fl(mouseY * viewH * pixelScale / textScale); }
 	void plate(int w, int h);
 	// vinduet med faner (Window.cpp)
-	/** Det som ligger under vinduet: menyen, spillet eller pausen. */ Mode under = Mode::Menu;
+	/** Det som ligger under vinduet: menyen, spillet eller pausen. */ Mode behind = Mode::Menu;
 	bool windowed() const { return mode >= Mode::Character && mode <= Mode::Settings; }
 	/** Menybildet vises, ikke et spill som står på vent. */
-	bool atMenu() const { return mode == Mode::Menu || mode == Mode::News || (windowed() && under == Mode::Menu); }
-	bool held() const { return mode == Mode::Pause || mode == Mode::Ask || (windowed() && under != Mode::Menu); }
+	bool atMenu() const { return mode == Mode::Menu || mode == Mode::News || (windowed() && behind == Mode::Menu); }
+	bool held() const { return mode == Mode::Pause || mode == Mode::Ask || (windowed() && behind != Mode::Menu); }
 	void openWindow(Mode m);
 	void shutWindow();
-	bool tabFits(Mode m) const { return m != Mode::Map || under != Mode::Menu; }
+	bool tabFits(Mode m) const { return m != Mode::Map || behind != Mode::Menu; }
 	/** Talenter kjøpes bare i The Hearth. */
-	bool mayLearn() const { return F.spec.hub && under != Mode::Menu; }
+	bool mayLearn() const { return F.spec.hub && behind != Mode::Menu; }
 	/** small: teksten er stor i forhold til skjermen, så innholdet må være tettere. */
 	struct Pane { int x = 0, y = 0, w = 0, h = 0, X = 0, Y = 0, W = 0, H = 0; bool small = false; } pane;
 	bool tight() const { return shownW() < 846 || shownH() < 476; }
