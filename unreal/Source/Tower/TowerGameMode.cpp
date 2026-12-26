@@ -144,7 +144,7 @@ void ATowerController::BeginPlay()
 			const FString Before = FPaths::GetBaseFilename(SavePath(), false) + FString::Printf(TEXT(".v%d.txt"), NewGame->save.version);
 			if (!IFileManager::Get().FileExists(*Before))
 			{
-				bKeepSave = IFileManager::Get().Copy(*Before, *SavePath(), false) != COPY_OK;
+				bKeepSave |= IFileManager::Get().Copy(*Before, *SavePath(), false) != COPY_OK;
 			}
 		}
 	}

@@ -473,6 +473,7 @@ private:
 	void release(Player& h);
 	void tally(const char* what, int n = 1) { if (!run.lab) save.stats.count[what] += n; }
 	/** Hvordan noe på etasjen høres fra der helten står. Høyre på skjermen er +x og -z. */
+	Spot openDoor() const;
 	Spot near(double x, double z) const { return {clampd(1.15 - hyp(x - p.x, z - p.z) / 11, 0, 1), clampd((x - p.x - z + p.z) / 14, -.75, .75)}; }
 	void score();
 	void shoot(double x, double z, double dir, double sp, Shot s);

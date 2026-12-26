@@ -332,6 +332,7 @@ static void dorer()
 		q.wait(4);
 	}
 	expect(!q.enter(0, 2, false) && q.g.F.spec.hub && q.g.mode == Mode::Play && q.g.close == 0, "å gå mot en dør starter ingen runde, men viser skiltet");
+	expect(q.g.openDoor().volume > .3, "en åpen dør høres");
 	q.key("E"); expect(q.g.mode == Mode::Ask, "E ved døren spør først"); q.wait(1); expect(q.g.mode == Mode::Ask && q.g.F.spec.hub, "og venter på svar");
 	q.key("Escape"); q.wait(1); expect(q.g.mode == Mode::Play && q.g.F.spec.hub, "Escape lar helten bli");
 	q.key("E"); q.key("D"); q.key("E"); q.wait(3); expect(!q.g.F.spec.hub, "E to ganger går inn, uansett hvilken knapp som er valgt"); q.g.enterHub(); q.wait(.5);
@@ -628,7 +629,7 @@ static void helter()
 		expect(&q.g.body(q.g.p) == &q.g.assets.sheets.at("warrior"), "våpenet er fremme i øvingsrommet");
 		for (int i = 0; i < 90; i++) { const Actor& f = q.g.foes[0]; point(f.x, f.y, f.z, 25, false); }
 		expect(q.g.aimed, "siktet blir rødt over en fiende");
-		q.g.enterHub(); q.wait(.5); expect(&q.g.body(q.g.p) == &q.g.assets.sheets.at("h_warrior"), "våpenet er hylstret i The Hearth");
+		q.g.enterHub(); q.wait(.5); expect(&q.g.body(q.g.p) == &q.g.assets.sheets.at("h_warrior"), "våpenet er hylstret i The Hearth"); q.g.p.x = q.g.F.rooms[1].cx; q.g.p.z = q.g.F.rooms[1].cz; q.wait(1.5); expect(q.g.openDoor().volume == 0, "og er stille når den er lukket");
 	}
 	{
 		// Et trykk går ikke tapt i et bilde som er kortere enn et trinn, og det gjelder bare én gang

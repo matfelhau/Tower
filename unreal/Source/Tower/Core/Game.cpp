@@ -83,6 +83,16 @@ void Game::score()
 	const bool dead = p.hp <= 0 && (over > 0 || mode == Mode::End);
 	audio.setMusic(dead ? Audio::Silence : home ? Audio::Hearth : F.spec.goal == Goal::Boss && !open ? Audio::Boss : Audio::Floors);
 	audio.setTension(n / 2.5);
+	audio.setDoor(openDoor());
+}
+
+/** Hvor den nærmeste åpne døren høres fra. Stille når ingen er åpen. */
+Spot Game::openDoor() const
+{
+	Spot best{0, 0};
+	if (mode != Mode::Play && mode != Mode::Ask) return best;
+	for (size_t i = 0; i < F.doors.size(); i++) if (const Spot s = near(F.doors[i].x(), F.doors[i].z()) * swing[i]; s.volume > best.volume) best = s;
+	return best;
 }
 
 // ---------------------------------------------------------------- etasjen
@@ -446,7 +456,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 		const double a = spark() * Tau, s = spark() * 2.2, u = spark(), up = 1.2 + spark() * 2.6, l = .5 + spark() * .5;
 		bits.push_back({q.x + std::cos(a) * .15, .15 + u * .6, q.z + std::sin(a) * .15, std::cos(a) * s + dx * 1.6, up, std::sin(a) * s + dz * 1.6, l, hexColor(Shard[q.kind][i % 3 == 0]), 1 + spark(), false});
 	}
-	audio.play(Sfx::Smash, near(q.x, q.z));
+	audio.play(q.kind > 2 ? Sfx::Chest : q.kind ? Sfx::Crate : Sfx::Smash, near(q.x, q.z));
 	kick(.05, 0);
 	if (!mine) return;
 	tally("broken");
