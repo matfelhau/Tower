@@ -443,6 +443,7 @@ private:
 	static constexpr int AskW = 372, AskH = 150;
 	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
 	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
+	/** Der skiltet og helten står i grensesnittet: x, y, bredde og høyde. */ std::array<int, 4> signBox{}, heroBox{};
 	std::vector<Thing> things() const;
 	const Sheet& body(Cls c, bool rest) const;
 	const Sheet& body(const Player& h) const { return body(h.cls, peaceful() && h.dash <= 0 && h.hit <= 0); }

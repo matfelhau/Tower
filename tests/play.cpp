@@ -613,6 +613,28 @@ static void helter()
 		q.g.startRun(0); q.wait(.1); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i tårnet");
 	}
 	{
+		// Skiltet skal vises rundt hver ting, men aldri over helten
+		int seen_ = 0, over_ = 0, away = 0;
+		for (const auto& z : {std::pair<int, int>{1280, 720}, {1920, 1080}, {2560, 1440}})
+		{
+			Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.resize(z.first, z.second); q.g.enterHub(); q.wait(.5);
+			const auto l = q.g.things();
+			for (const auto& a : l) for (int k = 0; k < 8; k++)
+			{
+				const Cell& c = q.g.F.cells[static_cast<size_t>(a.cell)]; const double x = c.i + std::sin(k * Tau / 8) * 1.2, y = c.j + std::cos(k * Tau / 8) * 1.2;
+				if (!q.g.stand(x, y)) continue;
+				q.g.p.x = x; q.g.p.z = y; q.wait(1.4);
+				const auto s = q.g.signBox, h = q.g.heroBox;
+				if (!s[2]) { away += q.g.close >= 0; continue; }
+				seen_++;
+				const bool hit = s[0] < h[0] + h[2] && h[0] < s[0] + s[2] && s[1] < h[1] + h[3] && h[1] < s[1] + s[3];
+				over_ += hit;
+				if (hit) std::printf("     %s fra side %d ved %d\n", a.name.c_str(), k, z.first);
+			}
+		}
+		expect(seen_ > 60 && !over_ && !away, "skiltet dekker aldri helten (" + std::to_string(seen_) + " plasser prøvd)");
+	}
+	{
 		// Musen: hånd og omriss over en ting, men et klikk virker bare når helten står ved den. Rødt sikte over en fiende
 		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(1);
 		auto point = [&](double x, double y, double z, double up, bool click)
