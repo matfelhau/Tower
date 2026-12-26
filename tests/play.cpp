@@ -5,6 +5,7 @@
 //   play likt       samme runde to ganger, for sak 14 (ikke med i den faste kjøringen)
 //   play bilder <mappe>   lagrer bilder (PPM) av menyer og spill i flere skjermstørrelser
 // En kjent feil merkes med kjent(saksnummer, ...). Den stopper ikke kjøringen, men sier fra når feilen er rettet, så merket kan fjernes.
+#include "Dev.h"
 #include "TowerCore.h"
 #include <cstdio>
 #include <functional>
@@ -459,6 +460,40 @@ static void lagring()
 		expect(low.empty(), "alle fiender tar sats før slaget" + low);
 	}
 	{
+		// Tallene til oppslagsverket: samles i runden, overlever omstart, og telles ikke i øvingsrommet eller fra utviklerpanelet
+		auto n = [](const Save& s, const char* k) { const auto it = s.stats.count.find(k); return it == s.stats.count.end() ? 0 : it->second; };
+		Play q; Dev dev; q.g.save = Save(); q.g.startRun(1); q.wait(.1);
+		expect(n(q.g.save, "visits.door.bell") == 1 && n(q.g.save, "first.door.bell") > 20000 && n(q.g.save, "top.door.bell") == 1 && n(q.g.save, "top.hero.warrior") == q.g.run.loop * 5 + 1, "døren og helten føres når etasjen begynner");
+		expect(n(q.g.save, (std::string("visits.floor.") + q.g.F.theme().id).c_str()) == 1, "etasjetypen føres");
+		q.g.foes.clear(); q.g.candles.clear(); q.g.spawn(Foe::Skjelett, rnd(q.g.p.x), rnd(q.g.p.z)); Actor& f = q.g.foes[0];
+		expect(!n(q.g.save, "first.foe.skjelett"), "en fiende som ikke har sett deg, er ikke møtt");
+		f.st = St::Chase; q.g.hitFoe(f, q.g.p, 2, 1, 0, 0);
+		q.g.p.inv = q.g.p.dash = 0; q.g.hurt(q.g.p, 1, foeDef(Foe::Skjelett).name);
+		expect(n(q.g.save, "first.foe.skjelett") > 20000 && n(q.g.save, "dealt.foe.skjelett") == 2 && n(q.g.save, "taken.foe.skjelett") == 1, "møte og skade begge veier føres per fiende");
+		q.g.run.time = 90; q.g.pause(true); q.wait(.05); for (const Button& b : std::vector<Button>(q.g.buttons)) if (b.label == "Return to the Hearth") q.g.press(b.id, 0);
+		expect(n(q.g.save, "time.hero.warrior") == 90, "tiden føres på helten, også når runden forlates");
+
+		const DoorDef& D = doorDefs()[1]; const std::string boss = std::string(".boss.") + foeDef(D.boss).id;
+		auto fight = [&](double t) {
+			Run r; r.cls = Cls::Wizard; r.door = 1; r.loop = D.loop; r.plan = planDoor(D, 5); r.i = static_cast<int>(r.plan.size()) - 1; r.time = 10; q.g.begin(r);
+			q.g.p.inv = 1e9; Actor* b = q.g.boss(); b->st = St::Chase; b->hp = 1; q.g.foe(*b, 1 / 60.); q.g.run.time = 10 + t; q.g.hitFoe(*b, q.g.p, 9, 1, 0, 0);
+			for (int i = 0; i < 900 && q.g.mode == Mode::Play; i++) q.g.tick(1 / 60., Input());
+		};
+		fight(30); fight(20); fight(40);
+		expect(n(q.g.save, ("fights" + boss).c_str()) == 3 && n(q.g.save, ("beaten" + boss).c_str()) == 3 && n(q.g.save, ("fastest" + boss).c_str()) == 200, "møter, seire og raskeste seier føres per sjef");
+		expect(n(q.g.save, "wins.hero.wizard") == 3 && !n(q.g.save, "wins.hero.warrior"), "seire føres per helt");
+		const auto had = q.g.save.stats.count; Save again; again.read(q.g.save.write()); expect(again.stats.count == had, "tallene overlever omstart");
+
+		q.room(); q.g.spawn(Foe::Gast, rnd(q.g.p.x) + 1, rnd(q.g.p.z)); q.g.hitFoe(q.g.foes[0], q.g.p, 1, 1, 0, 0); q.g.hurt(q.g.p, 1, "Ghoul"); q.wait(.5);
+		expect(q.g.save.stats.count == had, "øvingsrommet telles ikke");
+		const int runs = q.g.save.stats.runs;
+		dev.command(q.g, "door 2 1 5"); q.wait(.3); q.g.hitFoe(q.g.foes[0], q.g.p, 1, 1, 0, 0); q.g.die();
+		expect(q.g.save.stats.count == had && q.g.save.stats.runs == runs, "runder fra utviklerpanelet telles ikke");
+		q.g.startRun(1); dev.command(q.g, "god"); dev.tick(q.g, 1 / 60., Input(), false); const auto own = q.g.save.stats.count; q.g.hitFoe(q.g.foes[0], q.g.p, 1, 1, 0, 0);
+		expect(q.g.save.stats.count == own, "en udødelig helt telles ikke");
+		Save old; old.read("class=2\nkill=12 skjelett\ncount=7 arrows\n"); expect(old.stats.kills["skjelett"] == 12 && n(old, "arrows") == 7 && n(old, "first.foe.skjelett") == 0, "en eldre lagring viser 0 for det nye");
+	}
+	{
 		// En eldre utgave skal ikke kaste det en nyere har lagt til
 		Save s; s.read("version=99\nsouls=5\nskill=1 heart\nskill=1 meteor\ngear=1 helmet\n");
 		const std::string o = s.write();
@@ -610,6 +645,28 @@ static void helter()
 		expect(q.g.p.hit <= 0 && q.g.save.stats.count.empty(), "ingen slag i The Hearth");
 		q.g.p.x = q.g.F.rooms[2].cx; q.g.p.z = q.g.F.rooms[2].cz + 1; q.wait(.2); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i øvingsrommet");
 		q.g.startRun(0); q.wait(.1); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i tårnet");
+	}
+	{
+		// Skiltet skal vises rundt hver ting, men aldri over helten
+		int seen_ = 0, over_ = 0, away = 0;
+		for (const auto& z : {std::pair<int, int>{1280, 720}, {1920, 1080}, {2560, 1440}})
+		{
+			Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.resize(z.first, z.second); q.g.enterHub(); q.wait(.5);
+			const auto l = q.g.things();
+			for (const auto& a : l) for (int k = 0; k < 8; k++)
+			{
+				const Cell& c = q.g.F.cells[static_cast<size_t>(a.cell)]; const double x = c.i + std::sin(k * Tau / 8) * 1.2, y = c.j + std::cos(k * Tau / 8) * 1.2;
+				if (!q.g.stand(x, y)) continue;
+				q.g.p.x = x; q.g.p.z = y; q.wait(1.4);
+				const auto s = q.g.signBox, h = q.g.heroBox;
+				if (!s[2]) { away += q.g.close >= 0; continue; }
+				seen_++;
+				const bool hit = s[0] < h[0] + h[2] && h[0] < s[0] + s[2] && s[1] < h[1] + h[3] && h[1] < s[1] + s[3];
+				over_ += hit;
+				if (hit) std::printf("     %s fra side %d ved %d\n", a.name.c_str(), k, z.first);
+			}
+		}
+		expect(seen_ > 60 && !over_ && !away, "skiltet dekker aldri helten (" + std::to_string(seen_) + " plasser prøvd)");
 	}
 	{
 		// Musen: hånd og omriss over en ting, men et klikk virker bare når helten står ved den. Rødt sikte over en fiende

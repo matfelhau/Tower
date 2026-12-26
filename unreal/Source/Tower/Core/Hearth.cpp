@@ -104,16 +104,23 @@ void Game::sign(const Thing& a, bool near_)
 	const int cap = near_ && !locked ? keycap(0, 0, useKey(), false) + 7 : 0, w2 = U.textWidth(line) + cap;
 	const int w = std::max(U.textWidth(a.name), two ? w2 : 0) + 24, h = two ? 44 : 23;
 	const int W = fl(viewW * pixelScale / textScale), H = fl(viewH * pixelScale / textScale); // bare det som er synlig
-	const int cx = clampi(ux(X + f.ox + f.w / 2.), w / 2 + 6, W - w / 2 - 6);
-	int y = uy(Y + f.oy) - h - 12;
-	const bool below = y < (cardT > 0 ? 110 : 8);
-	if (below) y = std::min(uy(Y + f.oy + f.h) + 14, H - h - 8);
-	const int x = cx - w / 2; const u32 e = locked ? hexColor("#8a3a34") : near_ ? Edge : Rust;
+	const int over_ = uy(Y + f.oy) - h - 12, under = uy(Y + f.oy + f.h) + 14, tip = ux(X + f.ox + f.w / 2.);
+	// Plassen til helten, litt romslig og uten å følge hvert skritt, så skiltet står i ro
+	int px, py; R.project(p.x, p.y, p.z, px, py);
+	const int hx0 = ux(px - 20) - 4, hx1 = ux(px + 20) + 4, hy0 = uy(py - 60), hy1 = uy(py + 4);
+	auto fits = [&](int a_, int b) { return b >= (cardT > 0 ? 110 : 8) && b + h + 8 <= H && a_ >= 6 && a_ + w + 6 <= W && (a_ - 3 >= hx1 || a_ + w + 3 <= hx0 || b - 9 >= hy1 || b + h + 9 <= hy0); };
+	const int mid = clampi(tip - w / 2, 6, W - w - 6);
+	// Helst midt over tingen, ellers til siden for helten, og til slutt under eller over begge to
+	int x = mid, y = over_;
+	for (const auto& q : {std::pair<int, int>{mid, over_}, {hx1 + 6, over_}, {hx0 - w - 6, over_}, {mid, under}, {hx1 + 6, under}, {hx0 - w - 6, under}, {mid, hy0 - h - 12}, {mid, hy1 + 12}, {hx1 + 6, hy0}, {hx0 - w - 6, hy0}})
+		if (fits(q.first, q.second)) { x = q.first; y = q.second; break; }
+	signBox = {x, y, w, h}; heroBox = {hx0, hy0, hx1 - hx0, hy1 - hy0};
+	const bool below = y > over_ + h; const int cx = clampi(tip, x + 9, x + w - 9), mx = x + w / 2; const u32 e = locked ? hexColor("#8a3a34") : near_ ? Edge : Rust;
 	U.rect(x - 2, y - 2, w + 4, h + 4, Line); U.rect(x - 1, y - 1, w + 2, h + 2, e); U.rect(x, y, w, h, Panel);
 	for (int i = 0; i < 6; i++) { const int v = below ? y - 2 - i : y + h + 1 + i; U.rect(cx - 7 + i, v, 14 - 2 * i, 1, Line); U.rect(cx - 6 + i, v, 12 - 2 * i, 1, e); }
-	U.text(cx - U.textWidth(a.name) / 2, y + 6, a.name, locked ? Dim : near_ ? Gold : Text);
+	U.text(mx - U.textWidth(a.name) / 2, y + 6, a.name, locked ? Dim : near_ ? Gold : Text);
 	if (!two) return;
-	const int q = cx - w2 / 2;
+	const int q = mx - w2 / 2;
 	if (cap) keycap(q, y + 23, useKey());
 	U.text(q + cap, y + 25, line, locked ? hexColor("#f08a78") : Text);
 }
@@ -121,6 +128,7 @@ void Game::sign(const Thing& a, bool near_)
 /** Skilt og romnavn. Musen vinner over det helten står ved, så det aldri er mer enn ett skilt. */
 void Game::hearth()
 {
+	signBox = {};
 	const std::vector<Thing> l = things();
 	const int i = hover >= 0 ? hover : close;
 	if (mode == Mode::Play && leaving < 0 && i >= 0 && i < static_cast<int>(l.size())) sign(l[static_cast<size_t>(i)], i == close);
