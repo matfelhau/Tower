@@ -1032,6 +1032,9 @@ static void bilder(const std::string& dir)
 }
 
 /** Alle kistene kan nås og knuses, og siktet blir rødt over alle fiendene, men ikke ved siden av dem. */
+/** Er det eneste som sto på gulvet, borte? Det som er knust, tas ut av listen. */
+static bool broken(const Game& g) { return g.pots.empty() || g.pots[0].gone; }
+
 /** Fiender går rundt kister, også i en smal åpning, og bare helten kan åpne dem (sak 213). */
 static void kisteVei()
 {
@@ -1046,7 +1049,7 @@ static void kisteVei()
 			Pot c{}; c.kind = k == 23 ? 0 : 3; c.x = i + 2 + (k % 3 - 1) * .1; c.z = j + (narrow ? 0 : (k / 3 % 3 - 1) * .1); g.pots.push_back(c);
 			Actor& f = q.foe(k % 2 ? Foe::Skjelett : Foe::Vakt, 4); f.st = St::Chase; f.t = 0; f.hp = f.max = 99;
 			bool near_ = false; for (int n = 0; n < 60 * 8 && !near_; n++) { g.tick(1 / 60., Input()); near_ = hyp(f.x - g.p.x, f.z - g.p.z) < 1.6; }
-			if (c.kind < 3) pots += g.pots[0].gone; else { lost += g.pots[0].gone; stuck += !near_; }
+			if (c.kind < 3) pots += broken(g); else { lost += broken(g); stuck += !near_; }
 		}
 		const std::string where = narrow ? " i en smal åpning" : " i et åpent rom";
 		expect(!lost, "fiender ødelegger ikke kister" + where + " (" + std::to_string(lost) + ")"); expect(!stuck, "og ingen blir stående fast" + where + " (" + std::to_string(stuck) + ")"); expect(pots == 1 || !narrow, "men krukker tråkker de fortsatt ned");
@@ -1054,8 +1057,8 @@ static void kisteVei()
 	{
 		Play q; q.room(); Game& g = q.g; g.pots.clear(); Pot c{}; c.kind = 3; c.x = g.p.x + 2; c.z = g.p.z; g.pots.push_back(c);
 		Shot s{}; s.x = c.x + 1.5; s.z = c.z; s.y = .6; s.vx = -6; s.dir = -Tau / 4; s.life = 2; s.dmg = 1; s.why = "test"; g.shots.push_back(s); q.wait(1);
-		expect(!g.pots[0].gone && g.shots.empty(), "skuddet til en fiende stopper i kisten uten å åpne den");
-		s.x = c.x - 1; s.vx = 6; s.dir = Tau / 4; s.mine = true; g.shots.push_back(s); q.wait(.6); expect(g.pots[0].gone, "men helten kan skyte den opp");
+		expect(!broken(g) && g.shots.empty(), "skuddet til en fiende stopper i kisten uten å åpne den");
+		s.x = c.x - 1; s.vx = 6; s.dir = Tau / 4; s.mine = true; g.shots.push_back(s); q.wait(.6); expect(broken(g), "men helten kan skyte den opp");
 	}
 }
 
