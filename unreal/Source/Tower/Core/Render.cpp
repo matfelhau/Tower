@@ -476,7 +476,7 @@ void Renderer::begin(double x, double y, double z, double ox, double oy)
 	const double X_ = (x - z) * 24 - (VW - 1) / 2. + ox, Y_ = (x + z) * 12 - y * KY - (VH - 1) / 2. + oy;
 	cxp = fl(X_); cyp = fl(Y_); subX = X_ - cxp; subY = Y_ - cyp;
 	under.clear(); hero.w = hero.h = 0; lifting = false;
-	glowing.clear();
+	glowing.clear(); lamps.clear(); shone = {};
 	std::fill(FB.begin(), FB.end(), BG);
 	std::fill(ZB.begin(), ZB.end(), Far);
 	const int a = std::max(0, WX - cxp), b = std::min(VW, WX + WW - cxp);
@@ -914,7 +914,7 @@ int Renderer::gloom(int X, int Y) const
 	const int wx = X + cxp - WX, wy = Y + cyp - WY;
 	const double L = wy >= 0 && wy < WHt && wx >= 0 && wx < WW ? WL[static_cast<size_t>(wy) * static_cast<size_t>(WW) + static_cast<size_t>(wx)] / 255. : 0;
 	const int f = fl(L * 7 + dither(X + cxp, Y + cyp) * .9 + .45);
-	return f < 4 ? K[std::max(0, f)] : 8;
+	return f < 4 ? std::min(8, K[std::max(0, f)] + relief(X, Y)) : 8;
 }
 
 void Renderer::dark()
