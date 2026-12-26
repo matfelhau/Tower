@@ -66,7 +66,9 @@ private:
 	bool bHadFocus = true;
 
 	FString SavePath() const;
-	void AdoptOldSave() const;
+	bool AdoptOldSave() const;
+	/** Lagringen finnes, men kunne ikke leses. Da skrives det aldri til den i denne økten. */
+	bool bKeepSave = false;
 	void Store();
 	static void Upload(TObjectPtr<UTexture2D>& Texture, int32 Width, int32 Height, const uint32* Pixels);
 };

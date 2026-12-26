@@ -430,6 +430,13 @@ static void lagring()
 	}
 	expect(!bad, "en ødelagt lagring gir aldri et ødelagt spill");
 	{
+		// En eldre utgave skal ikke kaste det en nyere har lagt til
+		Save s; s.read("version=99\nsouls=5\nskill=1 heart\nskill=1 meteor\ngear=1 helmet\n");
+		const std::string o = s.write();
+		expect(o.find("version=99\n") == 0 && o.find("gear=1 helmet\n") != std::string::npos && o.find("skill=1 meteor\n") != std::string::npos && s.skills.size() == 1, "ukjente linjer fra en nyere utgave blir med videre");
+		Save old; old.read("class=1\nsouls=5\n"); expect(old.version == 0 && old.foreign.empty() && old.write().find("version=" + std::to_string(SaveVersion) + "\n") == 0, "en lagring uten nummer løftes til dette formatet");
+	}
+	{
 		// Fremgangen skal overleve at vinduet lukkes midt i en runde
 		Play q; q.g.save = Save(); q.g.startRun(1); q.wait(.3); q.g.run.souls = 40; q.wait(.1);
 		Save s; s.read(q.g.save.write()); expect(s.souls == 40, "sjelene fra runden er i lagringen hvis spillet lukkes midt i runden");
