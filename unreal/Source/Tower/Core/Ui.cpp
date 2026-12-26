@@ -465,6 +465,7 @@ void Game::ui(double dt)
 			y += 10;
 		}
 	}
+	else if (mode == Mode::Play && arriving()) drawArrival();
 	else if (mode == Mode::Play) hud();
 	else if (mode == Mode::Pause)
 	{
