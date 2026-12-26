@@ -1502,7 +1502,7 @@ ActorStyle Game::foeStyle(const Actor& f) const
 }
 
 /** Arket helten tegnes fra. En fange som er satt fri, har fillete klær og et sverd eller en bue. */
-const Sheet& Game::figure(const Player& h) const { return assets.sheets.at(!h.guest ? classDef(h.cls).id : classDef(h.cls).melee ? "prisoner" : "prisonerbow"); }
+const Sheet& Game::figure(const Player& h) const { return h.guest ? assets.sheets.at(classDef(h.cls).melee ? "prisoner" : "prisonerbow") : dressed(h.cls); }
 
 int Game::heroFrame(const Player& h) const
 {
@@ -1657,7 +1657,7 @@ void Game::draw(double dt)
 		{
 			// De to heltene som ikke er i bruk, venter ved bålet
 			const Cell& c = F.cells[static_cast<size_t>(F.posts[i])];
-			const Sheet& s = assets.sheets.at(classDef(static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3)).id);
+			const Sheet& s = dressed(static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3));
 			R.shadow(c.i, c.j, c.h, .36);
 			R.actor(s, R.frame(s, "rest", std::atan2(F.cells[static_cast<size_t>(F.lights[0])].i - c.i, F.cells[static_cast<size_t>(F.lights[0])].j - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), c.i, c.h, c.j, ActorStyle());
 		}

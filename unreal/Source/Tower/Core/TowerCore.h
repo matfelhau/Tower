@@ -610,6 +610,7 @@ public:
 	/** Et skudd kan sende nye mens listen gås gjennom, så plassene må stå fast. */ std::deque<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; std::vector<Drop> drops; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
+	/** Gear på figuren (gear.bin). Uten den ser heltene ut som før. */ bool loadLook(const u8* data, size_t size);
 	void resize(int screenW, int screenH);
 	/** Skjermpiksler per piksel i spillbildet og i grensesnittet. */
 	int scale() const { return pixelScale; }
@@ -746,6 +747,8 @@ private:
 	std::string whisper(const Cage& c) const;
 	Cls guise(const Cage& c) const;
 	const Sheet& figure(const Player& h) const;
+	/** Arket til en helt med det hen har på. Det lages på nytt bare når noe er byttet. */ const Sheet& dressed(Cls c) const;
+	struct Outfit { std::vector<std::string> worn; bool plain = true; Sheet s; }; mutable std::array<Outfit, HeroCount> outfits; std::vector<u8> lookData; std::shared_ptr<class GearLook> look_;
 	/** Noen står helt oppå helten. Da starter skudd i helten selv, ellers ville de begynt bak fienden. */
 	bool hugged(const Player& h) const { return std::any_of(foes.begin(), foes.end(), [&](const Actor& f) { return f.alive() && hyp(f.x - h.x, f.z - h.z) < .45; }); }
 	/** Et stengt gitter eller en port står mellom de to stedene. */

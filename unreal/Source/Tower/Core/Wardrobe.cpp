@@ -1,6 +1,7 @@
 // CHARACTER: helten, det hen har på, sekken og sammenligningen før man bytter.
 // Følger skissene i skisser/gear/bytte. Musen eller pilene velger noe i sekken. Et trykk til, eller knappen, tar det på.
 #include "Ui.h"
+#include "Look.h"
 
 namespace tower
 {
@@ -13,6 +14,26 @@ const u32 Good = hexColor("#a8e060"), Bad = hexColor("#ff7a60");
 constexpr GearSpot Order[SpotCount] = {GearSpot::Head, GearSpot::Neck, GearSpot::Shoulders, GearSpot::Cloak, GearSpot::Chest, GearSpot::Wrists, GearSpot::Hands, GearSpot::Belt, GearSpot::Legs, GearSpot::Feet, GearSpot::Trinket1, GearSpot::Trinket2, GearSpot::Weapon, GearSpot::Ring1, GearSpot::Ring2, GearSpot::Ring3, GearSpot::Ring4, GearSpot::Pet};
 u32 tint(const Item& i) { return rarityDef(i.rarity).color; }
 bool usable(const Item& i, Cls c) { return i.def().hero < 0 || i.def().hero == static_cast<int>(c); }
+}
+
+bool Game::loadLook(const u8* data, size_t size)
+{
+	lookData.assign(data, data + size);
+	look_ = std::make_shared<GearLook>();
+	if (!look_->load(lookData.data(), lookData.size())) look_.reset();
+	outfits.fill(Outfit());
+	return look_ != nullptr;
+}
+
+const Sheet& Game::dressed(Cls c) const
+{
+	const std::string hero = classDef(c).id; const Sheet& base = assets.sheets.at(hero);
+	if (!look_) return base;
+	std::vector<std::string> worn;
+	for (const GearSpot g : {GearSpot::Weapon, GearSpot::Head, GearSpot::Chest, GearSpot::Feet}) if (const Item* i = save.gear.find(save.gear.on(c, g))) worn.push_back(i->icon());
+	Outfit& o = outfits[static_cast<size_t>(c)];
+	if (o.worn != worn) { o.worn = worn; o.plain = worn.empty() || !look_->dress(hero, base, worn, o.s); }
+	return o.plain ? base : o.s;
 }
 
 std::vector<int> Game::bag() const

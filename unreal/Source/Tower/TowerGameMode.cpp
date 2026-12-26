@@ -164,6 +164,12 @@ void ATowerController::BeginPlay()
 		UE_LOG(LogTower, Error, TEXT("Kunne ikke lese %s"), *DataPath);
 		return;
 	}
+	const FString LookPath = FPaths::ProjectContentDir() / TEXT("Tower/gear.bin");
+	TArray<uint8> Look;
+	if (!FFileHelper::LoadFileToArray(Look, *LookPath) || !NewGame->loadLook(Look.GetData(), static_cast<size_t>(Look.Num())))
+	{
+		UE_LOG(LogTower, Error, TEXT("Kunne ikke lese %s, gear vises ikke på figuren"), *LookPath);
+	}
 	const FString SoundPath = FPaths::ProjectContentDir() / TEXT("Tower/sound.bin");
 	TArray<uint8> Sound;
 	if (!FFileHelper::LoadFileToArray(Sound, *SoundPath) || !NewGame->audio.load(Sound.GetData(), static_cast<size_t>(Sound.Num())))

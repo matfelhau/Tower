@@ -1424,6 +1424,18 @@ static void gear()
 		expect(s.gear.items.size() == 3 && unique(s.gear) && s.gear.on(Cls::Warrior, GearSpot::Ring1) == 4, "to ulike ting med samme nummer blir begge med: " + std::to_string(s.gear.items.size()));
 	}
 	{
+		// Figuren viser det helten har på, i The Hearth og i tårnet, og bare hos den som har det
+		static const std::string look = file("unreal/Content/Tower/gear.bin");
+		Play q; q.g.save = Save(); Gear& G = q.g.save.gear; const Sheet* plain = &q.g.figure(q.g.p);
+		expect(q.g.loadLook(reinterpret_cast<const u8*>(look.data()), look.size()) && &q.g.figure(q.g.p) == plain, "uten gear ser helten ut som før");
+		G.wear(Cls::Warrior, GearSpot::Neck, G.add(make("amulet", Rarity::Epic, {{"mend", 1}}))); expect(q.g.figure(q.g.p).f.size() == plain->f.size(), "en amulett synes ikke, men skader ikke");
+		G.wear(Cls::Warrior, GearSpot::Head, G.add(make("helm", Rarity::Epic, {{"crit", 4}}))); const Sheet& s = q.g.figure(q.g.p); const std::vector<u8> was = s.r;
+		expect(&s != plain && s.f.size() == plain->f.size() && s.r != plain->r, "en hjelm synes på figuren"); expect(&q.g.dressed(Cls::Wizard) == &q.g.assets.sheets.at("wizard"), "og bare hos den som har den");
+		q.g.enterHub(); q.wait(.5); q.g.startRun(1); q.wait(.5); expect(q.g.figure(q.g.p).r == was, "den er den samme i The Hearth og i tårnet");
+		G.strip(Cls::Warrior, GearSpot::Head); q.wait(.1); expect(&q.g.figure(q.g.p) == plain, "og borte når den tas av");
+		Play b; expect(!b.g.loadLook(reinterpret_cast<const u8*>(look.data()), 5000) && &b.g.figure(b.g.p) == &b.g.assets.sheets.at("warrior"), "en ødelagt fil gir bare de vanlige klærne");
+	}
+	{
 		// The Endless Stair gir færre funn jo flere man har, ellers fylles sekken på én runde
 		Play q; q.g.save = Save(); q.g.begin(q.g.runFor(3, 5)); const double first = q.g.scarce(); q.g.run.found = 6; const double later = q.g.scarce(); q.g.run.endless = false;
 		expect(first == 1 && later < .1 && q.g.scarce() == 1, "færre funn etter hvert i The Endless Stair, men ikke bak vanlige dører");
