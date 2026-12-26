@@ -59,7 +59,7 @@ void Game::spreeing(double dt)
 	q.burn = ScorchEvery;
 	const double x = p.x, z = p.z;
 	const double rock = shake, halt = stop; // ilden skal ikke riste bildet eller stanse tiden
-	for (const size_t i : around(p, r)) hitFoe(foes[i], p, 1, foes[i].x - x, foes[i].z - z, .5);
+	for (const size_t i : around(p, r)) echoDamage(foes[i], p, 1, x, z, .5); // stille treff: ingen hjerter, og de teller ikke som slag
 	shake = rock; stop = halt;
 }
 

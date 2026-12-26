@@ -54,6 +54,12 @@ int main()
 	expect(!burnt(24, 1), "ingen ild før tjuefem"); expect(burnt(25, 1) >= 2, "ilden svir dem som står nær"); expect(!burnt(25, 3), "men ikke dem som står lenger unna");
 	expect(burnt(50, 1.9) > 0 && g.shake < .02, "ilden er større ved femti, og rister ikke bildet");
 
+	// Ilden er ikke et slag fra helten: den gir ikke liv, teller ikke mot Last Toll, og lar ikke Wildfire tenne den samme fienden om igjen
+	begin(g); slay(g, 25); g.foes.clear(); g.souls.clear(); g.save.tree(Cls::Warrior).add(Cls::Warrior, talentIndex(Cls::Warrior, "drinker")); g.run.echo[static_cast<size_t>(Echo::Toll)] = 1;
+	for (int i = 0; i < 10; i++) { Actor& e = g.foes[static_cast<size_t>(g.spawn(Foe::Skjelett, g.p.x + std::sin(i * Tau / 10), g.p.z + std::cos(i * Tau / 10)))]; e.hp = e.max = 500; e.st = St::Rest; e.t = 99; e.charred = true; }
+	g.p.hp = 1; const int blows = g.p.strikes, tolls = g.run.tolls; const auto [hurt_, sum] = [&] { run(g, 3); int n = 0, c = 0; for (const Actor& e : g.foes) { n += 500 - e.hp; c += e.charred; } return std::pair{n, c}; }();
+	expect(hurt_ >= 40 && sum == 10, "ilden svir ti fiender, og Wildfire får ikke tenne dem på nytt (" + std::to_string(hurt_) + ")");
+	expect(g.p.hp == 1 && g.p.strikes == blows && g.run.tolls == tolls, "Lifesteal gir ingen hjerter av ilden alene (liv " + std::to_string(g.p.hp) + ", slag " + std::to_string(g.p.strikes - blows) + ", klokke " + std::to_string(g.run.tolls - tolls) + ")");
 	// Sjelene
 	begin(g); slay(g, 50); g.souls.clear(); g.run.souls = 0;
 	for (int i = 0; i < 20; i++) { Soul q{}; q.x = g.p.x; q.z = g.p.z; q.t = 1; q.loose = true; g.souls.push_back(q); }
