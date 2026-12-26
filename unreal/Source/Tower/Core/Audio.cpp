@@ -2,13 +2,16 @@
 // Regelen her er at mye som skjer på en gang, ikke skal bli mye høyere: gjentatte lyder dempes, tett kamp trykkes ned,
 // og en begrenser som ser litt fremover, tar toppene uten å forvrenge dem.
 #include "TowerCore.h"
+#include <atomic>
 #include <cstring>
+#include <thread>
 
 namespace tower
 {
 namespace
 {
-constexpr const char* TrackNames[] = {"music_hub", "music_floor", "music_boss", "music_tension"};
+constexpr const char* TrackNames[] = {"music_hub", "music_floor", "music_boss", "music_stair1", "music_tension", "music_stair2", "music_stair3", "music_stair4"};
+constexpr size_t Tension = 4, Climb = 5; // de første er låter, resten er lag som følger en av dem
 constexpr float Ceiling = .84f, Gain = 1.5f;
 /** Hvor mye av lyden som sendes ut i rommet, og kortest tid mellom to av samme slag. */
 struct Manner { double room = .22, gap = .05; };
@@ -18,14 +21,14 @@ Manner manner(Sfx s)
 	{
 	case Sfx::Click: return {0, .03};
 	case Sfx::Draw: case Sfx::Swing: case Sfx::Dash: case Sfx::Lunge: return {.14, .06};
-	case Sfx::Magic: case Sfx::Hex: case Sfx::Soul: case Sfx::Freeze: case Sfx::Vanish: return {.4, .06};
+	case Sfx::Magic: case Sfx::Hex: case Sfx::Soul: case Sfx::Freeze: case Sfx::Vanish: case Sfx::Lance: case Sfx::Harvest: case Sfx::Flame: case Sfx::Bones: case Sfx::Souls: return {.4, .06};
 	case Sfx::Groan: case Sfx::Rattle: case Sfx::Whisper: case Sfx::Fade: return {.5, .35};
-	case Sfx::Bell: case Sfx::Gate: case Sfx::Unlock: case Sfx::Learn: case Sfx::Death: case Sfx::Roar: return {.45, .3};
+	case Sfx::Bell: case Sfx::Gate: case Sfx::Unlock: case Sfx::Learn: case Sfx::Death: case Sfx::Roar: case Sfx::FlameAll: case Sfx::BonesAll: case Sfx::SoulsAll: case Sfx::Curse: return {.45, .3};
 	default: return {};
 	}
 }
 /** Lyder med tone holder tonen, så de passer til musikken. */
-bool steady(Sfx s) { return s == Sfx::Bell || s == Sfx::Death || s == Sfx::Gate || s == Sfx::Unlock || s == Sfx::Learn || s == Sfx::Magic || s == Sfx::Hex || s == Sfx::Soul || s == Sfx::Freeze || s == Sfx::Candle; }
+bool steady(Sfx s) { return s == Sfx::Bell || s == Sfx::Death || s == Sfx::Gate || s == Sfx::Unlock || s == Sfx::Learn || s == Sfx::Magic || s == Sfx::Hex || s == Sfx::Soul || s == Sfx::Freeze || s == Sfx::Candle || s == Sfx::Lance || s == Sfx::Harvest || (s >= Sfx::Flame && s <= Sfx::Curse); }
 /** Leser mellom prøvene langs en myk kurve. Rette streker ville lagt til en skarp sus. */
 double sample(const Clip& c, double at, int ch, bool loop)
 {
@@ -38,6 +41,38 @@ double sample(const Clip& c, double at, int ch, bool loop)
 	};
 	const double a = v(i - 1), b = v(i), d = v(i + 1), e = v(i + 2);
 	return b + .5 * f * (d - a + f * (2 * a - 5 * b + 4 * d - e + f * (3 * (b - d) + e - a)));
+}
+/** Pakker ut et klipp fra tools/sound/build.py: hver prøve er en gjetning ut fra de 16 foran, pluss bommen. Gir nøyaktig de samme prøvene tilbake. */
+bool unpack(Clip& c, const u8* p, size_t size)
+{
+	constexpr size_t Order = 16, Block = 4096, Head = 1 + Order * 4;
+	const size_t ch = static_cast<size_t>(c.channels), n = c.frames(), blocks = (n + Block - 1) / Block;
+	if (size < blocks * ch * Head) return false;
+	const u8* bits = p + blocks * ch * Head; const size_t end = (size - blocks * ch * Head) * 8; size_t at = 0;
+	auto bit = [&] { const unsigned v = bits[at / 8] >> (7 - at % 8) & 1u; at++; return v; };
+	std::array<std::array<std::int32_t, Order + Block>, 2> past{};
+	for (size_t b = 0; b < blocks; b++) for (size_t q = 0; q < ch; q++, p += Head)
+	{
+		const unsigned k = p[0];
+		std::array<std::int32_t, Order> w; std::memcpy(w.data(), p + 1, Order * 4);
+		std::reverse(w.begin(), w.end()); // eldste prøve først, så regnestykket går rett frem i minnet
+		if (k > 19) return false;
+		std::int32_t* x = past[q].data();
+		std::copy(x + Block, x + Block + Order, x);
+		for (size_t i = 0; i < Block; i++)
+		{
+			std::int64_t u = 0, guess = 1 << 13;
+			while (at < end && !bit()) u++;
+			if (at + k > end) return false;
+			for (unsigned j = 0; j < k; j++) u = u * 2 + bit();
+			for (size_t j = 0; j < Order; j++) guess += static_cast<std::int64_t>(w[j]) * x[i + j];
+			const std::int64_t v = (guess >> 14) + (u % 2 ? -(u + 1) / 2 : u / 2);
+			if (v < -32768 || v > 32767) return false;
+			x[Order + i] = static_cast<std::int32_t>(v);
+			if (b * Block + i < n) c.a[(b * Block + i) * ch + q] = static_cast<std::int16_t>(v);
+		}
+	}
+	return true;
 }
 void side(double pan, double& l, double& r) { const double a = (clampd(pan, -1, 1) + 1) * Tau / 16 * 2; l = std::cos(a) * 1.41421356; r = std::sin(a) * 1.41421356; }
 }
@@ -78,19 +113,33 @@ bool Audio::load(const u8* data, size_t size)
 	const u8 *p = data, *e = data + size;
 	auto get = [&](auto& v) { if (static_cast<size_t>(e - p) < sizeof(v)) return false; std::memcpy(&v, p, sizeof(v)); p += sizeof(v); return true; };
 	u16 n = 0;
-	if (size < 6 || std::memcmp(p, "TWS1", 4) != 0) return false;
+	// TWS1 er uten pakking
+	if (size < 6 || std::memcmp(p, "TWS", 3) != 0 || (p[3] != '1' && p[3] != '2')) return false;
+	const bool packed = p[3] == '2';
 	p += 4; get(n);
+	struct Job { std::string name; size_t at; const u8* p; size_t size; };
+	std::vector<Job> jobs;
 	for (; n > 0; n--)
 	{
 		u8 len = 0, ch = 0; u32 frames = 0;
 		if (!get(len) || static_cast<size_t>(e - p) < len) return false;
 		const std::string name(reinterpret_cast<const char*>(p), len);
 		p += len;
-		if (!get(ch) || !get(frames) || ch < 1 || ch > 2 || frames < 2 || static_cast<size_t>(e - p) / 2 / ch < frames) return false;
+		if (!get(ch) || !get(frames) || ch < 1 || ch > 2 || frames < 2) return false;
+		u32 bytes = 0; const std::uint64_t raw = static_cast<std::uint64_t>(frames) * ch * 2;
+		if (packed ? !get(bytes) || raw > static_cast<std::uint64_t>(bytes) * 128 : raw > static_cast<size_t>(e - p)) return false;
+		const size_t used = packed ? bytes : static_cast<size_t>(raw);
+		if (used > static_cast<size_t>(e - p)) return false;
 		Clip c; c.channels = ch; c.a.resize(static_cast<size_t>(frames) * ch);
-		std::memcpy(c.a.data(), p, c.a.size() * 2); p += c.a.size() * 2;
+		if (!packed) std::memcpy(c.a.data(), p, used); else jobs.push_back({name, bank[name].size(), p, used});
+		p += used;
 		bank[name].push_back(std::move(c));
 	}
+	// Klippene pakkes ut hver for seg på fire tråder, så spillet starter uten å vente på lyden
+	std::atomic<size_t> next{0}; std::atomic<bool> good{true};
+	auto work = [&] { for (size_t i = next++; i < jobs.size() && good; i = next++) if (!unpack(bank.at(jobs[i].name)[jobs[i].at], jobs[i].p, jobs[i].size)) good = false; };
+	if (!jobs.empty()) { std::vector<std::thread> pool; for (int i = 0; i < 3; i++) pool.emplace_back(work); work(); for (std::thread& t : pool) t.join(); }
+	if (!good) { bank.clear(); return false; }
 	for (size_t i = 0; i < SfxCount; i++) if (const auto f = bank.find(SfxNames[i]); f != bank.end()) clips[i] = &f->second;
 	for (size_t i = 0; i < music.size(); i++) if (const auto f = bank.find(TrackNames[i]); f != bank.end()) music[i].c = &f->second[0];
 	if (const auto f = bank.find("ambience"); f != bank.end()) for (size_t i = 0; i < amb.size() && i < f->second.size(); i++) amb[i].c = &f->second[i];
@@ -127,7 +176,7 @@ void Audio::play(Sfx s, Spot at)
 /** Fraser i musikken og fjerne lyder i tårnet kommer til tilfeldige tider. */
 void Audio::distant(double dt)
 {
-	const bool tower = want == Floors || want == Boss;
+	const bool tower = want >= Floors;
 	auto add = [&](std::vector<Voice>& to, const char* name, double v, double pan, double room)
 	{
 		const Clip* c = pick(name);
@@ -170,14 +219,15 @@ void Audio::render(float* out, int frames, int channels, int rate)
 		for (size_t k = 0; k < music.size(); k++)
 		{
 			Loop& q = music[k];
-			const bool beat = k == 3;
-			const double goal = beat ? (want == Floors ? tension : 0) : want == static_cast<int>(k) ? 1 : 0;
+			const bool layer = k >= Tension;
+			// Lagene i trappen puster: de trekker seg halvveis tilbake når ingen fiender er våkne, så det ikke blir slitsomt
+			const double goal = k == Tension ? (want == Floors ? tension : 0) : k >= Climb ? (want == Stair ? clampd(climb * 3 - static_cast<double>(k - Climb), 0, 1) * (.5 + .5 * tension) : 0) : want == static_cast<int>(k) ? 1 : 0;
 			q.gain += (goal - q.gain) * (goal > q.gain ? in : slow);
-			if (!q.c || (q.gain < .001 && goal <= 0)) { if (!beat) q.at = 0; continue; }
+			if (!q.c || (q.gain < .001 && goal <= 0)) { if (!layer) q.at = 0; continue; }
 			const double len = static_cast<double>(q.c->frames());
-			if (beat) q.at = std::fmod(music[Floors].at, len); // slagene følger teppet
+			if (layer) q.at = std::fmod(music[k == Tension ? Floors : Stair].at, len); // lagene går i takt med låten
 			ml += sample(*q.c, q.at, 0, true) * q.gain; mr += sample(*q.c, q.at, 1, true) * q.gain;
-			if (!beat && (q.at += step) >= len) q.at -= len;
+			if (!layer && (q.at += step) >= len) q.at -= len;
 		}
 		for (size_t k = 0; k < amb.size(); k++)
 		{
