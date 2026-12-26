@@ -430,6 +430,11 @@ static void lagring()
 	}
 	expect(!bad, "en ødelagt lagring gir aldri et ødelagt spill");
 	{
+		// Hver linje i What's New får plass på den smaleste skjermen
+		Play q; std::string wide; q.g.resize(1280, 720); for (const Release& r : releases()) for (const char* l : r.news) if (q.g.U.W / 14 + q.g.U.textWidth(std::string("- ") + l, 1) > q.g.U.W - 20) wide += std::string(" ") + l;
+		expect(wide.empty(), "What's New får plass" + wide);
+	}
+	{
 		// Hver fiende viser at et slag kommer før det gjør skade
 		std::string low; for (int f = 0; f <= static_cast<int>(Foe::Dukke); f++) if (static_cast<Foe>(f) != Foe::Dukke && foeDef(static_cast<Foe>(f)).wind < .3) low += std::string(" ") + foeDef(static_cast<Foe>(f)).name;
 		expect(low.empty(), "alle fiender tar sats før slaget" + low);
