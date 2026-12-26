@@ -7,6 +7,10 @@ namespace
 {
 /** Så mye av slaget er igjen når pilen slippes. Før det spenner Hunter buen. */
 constexpr double DrawBow = .46;
+/** Så lenge en vanlig fiende er satt ut når sverdet bryter angrepet. */
+constexpr double StaggerTime = .5;
+/** Så lang tid det tar å trekke våpenet eller sette det bort. */
+constexpr double DrawTime = .36;
 const u32 Fire0 = hexColor("#fffbe0"), Fire1 = hexColor("#ffd36a"), Fire2 = hexColor("#e0702c"), BoneCol = hexColor("#f4e8cc");
 /** De som stønner og faller tungt, i stedet for å rasle som bein. */
 bool fleshy(Foe t) { return t == Foe::Gast || t == Foe::Druknet || t == Foe::Kaller; }
@@ -113,6 +117,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	pots = F.pots;
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
 	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; lastRoom = -9;
+	for (Player& h : party) h.drawn = spec.hub ? 0 : 1;
 	if (spec.hub)
 	{
 		for (Candle& l : candles) { l.on = true; l.v = 1; R.addLight({l.x, 2, l.z, 1.2, 8, false}); }
@@ -373,6 +378,7 @@ void Game::attack(Player& h)
 	if (h.cd > 0 || h.dash > 0 || over > 0 || h.down || peaceful()) return;
 	h.dir = aim(h);
 	h.combo = t - h.last < .95 ? (h.combo + 1) % 3 : 0;
+	h.chain = h.combo > 0 || (h.hit > 0 || t - h.last < C.cool * 1.3);
 	h.last = t;
 	h.heavy = C.melee && h.combo == 2;
 	h.cd = C.cool * (skill(Skill::Hender) ? .85 : 1) * (h.heavy ? 1.45 : 1); h.dur = std::min(h.cd, h.heavy ? .48 : C.melee ? .34 : .4);
@@ -382,6 +388,9 @@ void Game::attack(Player& h)
 	if (C.melee) audio.play(h.heavy ? Sfx::Heavy : Sfx::Swing, near(h.x, h.z));
 	else if (h.cls == Cls::Hunter) audio.play(Sfx::Draw, near(h.x, h.z));
 }
+
+/** De tunge fullfører angrepet selv om sverdet treffer. */
+static bool sturdy(const Actor& f) { return f.elite || f.type == Foe::Vakt || f.type == Foe::Vokter || f.type == Foe::Minne || f.type == Foe::Klokkeren; }
 
 void Game::release(Player& h)
 {
@@ -399,7 +408,11 @@ void Game::release(Player& h)
 		{
 			const double x = f.x - h.x, z = f.z - h.z, d = hyp(x, z);
 			if (d < C.reach * reach() + (f.sz - 1) * .5 + (h.heavy ? .3 : 0) && (d < .6 || std::fabs(wrapAngle(std::atan2(x, z) - h.dir)) < (h.heavy ? 1.7 : C.arc)))
+			{
 				hitFoe(f, h, (h.heavy ? C.heavy : C.dmg) + (third && skill(Skill::Egg)), x, z, h.heavy ? C.heavyKnock : C.knock);
+				// Den som står tett på, tar større sjanser. Derfor bryter sverdet angrepet til alle som ikke er tunge.
+				if (f.st == St::Wind && !sturdy(f)) { f.st = St::Rest; f.t = StaggerTime; }
+			}
 		}
 		smashAll(h.x, h.z, C.reach * reach() + .15, h.dir, h.heavy ? 1.7 : C.arc);
 		if (h.heavy) burst(h.x + dx * 1.2, h.y + .1, h.z + dz * 1.2, hexColor("#8b7467"), 10, 2.5);
@@ -562,7 +575,10 @@ void Game::player(Player& h, double dt)
 	const bool mine = &h == &p;
 	if (mine) { run.moved |= mv > .5; run.struck |= h.hit > 0; run.dashed |= h.dash > 0; if (in_.click) h.want = .22; }
 	if (h.ctl.dash) { h.ctl.dash = false; dash(h); }
-	if (h.ctl.attack || (mine && (in_.attack || in_.attackByMouse)) || h.want > 0) attack(h);
+	h.keep = h.ctl.attack || (mine && (in_.attack || in_.attackByMouse)) || h.want > 0;
+	if (h.keep) attack(h);
+	h.drawn = clampd(h.drawn + (peaceful() ? -dt : dt) / DrawTime, 0, 1);
+	if (h.hit > 0) h.drawn = 1;
 	if (h.land && h.hit < (h.cls == Cls::Hunter ? DrawBow : .78)) release(h);
 	if (h.wantDash > 0 && h.dcd <= 0 && h.dash <= 0) dash(h);
 	if (h.dash > 0) smashAll(h.x, h.z, .6); else
@@ -1160,10 +1176,19 @@ int Game::heroFrame(const Player& h) const
 {
 	const Sheet& s = assets.sheets.at(classDef(h.cls).id);
 	if (h.dash > 0) return R.frame(s, "roll", h.dir, fl((1 - h.dash / DashTime) * 8));
-	if (h.hit > 0 && h.cls == Cls::Hunter) return R.frame(s, "atk", h.dir, h.hit > DrawBow ? fl((1 - h.hit) / (1 - DrawBow) * 7) : 7 + fl((DrawBow - h.hit) / DrawBow * 5));
+	if (h.hit > 0 && h.cls == Cls::Hunter)
+	{
+		// Bildene: 0 løft, 1 og 2 hent pil, 3 til 6 trekk, 7 slipp, 8 følg etter, 9 til 11 senk. Skyter han videre, hentes neste pil i stedet for at buen senkes.
+		static const int Next[] = {7, 8, 1, 1, 2};
+		if (h.hit > DrawBow) { const double k = (1 - h.hit) / (1 - DrawBow); return R.frame(s, "atk", h.dir, h.chain ? 3 + fl(k * 4) : fl(k * 7)); }
+		const int k = clampi(fl((DrawBow - h.hit) / DrawBow * 5), 0, 4);
+		return R.frame(s, "atk", h.dir, h.keep ? Next[k] : 7 + k);
+	}
 	if (h.hit > 0) return R.frame(s, h.cls == Cls::Warrior && h.combo ? (h.combo == 1 ? "atk1" : "atk2") : "atk", h.dir, h.hit > .78 ? fl((1 - h.hit) / .22 * 3) : h.hit > .5 ? 3 + fl((.78 - h.hit) / .28 * 3) : 6 + fl((.5 - h.hit) / .5 * 4));
-	if (h.mv > .25) return R.frame(s, "walk", h.face, fl(h.stride * 12) % 12);
-	return R.frame(s, "idle", h.face, fl(t * 4.5) % 6);
+	const bool go = h.mv > .25;
+	if (h.drawn > 0 && h.drawn < 1) return R.frame(s, go ? "drawgo" : "draw", h.face, fl(h.drawn * 6));
+	if (h.drawn <= 0) return go ? R.frame(s, "stroll", h.face, fl(h.stride * 12) % 12) : R.frame(s, "rest", h.face, fl(t * 3.6) % 6);
+	return go ? R.frame(s, "walk", h.face, fl(h.stride * 12) % 12) : R.frame(s, "idle", h.face, fl(t * 4.5) % 6);
 }
 
 void Game::drawEffect(Effect& e, double dt)
@@ -1265,7 +1290,7 @@ void Game::draw(double dt)
 			const Cell& c = F.cells[static_cast<size_t>(F.posts[i])];
 			const Sheet& s = assets.sheets.at(classDef(static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3)).id);
 			R.shadow(c.i, c.j, c.h, .36);
-			R.actor(s, R.frame(s, "idle", std::atan2(F.cells[static_cast<size_t>(F.lights[0])].i - c.i, F.cells[static_cast<size_t>(F.lights[0])].j - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), c.i, c.h, c.j, ActorStyle());
+			R.actor(s, R.frame(s, "rest", std::atan2(F.cells[static_cast<size_t>(F.lights[0])].i - c.i, F.cells[static_cast<size_t>(F.lights[0])].j - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), c.i, c.h, c.j, ActorStyle());
 		}
 		// Den spilleren styrer, tegnes sist og i sitt eget lag, for kameraet følger den
 		if (over <= 0 && mode != Mode::End) for (int n = heroes; n-- > 0;)

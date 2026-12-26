@@ -357,6 +357,8 @@ struct Player
 	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
 	/** Slaget: hit går fra 1 til 0 over dur sekunder. land er sant til det treffer. want og wantDash husker trykk som kom litt for tidlig. */
 	double face = Tau / 8, dur = .32, vx = 0, vz = 0, stride = 0, want = 0, wantDash = 0; bool land = false, heavy = false, blink = false;
+	/** Hvor langt våpenet er trukket, fra 0 (hylstret) til 1. chain er sant når angrepet følger rett etter det forrige, og keep når det kommer et til. */
+	double drawn = 1; bool chain = false, keep = false;
 };
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
