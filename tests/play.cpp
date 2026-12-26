@@ -686,6 +686,12 @@ static void helter()
 		expect(q.g.p.drawn >= 1, "våpenet er fremme i øvingsrommet");
 		for (int i = 0; i < 90; i++) { const Actor& f = q.g.foes[0]; point(f.x, f.y, f.z, 25, false); }
 		expect(q.g.aimed, "siktet blir rødt over en fiende");
+		{
+			// Gangen er ikke øvingsrommet: våpenet legges bort med en gang helten går ut, og trekkes først inne
+			const Cell* gang = nullptr; for (const Cell& c : q.g.F.cells) if (c.room < 0 && c.isFree() && (!gang || hyp(c.i - q.g.p.x, c.j - q.g.p.z) < hyp(gang->i - q.g.p.x, gang->j - q.g.p.z))) gang = &c;
+			expect(gang, "det er en gang ut av øvingsrommet"); if (gang) { q.g.p.x = gang->i; q.g.p.z = gang->j; } q.wait(1);
+			expect(q.g.p.drawn <= 0 && q.g.peaceful(), "våpenet er hylstret i gangen");
+		}
 		q.g.enterHub(); q.wait(.5); expect(q.g.p.drawn <= 0, "våpenet er hylstret i The Hearth"); q.g.p.x = q.g.F.rooms[1].cx; q.g.p.z = q.g.F.rooms[1].cz; q.wait(1.5); expect(q.g.openDoor().volume == 0, "og er stille når den er lukket");
 	}
 	{

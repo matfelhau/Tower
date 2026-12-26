@@ -68,6 +68,7 @@ void Game::hub()
 	}
 	const Cell* here = cellAt(p.x, p.z);
 	const int room = here ? here->room : -1;
+	training = room == 2;
 	if (room < 0) return;
 	const size_t r = static_cast<size_t>(room);
 	if (room != lastRoom && lastRoom != -9 && t - roomT[r] > 10) { static const char* const Under[] = {"Safe", "Spend your souls", "Weapons drawn"}; say(RoomName[r], Under[r]); cardT = 1.6; }

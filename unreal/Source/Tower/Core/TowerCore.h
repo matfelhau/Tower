@@ -441,7 +441,8 @@ private:
 	double spark() { return sparks.next(); }
 	void passOn();
 	/** I The Hearth er våpenet hylstret, unntatt i øvingsrommet. */
-	bool peaceful() const { return F.spec.hub && lastRoom != 2; }
+	bool peaceful() const { return F.spec.hub && !training; }
+	bool training = false;
 	/** Knappen for å bruke noe, på det spilleren holder i. */
 	std::string useKey() const { return padUsed ? "Y" : "E"; }
 	/** Noe som kan brukes i The Hearth. i er døren eller helten, og lock er grunnen til at den er stengt. */
