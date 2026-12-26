@@ -913,8 +913,10 @@ void Renderer::water(double wy, double t)
 			if (df <= 0) continue;
 			const double d = (X + cxp) / 24.;
 			const int a = static_cast<int>((s + d) * 30), b = static_cast<int>((s - d) * 30), v = wave(a + t1) + wave(b * 2 - t2) + wave(a * 3 + b * 2 + t1);
+			// Glansen kommer i flak: noen steder store flekker, andre steder nesten ingen
+			const int bar = v > 205 ? 250 + (wave((a * 5 - b * 3) / 16 + t1 / 6) + wave((a * 2 + b * 7) / 16 - t2 / 7)) * 2 / 5 : 999;
 			if (df < .05) FB[p] = (X + Y + t1) & 3 ? C[3] : C[2];
-			else if (v > 205) FB[p] = v > 250 ? C[3] : C[2];
+			else if (v > bar) FB[p] = v > bar + 55 ? C[3] : C[2];
 			else if (df < .5) FB[p] = mix(FB[p], C[0]);
 			else if (df < 1.1) FB[p] = mix(mix(FB[p], C[1]), C[0]);
 			else FB[p] = ((X + Y) & 1) && v < -120 ? C[1] : mix(C[0], C[1]);

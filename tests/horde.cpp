@@ -155,7 +155,12 @@ static void speed(Game& g)
 	const auto run = [&] { double ms = 0; for (int i = 0; i < 90; i++) { const auto a = std::chrono::steady_clock::now(); g.tick(1 / 60., Input()); ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count(); } return ms / 90; };
 	walkIn(g); g.run.loop = 2; g.horde.wave = 3; for (int i = 0; i < 300; i++) g.tick(1 / 60., Input());
 	const int n = alive(g); const double ms = run();
-	expect(n == 28 && ms < 12, "bildet tar " + std::to_string(ms) + " ms med " + std::to_string(n) + " fiender");
+#ifdef __SANITIZE_ADDRESS__ // minnesjekken gjør alt flere ganger tregere, så tiden sier noe bare i den vanlige kjøringen
+	const double limit = 1e9;
+#else
+	const double limit = 12;
+#endif
+	expect(n == 28 && ms < limit, "bildet tar " + std::to_string(ms) + " ms med " + std::to_string(n) + " fiender");
 }
 
 /** Alle Echoes på høyt nivå i det samme rommet: de dreper mange samtidig og setter i gang hverandre. Kjøres også med minnesjekk. */
