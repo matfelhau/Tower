@@ -1117,14 +1117,14 @@ static void echoes()
 		size_t shots = 0, floor_ = 0; double worst = 0; const double t0 = q.g.t;
 		for (int k = 0; k < 900; k++)
 		{
-			if (k % 90 == 0) for (int i = 0; i < 40; i++) q.foe(static_cast<Foe>(i % 2 ? 0 : 7), 3 * std::cos(i), 3 * std::sin(i)).st = St::Chase;
+			if (k % 90 == 0) for (int i = 0; i < 40; i++) q.foe(static_cast<Foe>(i % 2 ? 0 : 7), q.g.F.rooms[0].cx - q.g.p.x + 3 * std::cos(i), q.g.F.rooms[0].cz - q.g.p.z + 3 * std::sin(i)).st = St::Chase;
 			if (k % 20 == 0) { q.g.attack(); q.g.botX = std::cos(k); q.g.botZ = std::sin(k); } if (k % 55 == 0) q.g.dash();
 			const std::clock_t c = std::clock(); q.wait(1 / 60. - 1e-6); worst = std::max(worst, 1000. * static_cast<double>(std::clock() - c) / CLOCKS_PER_SEC);
 			shots = std::max(shots, q.g.shots.size()); floor_ = std::max(floor_, q.g.scorched.size());
 		}
 		expect(shots <= 200 && floor_ <= 60 && q.g.thralls.size() <= 6 && q.g.doubles.size() <= 5, "alle Echoes på nivå 40: tallene holder seg innenfor grensene (" + std::to_string(shots) + " skudd)");
 		expect(q.g.quiet == 0, "og tellerne går opp"); expect(q.g.t - t0 > 9, "bildet fryser ikke (" + std::to_string(q.g.t - t0) + " av 15 s)"); std::printf("  dyreste bilde %.1f ms\n", worst);
-		int left = 0; for (const Actor& f : q.g.foes) left += f.alive(); expect(left < 45, "flokken faller");
+		int left = 0; for (const Actor& f : q.g.foes) left += f.alive(); expect(left < 5, "flokken faller (" + std::to_string(left) + " igjen)");
 	}
 	{
 		// Valget etter en etasje
