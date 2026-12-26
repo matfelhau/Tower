@@ -10,7 +10,7 @@ Alt er CC0 1.0: fri bruk, også i spill som selges, uten krav om kreditering. Vi
 | `sfx-kit__*` | [SFX Kit av Wyzowl](https://github.com/wyzowl/sfx-kit) | npm-pakken `sfx-brain-kit` 1.0.1 |
 | instrumentene i musikken | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) av Versilian Studios og Sam Gossner | npm-pakkene i `../fetch.py` |
 
-Lisensen er kontrollert i pakkenes egne beskrivelser og i lister fra samlingene pakken bygger på, ikke på hver kildeside.
+Lisensen er kontrollert i pakkenes egne beskrivelser og i lister fra samlingene pakken bygger på. Kildesidene er i tillegg åpnet 26. desember 2026, og de som svarte, sier CC0.
 Noen verk på OpenGameArt tilbys også under andre lisenser. Vi bruker dem under CC0.
 
 Musikken er skrevet for dette spillet i `../music.py`, og bygger ikke på andres låter.
@@ -18,7 +18,22 @@ Musikken er skrevet for dette spillet i `../music.py`, og bygger ikke på andres
 ## Forfatter og kilde per fil
 
 Hentet fra `more-sounds.json` i [game-sfx](https://github.com/ChrisWu132/game-sfx) og fra speilene hos [zuujis-cc0](https://github.com/zuujis-cc0).
-De fem `porcelain`-filene er slått opp på kildesidene 26. desember 2026: forfatterne står der, og alle er CC0.
+
+**Før lansering:** disse sidene lot seg ikke lese automatisk, eller viste ikke lisensen. Åpne dem i en nettleser og se at de sier CC0:
+
+- https://opengameart.org/content/100-cc0-sfx-2
+- https://opengameart.org/content/150-combat-sound-effects
+- https://opengameart.org/content/80-cc0-creture-sfx-2
+- https://opengameart.org/content/breathing-tired
+- https://opengameart.org/content/fire-crackling
+- https://opengameart.org/content/fireplace-sound-loop
+- https://opengameart.org/content/magic-spell-sfx
+- https://opengameart.org/content/medieval-sound-effects-weapon-textures
+- https://opengameart.org/content/metal-clang-sounds
+- https://opengameart.org/content/sfx-circuit-breaker
+- https://opengameart.org/content/zombie-noises-and-moans
+- https://freesound.org/s/371830/
+- https://freesound.org/s/398734/
 
 | Fil | Laget av | Kilde | Opprinnelig fil |
 |---|---|---|---|
