@@ -362,7 +362,7 @@ static void arrivals(Game& g)
 	};
 	auto last = [&] { double s = 0; while (g.arriving() && s < 9) { g.tick(1 / 60., none); s += 1 / 60.; } return s; };
 	g.save = Save();
-	std::vector<std::string> names; std::vector<Sfx> sounds;
+	const double Name[] = {1.15, 1.0}; // når navnet kommer
 	for (const int door : {0, 1})
 	{
 		const std::string who = foeDef(doorDefs()[static_cast<size_t>(door)].boss).name;
@@ -378,6 +378,13 @@ static void arrivals(Game& g)
 		expect(g.p.hp == hp && heard(Sfx::Seal) && heard(Sfx::Herald) && heard(door ? Sfx::Ringer : Sfx::Warden) && !heard(door ? Sfx::Warden : Sfx::Ringer), "hver sjef har sin egen lyd");
 		expect(hyp(g.lookX - x, g.lookZ - z) < 2.5, "kameraet har glidd bort til sjefen");
 		expect(enter(door) && last() < 1.1, "andre gang er entréen kortere");
+		// Bildet: først lange svarte felt, så navnet i gull, og ingen hjerter
+		enter(door); const auto count = [&](u32 c) { long n = 0; for (int y = g.U.H * 4 / 5; y < g.U.H; y++) for (int x_ = 0; x_ < g.U.W; x_++) n += (g.U.px[static_cast<size_t>(y * g.U.W + x_)] & 0xffffffu) == (c & 0xffffffu); return n; };
+		while (g.arriving() && g.arriveT < Name[door] + .3) g.tick(1 / 60., none);
+		g.draw(0); const long dark = count(g.R.Ink0), all = static_cast<long>(g.U.W) * g.U.H / 5;
+		expect(g.arriving() && dark > all * 7 / 10 && dark < all * 98 / 100, "navnet står på et svart felt nederst");
+		while (g.arriving()) g.tick(1 / 60., none);
+		g.draw(0); expect(count(g.R.Ink0) < all / 2, "feltet er borte når kampen begynner");
 		enter(door); for (int i = 0; i < 20; i++) g.tick(1 / 60., none);
 		const int swings = g.save.stats.count["swings"], dashes = g.save.stats.count["dashes"];
 		Input skip; skip.accept = skip.attack = skip.dash = true; g.tick(1 / 60., skip);
