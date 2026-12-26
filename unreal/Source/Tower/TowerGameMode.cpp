@@ -62,7 +62,7 @@ FString ATowerController::SavePath() const
 	return FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("HollowSpire"), IsTestRun() ? TEXT("tower-save-test.txt") : TEXT("tower-save.txt"));
 }
 
-/** Utgavene til og med 0.04 lagret i sin egen mappe. Første gang kopieres den nyeste av dem hit. Den gamle filen røres ikke. Svarer usant hvis det fantes en, men den ikke lot seg kopiere. */
+/** Utgavene til og med 0.0.4 lagret i sin egen mappe. Første gang kopieres den nyeste av dem hit. Den gamle filen røres ikke. Svarer usant hvis det fantes en, men den ikke lot seg kopiere. */
 bool ATowerController::AdoptOldSave() const
 {
 	IFileManager& Files = IFileManager::Get();
