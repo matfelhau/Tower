@@ -48,6 +48,7 @@ void Game::tick(double dt, const Input& in)
 	if ((in.pause || in.map) && (mode == Mode::Play || mode == Mode::Pause)) { pause(mode == Mode::Play); in_.back = false; }
 	else if (mode == Mode::Play && in.dash) dash();
 	step(dt);
+	save.pending = run.lab || run.paid ? 0 : run.souls;
 	draw(mode == Mode::Pause || fromPause ? 0 : dt);
 }
 
@@ -73,6 +74,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	F = spec.hub ? buildHub() : buildFloor(spec);
 	Rng r(spec.seed);
 	got = 0; open = false; ft = 0; tideN = 0; win = 0; laterT = 0;
+	if (realRun) saveDirty = true; // sjelene fra etasjen før er trygge selv om spillet stopper
 	water = has(Rule::Tidevann) ? -1 : -9;
 	R.build(F);
 	pots = F.pots;
@@ -568,7 +570,9 @@ void Game::foe(Actor& f, double dt)
 	}
 	else if (f.st == St::Leap)
 	{
-		f.x += std::sin(f.dir) * 8.5 * dt; f.z += std::cos(f.dir) * 8.5 * dt;
+		const double lx = f.x + std::sin(f.dir) * 8.5 * dt, lz = f.z + std::cos(f.dir) * 8.5 * dt;
+		if (stand(lx, f.z, .2)) f.x = lx;
+		if (stand(f.x, lz, .2)) f.z = lz;
 		if (d < .75) hurt(1, D.name);
 		if (f.t <= 0) { f.st = St::Rest; f.t = D.rest; }
 	}
@@ -909,8 +913,8 @@ void Game::hub()
 		burst(p.x, p.y + .8, p.z, classDef(c).color, 26, 4);
 		return;
 	}
-	if (dist_(F.altar) < 2.1) { tip = "The Altar of Souls"; tipB = "E: spend souls. You have " + std::to_string(save.souls) + "."; if (in_.use) { mode = Mode::Skills; focus = 0; audio.play(Sfx::Click); } }
-	if (dist_(F.stone) < 1.9) { tip = "The Stone of Deeds"; tipB = "E: read what you have done"; if (in_.use) { fromPause = false; fromHub = true; mode = Mode::Records; focus = 0; audio.play(Sfx::Click); } }
+	if (dist_(F.altar) < 2.1) { tip = "The Altar of Souls"; tipB = "E: spend souls. You have " + std::to_string(save.souls) + "."; if (in_.use) { mode = Mode::Skills; focus = 0; in_.accept = in_.click = false; audio.play(Sfx::Click); } }
+	if (dist_(F.stone) < 1.9) { tip = "The Stone of Deeds"; tipB = "E: read what you have done"; if (in_.use) { fromPause = false; fromHub = true; mode = Mode::Records; focus = 0; in_.accept = in_.click = false; audio.play(Sfx::Click); } }
 	const Cell* here = cellAt(p.x, p.z);
 	const int room = here ? here->room : -1;
 	if (room >= 0 && room != lastRoom) { if (lastRoom != -9) { static const char* Name[] = {"The Hearth", "The Altar Room", "The Training Room"}; say(Name[room], ""); } lastRoom = room; }

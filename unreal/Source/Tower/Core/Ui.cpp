@@ -42,7 +42,7 @@ const std::vector<Release>& releases()
 std::string Save::write() const
 {
 	std::ostringstream o;
-	o << "version=" << SaveVersion << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls << "\n";
+	o << "version=" << SaveVersion << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls + pending << "\n";
 	for (const std::string& d : skills) o << "skill=1 " << d << "\n";
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
 	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
@@ -94,10 +94,16 @@ void Save::read(const std::string& s)
 	if (stats.wins > 0 && cleared.empty()) cleared = {"steps", "bell"};
 }
 
+/** Sjelene fra runden blir helten sine. */
+void Game::bank()
+{
+	save.souls += run.souls; run.paid = true; save.pending = 0;
+}
+
 void Game::record(bool w)
 {
 	Stats& s = save.stats;
-	save.souls += run.souls;
+	bank();
 	s.runs++; s.wins += w; s.time += run.time;
 	s.best = std::max(s.best, run.loop * 5 + run.i + 1);
 	s.byClass[classDef(run.cls).id]++;
@@ -186,7 +192,7 @@ void Game::press(int id, int)
 	case Resume: pause(false); break;
 	case ToMenu:
 		// En runde som forlates, teller ikke som runde, men det som er gjort, blir med i statistikken
-		if (mode == Mode::Pause && !run.lab) { save.souls += run.souls; for (const auto& q : run.kills) save.stats.kills[q.first] += q.second; save.stats.time += run.time; saveDirty = true; }
+		if (mode == Mode::Pause && !run.lab) { bank(); for (const auto& q : run.kills) save.stats.kills[q.first] += q.second; save.stats.time += run.time; saveDirty = true; }
 		if (F.spec.hub) showMenu(); else enterHub();
 		break;
 	case Again: again(); break;
