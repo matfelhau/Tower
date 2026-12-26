@@ -618,6 +618,24 @@ static void kister()
 	}
 }
 
+/** Det som ikke skal hope seg opp: bølgene fra The Bell Ringer ryddes mellom etasjene, og det spilles aldri for mange lyder samtidig. */
+static void opprydding()
+{
+	Play q; toBoss(q, 1); q.g.p.inv = 1e9; Actor* b = q.g.boss();
+	bool waves = false;
+	for (int i = 0; i < 60 * 40 && !waves; i++) { if (b->st == St::Idle) b->st = St::Chase; q.g.p.x = b->x + 3; q.g.p.z = b->z; q.g.step(1 / 60.); waves = !q.g.rings.empty(); }
+	expect(waves, "The Bell Ringer slår opp en bølge");
+	q.g.startRun(1); expect(q.g.rings.empty(), "bølgene er borte på neste etasje");
+
+	const std::string snd = file("unreal/Content/Tower/sound.bin"); Audio& a = q.g.audio;
+	expect(a.load(reinterpret_cast<const u8*>(snd.data()), snd.size()), "leser sound.bin");
+	size_t most = 0;
+	for (int n = 0; n < 4; n++) for (size_t k = 0; k < SfxCount; k++) { a.since.fill(99); a.play(static_cast<Sfx>(k)); most = std::max(most, a.voices.size()); }
+	expect(most == 24, "høyst 24 lyder samtidig (" + std::to_string(most) + ")");
+	std::vector<float> out(2048); for (int i = 0; i < 48000 * 10 / 1024; i++) a.render(out.data(), 1024, 2, Audio::Rate);
+	expect(a.voices.empty(), "lydene klinger ut");
+}
+
 /** En enkel styring for en helt spillet styrer i testen: mot nærmeste fiende, og slå. */
 static void drive(Game& g, Player& h)
 {
@@ -746,7 +764,7 @@ int main(int c, char** v)
 {
 	const std::string only = c > 1 ? v[1] : "";
 	if (only == "bilder") { bilder(c > 2 ? v[2] : "."); return 0; }
-	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"helter", helter}, {"likt", likt}, {"kister", kister}};
+	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
 	int ran = 0;
 	for (const auto& q : groups) if (only.empty() || only == q.first) { std::printf("-- %s\n", q.first); q.second(); ran++; }
 	if (!ran) { std::printf("Ukjent gruppe: %s\n", only.c_str()); return 2; }
