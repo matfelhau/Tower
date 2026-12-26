@@ -19,11 +19,11 @@ Klasser, fiender, Klokkeren, fem etasjer, effekter og menyer er tegnet om. Neste
 **Ferdig når** du har lyst til å ta en runde til uten å måtte.
 
 ## 3. Trygg etasje og dører
-Besluttet av Mathias: når en runde er over, våkner helten i en trygg etasje i bunnen av tårnet, ikke i hovedmenyen.
-- Rommet har døren inn i tårnet, klassevalg og plass til skill-treet. «Try again» går rett inn igjen.
-- **Første dør: en tutorial-bane** med noen få, enkle etasjer. Senere åpnes flere dører til vanskeligere baner.
-- Rom, fiender og etasjer merkes med vanskelighetsgrad, og en dør er bare data: navn, grad, etasjer og sjef. Da kan nye dører legges til uten omskriving.
-- En ny dør åpnes når sjefen bak den forrige er slått. Den siste døren er endeløs. Vanskeligere dører får nye fiender og regler, ikke bare mer liv.
+Bygget i Unreal-versjonen. Når en runde er over, våkner helten i en trygg etasje i bunnen av tårnet, ikke i hovedmenyen.
+- Rommet (The Hearth) har tre dører, de to andre heltene (gå bort og trykk E for å bytte) og en stein med rekorder. Skill-treet skal stå her. «Try again» går rett inn igjen.
+- **Første dør, The First Steps, er en tutorial-bane** med tre korte etasjer og Key Warden som sjef. Deretter The Bell Tower (den opprinnelige runden) og The Restless Tower (samme tårn med blandede regler).
+- Rom og fiender er merket med vanskelighetsgrad (`grade`), og en dør er bare data: navn, grad, etasjer og sjef. En ny dør er en linje i `doorDefs()` i `Data.cpp`, og en plass i `buildHub()`.
+- En ny dør åpnes når sjefen bak den forrige er slått. Kommer: den siste døren blir endeløs, og vanskeligere dører får nye fiender og regler, ikke bare mer liv.
 
 ### Statistikk på tvers av alle runder
 - Telles allerede: fiender drept per type, sverdslag, piler, kuler, dash, skritt, skade gjort og tatt, sjeler, nøkler, lys, fiender dyttet utfor, dødsårsaker, tid, runder og seire per klasse.

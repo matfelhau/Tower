@@ -32,6 +32,8 @@ std::string Save::write() const
 {
 	std::ostringstream o;
 	o << "class=" << static_cast<int>(cls) << "\nmute=" << mute << "\n";
+	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
+	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
 	if (hasGhost) o << "ghost=" << ghostDepth << " " << static_cast<int>(ghostCls) << "\n";
 	o << "runs=" << stats.runs << "\nwins=" << stats.wins << "\nbest=" << stats.best << "\ntime=" << static_cast<long long>(stats.time) << "\n";
 	for (const auto& q : stats.kills) o << "kill=" << q.second << " " << q.first << "\n";
@@ -59,6 +61,8 @@ void Save::read(const std::string& s)
 		if (k == "class") cls = static_cast<Cls>(clampi(n, 0, 2));
 		else if (k == "mute") mute = n != 0;
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 3); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
+		else if (k == "ghostdoor") ghostDoor = n;
+		else if (k == "cleared" && !done(rest)) cleared.push_back(rest);
 		else if (k == "runs") stats.runs = n;
 		else if (k == "wins") stats.wins = n;
 		else if (k == "best") stats.best = n;
@@ -69,6 +73,8 @@ void Save::read(const std::string& s)
 		else if (k == "played") stats.byClass[rest] = n;
 		else if (k == "log" && stats.log.size() < 100) stats.log.push_back(v);
 	}
+	// Lagringer fra før dørene fantes: en seier teller som at tårnet er klart
+	if (stats.wins > 0 && cleared.empty()) cleared = {"steps", "bell"};
 }
 
 void Game::record(bool w)
@@ -80,7 +86,7 @@ void Game::record(bool w)
 	for (const auto& q : run.kills) s.kills[q.first] += q.second;
 	if (!w) s.deaths[cause]++;
 	std::ostringstream o;
-	o << classDef(run.cls).id << " seed " << run.seed << " loop " << run.loop + 1 << " floor " << run.i + 1 << " " << F.theme().id << " " << mmss(run.time) << " kills " << total(run.kills) << " damage " << run.dealt << " pushed " << run.pushed << " " << (w ? "victory" : cause);
+	o << classDef(run.cls).id << " door " << run.door << " seed " << run.seed << " loop " << run.loop + 1 << " floor " << run.i + 1 << " " << F.theme().id << " " << mmss(run.time) << " kills " << total(run.kills) << " damage " << run.dealt << " pushed " << run.pushed << " " << (w ? "victory" : cause);
 	s.log.insert(s.log.begin(), o.str());
 	if (s.log.size() > 100) s.log.resize(100);
 	saveDirty = true;
@@ -121,8 +127,8 @@ void Game::layout()
 		y = cy + 118;
 		add(Back, "Back");
 	}
-	else if (mode == Mode::Pause) { y = cy - 44; add(Resume, "Resume"); add(OpenSettings, "Settings"); add(ToMenu, "Leave the tower"); }
-	else if (mode == Mode::End) { middle = true; x = U.W / 2; y = cy + 34; add(Again, won && !run.lab ? "Climb again" : "Try again"); add(ToMenu, "Main menu"); }
+	else if (mode == Mode::Pause) { y = cy - 44; add(Resume, "Resume"); add(OpenSettings, "Settings"); add(ToMenu, F.spec.hub ? "Main menu" : "Return to the Hearth"); }
+	else if (mode == Mode::End) { middle = true; x = U.W / 2; y = cy + 34; if (won) add(ToMenu, "Return to the Hearth"); add(Again, won ? "Climb again" : "Try again"); if (!won) add(ToMenu, "Return to the Hearth"); }
 	if (focus < 0 || focus >= static_cast<int>(buttons.size())) focus = 0;
 }
 
@@ -133,17 +139,17 @@ void Game::press(int id, int)
 	switch (id)
 	{
 	case Prev: case Next: save.cls = static_cast<Cls>((static_cast<int>(save.cls) + (id == Next ? 1 : 2)) % 3); setHero(save.cls); saveDirty = true; break;
-	case Start: startRun(0); break;
+	case Start: enterHub(); break;
 	case OpenRecords: go(Mode::Records); break;
 	case OpenSettings: fromPause = mode == Mode::Pause; go(Mode::Settings); break;
 	case Mute: save.mute = !save.mute; audio.setMute(save.mute); saveDirty = true; break;
 	case Quit: quit = true; break;
-	case Back: go(fromPause ? Mode::Pause : Mode::Menu); fromPause = false; break;
+	case Back: go(fromPause ? Mode::Pause : fromHub ? Mode::Play : Mode::Menu); fromPause = fromHub = false; break;
 	case Resume: pause(false); break;
 	case ToMenu:
 		// En runde som forlates, teller ikke som runde, men det som er gjort, blir med i statistikken
 		if (mode == Mode::Pause && !run.lab) { for (const auto& q : run.kills) save.stats.kills[q.first] += q.second; save.stats.time += run.time; saveDirty = true; }
-		showMenu();
+		if (F.spec.hub) showMenu(); else enterHub();
 		break;
 	case Again: again(); break;
 	default: break;
@@ -232,10 +238,11 @@ void Game::map(int cx, int cy, int s, int clipW, int clipH)
 	};
 	auto known = [&](double x, double z) { const int n = at(rnd(x), rnd(z)); return n >= 0 && seen[static_cast<size_t>(n)]; };
 	for (const Actor& f : foes) if (f.alive() && known(f.x, f.z)) mark(f.x, f.z, Foe_, 2, false);
-	if (!F.theme().boss && known(F.gate_().i, F.gate_().j)) mark(F.gate_().i, F.gate_().j, open ? Teal : Dim, 4, false);
+	for (size_t i = 0; i < F.doors.size(); i++) { const Cell& c = F.cells[static_cast<size_t>(F.doors[i])]; mark(c.i, c.j, unlocked(static_cast<int>(i)) ? Teal : Dim, 4, false); }
+	if (!F.theme().boss && !F.spec.hub && known(F.gate_().i, F.gate_().j)) mark(F.gate_().i, F.gate_().j, open ? Teal : Dim, 4, false);
 	for (const Candle& l : candles) if (!l.on && known(l.x, l.z)) mark(l.x, l.z, Gold, 3, false);
 	double x, z;
-	if (target(x, z)) mark(x, z, open ? Teal : Gold, 4, true);
+	if (!F.spec.hub && target(x, z)) mark(x, z, open ? Teal : Gold, 4, true);
 	mark(p.x, p.z, Bright, 3, false);
 }
 
@@ -257,6 +264,19 @@ void Game::tower(int x, int y)
 /** Liv og rull nede til venstre, kart og mål oppe til høyre, og sjefens liv nederst. Ikke noe mer. */
 void Game::hud()
 {
+	// Hjelp til det som er foran helten, og de første tastene i den første døren
+	std::string head = tip, line = tipB;
+	if (!F.spec.hub) { head.clear(); line.clear(); }
+	if (run.door == 0 && cardT <= 0)
+	{
+		if (!run.moved) line = "WASD to move";
+		else if (run.i == 0 && !run.struck) line = "Left mouse button to strike";
+		else if (run.i == 1 && !run.dashed) line = "Right mouse button or Shift to dash out of the red";
+	}
+	const int ty = U.H - 74;
+	if (!head.empty()) U.text((U.W - U.textWidth(head, 2)) / 2, ty, head, Bright, 2, true);
+	if (!line.empty()) U.text((U.W - U.textWidth(line)) / 2, ty + 28, line, Gold, 1, true);
+	if (F.spec.hub) return;
 	static const char* Heart[] = {".##.##.", "#ab#aa#", "#baaaa#", "#aaaac#", ".#aac#.", "..#c#..", "...#..."};
 	const int M = 16, y = U.H - M - 34;
 	for (int i = 0; i < p.max; i++)
@@ -285,7 +305,7 @@ void Game::hud()
 	{
 		const Actor* b = boss();
 		const int W = std::min(360, U.W / 2), x = (U.W - W) / 2, yy = U.H - M - 8;
-		const std::string name = foeDef(Foe::Klokkeren).name;
+		const std::string name = foeDef(F.spec.boss).name;
 		U.text((U.W - U.textWidth(name)) / 2, yy - 18, name, Bright, 1, true);
 		U.rect(x - 2, yy - 2, W + 4, 10, Line);
 		U.rect(x, yy, W, 6, hexColor("#3a1a20"));
@@ -338,7 +358,7 @@ void Game::ui(double dt)
 	}
 	else if (mode == Mode::Records || mode == Mode::Settings)
 	{
-		if (fromPause) R.dim(2);
+		if (fromPause || fromHub) R.dim(2);
 		U.text(L, cy - 150, mode == Mode::Records ? "Records" : "Settings", Bright, 3, true, true);
 		std::vector<std::pair<std::string, std::string>> rows;
 		const Stats& s = save.stats;
@@ -358,8 +378,8 @@ void Game::ui(double dt)
 		R.dim(2);
 		U.text(L, cy - 110, "Paused", Bright, 3, true, true);
 		const int X = U.W * 64 / 100, w = U.W * 48 / 100, h = U.H * 60 / 100;
-		center(X, cy - h / 2 - 42, F.theme().name, Bright, 2);
-		center(X, cy - h / 2 - 16, goalText(F.spec.goal), Gold);
+		center(X, cy - h / 2 - 42, F.name(), Bright, 2);
+		if (!F.spec.hub) center(X, cy - h / 2 - 16, F.spec.goal == Goal::Boss ? std::string("Defeat ") + (F.spec.boss == Foe::Vokter ? "the " : "") + foeDef(F.spec.boss).name : goalText(F.spec.goal), Gold);
 		map(X, cy + 10, 0, w, h);
 		if (!F.spec.rules.empty()) center(X, cy + h / 2 + 22, ruleDef(F.spec.rules[0]).text, Dim);
 		if (!run.lab) tower(U.W - L - 20, cy + 60);
@@ -367,8 +387,8 @@ void Game::ui(double dt)
 	else if (mode == Mode::End)
 	{
 		R.dim(2);
-		center(cx, cy - 96, won ? "The bell is silent" : "You died", Bright, 4, true);
-		center(cx, cy - 38, won ? "For a moment you see the morning." : "Slain by " + cause + " on floor " + std::to_string(run.i + 1), Text);
+		center(cx, cy - 96, won ? (F.spec.boss == Foe::Klokkeren ? "The bell is silent" : "The way is open") : "You died", Bright, 4, true);
+		center(cx, cy - 38, won ? (opened.empty() ? "For a moment you see the morning." : "A new door has opened: " + opened) : "Slain by " + cause + " on floor " + std::to_string(run.i + 1), Text);
 		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time), Dim);
 	}
 	for (size_t i = 0; i < buttons.size(); i++) drawButton(buttons[i], static_cast<int>(i) == focus);

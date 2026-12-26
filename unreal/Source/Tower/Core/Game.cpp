@@ -64,22 +64,25 @@ bool Game::wallAt(double x, double z)
 void Game::loadFloor(const FloorSpec& spec, bool realRun)
 {
 	foes.clear(); shots.clear(); souls.clear(); rings.clear(); bits.clear(); fx.clear(); candles.clear();
-	F = buildFloor(spec);
+	laterT = 0;
+	F = spec.hub ? buildHub() : buildFloor(spec);
 	Rng r(spec.seed);
 	got = 0; open = false; ft = 0; tideN = 0; win = 0; laterT = 0;
 	water = has(Rule::Tidevann) ? -1 : -9;
 	R.build(F);
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
+	if (spec.hub) for (Candle& l : candles) { l.on = true; l.v = 1; R.addLight({l.x, 2, l.z, 1.2, 8, false}); }
 	const Cell& s = F.start_();
 	p.x = s.i; p.z = s.j; p.y = s.h; p.safe = F.start; p.dash = 0; p.inv = 1.5; p.blink = p.wet = false;
 	for (const FoeSpawn& f : F.foes) spawn(f.type, F.cells[static_cast<size_t>(f.cell)].i, F.cells[static_cast<size_t>(f.cell)].j);
-	if (save.hasGhost && realRun && save.ghostDepth == spec.depth && !F.theme().boss)
+	if (save.hasGhost && realRun && save.ghostDoor == run.door && save.ghostDepth == spec.depth && !F.theme().boss)
 	{
 		std::vector<int> l;
 		for (size_t n = 0; n < F.cells.size(); n++) { const Cell& c = F.cells[n]; if (c.isFree() && c.room >= 0 && c.room != s.room && !c.keep) l.push_back(static_cast<int>(n)); }
 		if (!l.empty()) { const Cell& c = F.cells[static_cast<size_t>(r.pick(l))]; spawn(Foe::Minne, c.i, c.j); }
 	}
 	lookX = p.x; lookZ = p.z; lookY = 0;
+	if (spec.hub) lookX = lookZ = 19.6;
 	seen.assign(F.cells.size(), 0); look();
 	field();
 }
@@ -98,6 +101,7 @@ int Game::spawn(Foe type, double x, double z, bool rise)
 	f.st = rise ? St::Rise : St::Idle; f.t = rise ? .7 : rand() * 2;
 	f.dir = rand() * Tau; f.ph = rand() * 9; f.safe = std::max(0, at(rnd(x), rnd(z)));
 	f.reach = ranged ? 6.5 : D.reach; f.shot = D.shot; f.sz = D.size; f.wl = 1; f.clear = true;
+	if (type == Foe::Vokter && F.spec.goal == Goal::Boss) f.hp = f.max = 16;
 	foes.push_back(f);
 	return static_cast<int>(foes.size()) - 1;
 }
@@ -106,7 +110,7 @@ void Game::field() { const Cell* c = cellAt(p.x, p.z); dist = flood(F.cells, c ?
 
 Actor* Game::boss()
 {
-	for (Actor& f : foes) if (f.type == Foe::Klokkeren && f.alive()) return &f;
+	for (Actor& f : foes) if (F.spec.goal == Goal::Boss && f.type == F.spec.boss && f.alive()) return &f;
 	return nullptr;
 }
 
@@ -166,7 +170,8 @@ void Game::dropped(Actor& f)
 {
 	run.kills[f.D->id]++;
 	const Cell& c = F.cells[static_cast<size_t>(f.safe)];
-	if (f.type == Foe::Vokter) souls.push_back({static_cast<double>(c.i), static_cast<double>(c.j), 0, true, false});
+	const bool master = F.spec.goal == Goal::Boss && f.type == F.spec.boss;
+	if (f.type == Foe::Vokter && !master) souls.push_back({static_cast<double>(c.i), static_cast<double>(c.j), 0, true, false});
 	else if (f.type == Foe::Minne)
 	{
 		p.hp = p.max;
@@ -174,7 +179,7 @@ void Game::dropped(Actor& f)
 		say("The memory lets go", "You are fully healed.");
 		audio.play(Sfx::Bell);
 	}
-	else if (f.type == Foe::Klokkeren)
+	else if (master)
 	{
 		kick(.8, .25);
 		audio.play(Sfx::Bell);
@@ -322,6 +327,7 @@ void Game::player(double dt)
 		p.lx *= q; p.lz *= q;
 		if (mv > 0.01 && p.hit <= .1) p.dir = std::atan2(mx, mz);
 	}
+	run.moved |= mv > .5; run.struck |= p.hit > 0; run.dashed |= p.dash > 0;
 	if (in_.click) p.want = .22;
 	if (in_.attack || in_.attackByMouse || p.want > 0) attack();
 	if (p.land && p.hit < .78) release();
@@ -576,6 +582,7 @@ void Game::world(double dt)
 		for (Shot& s : shots) for (int& id : s.struck) if (id == static_cast<int>(i)) id = -1; else if (id > static_cast<int>(i)) id--;
 	}
 	const Cell& g = F.gate_();
+	if (F.spec.hub) { hub(); return; }
 	if (!open && got >= F.need && !F.theme().boss)
 	{
 		open = true;
@@ -593,7 +600,7 @@ bool Game::target(double& x, double& z)
 	if (open) { x = F.gate_().i; z = F.gate_().j; return true; }
 	const Goal g = F.spec.goal;
 	if (g == Goal::Lys) { for (const Candle& l : candles) if (!l.on) see(l.x, l.z); return best < 1e9; }
-	for (const Actor& f : foes) if (f.alive() && (g == Goal::Sjeler || f.type == (g == Goal::Boss ? Foe::Klokkeren : Foe::Vokter))) see(f.x, f.z);
+	for (const Actor& f : foes) if (f.alive() && (g == Goal::Sjeler || f.type == (g == Goal::Boss ? F.spec.boss : Foe::Vokter))) see(f.x, f.z);
 	if (best == 1e9) for (const Soul& s : souls) if (s.key) see(s.x, s.z);
 	return best < 1e9;
 }
@@ -602,7 +609,7 @@ void Game::step(double dt)
 {
 	uiT += dt;
 	if (cardT > 0) cardT -= dt;
-	if (mode == Mode::Pause || fromPause) return;
+	if (mode == Mode::Pause || fromPause || fromHub) return;
 	if (stop > 0) { stop -= dt; return; }
 	t += dt;
 	if (mode != Mode::Play) return;
@@ -638,21 +645,60 @@ void Game::enter()
 {
 	const FloorSpec& s = run.plan[static_cast<size_t>(run.i)];
 	loadFloor(s, !run.lab);
-	say(themeDef(s.theme).name, goalText(s.goal), s.rules.empty() ? "" : ruleDef(s.rules[0]).text);
+	say(F.name(), s.goal == Goal::Boss ? std::string("Defeat ") + (s.boss == Foe::Vokter ? "the " : "") + foeDef(s.boss).name : goalText(s.goal), s.rules.empty() ? "" : ruleDef(s.rules[0]).text);
 	if (std::any_of(foes.begin(), foes.end(), [](const Actor& f) { return f.type == Foe::Minne; })) { laterT = 4.2; laterA = "You died here"; laterB = "Your skeleton still walks. Defeat it to be fully healed."; }
 }
 
-void Game::startRun(int loop)
+void Game::startRun(int door)
 {
+	const DoorDef& d = doorDefs()[static_cast<size_t>(door)];
 	Run r;
-	r.cls = save.cls; r.loop = loop; r.seed = static_cast<u32>(rand() * 1e9);
-	r.plan = planRun(r.seed, loop);
+	r.cls = save.cls; r.door = door; r.loop = d.loop; r.seed = static_cast<u32>(rand() * 1e9);
+	r.plan = planDoor(d, r.seed);
 	begin(r);
+}
+
+/** Den trygge etasjen. Her våkner helten etter hver runde. */
+void Game::enterHub()
+{
+	run = Run(); run.lab = true;
+	setHero(save.cls);
+	over = 0; mode = Mode::Play; buttons.clear(); cardT = 0; laterT = 0; tip.clear();
+	FloorSpec s; s.hub = true;
+	loadFloor(s, false);
+}
+
+/** Det helten kan bruke akkurat nå: en dør, en annen helt eller steinen med rekorder. */
+void Game::hub()
+{
+	tip.clear(); tipB.clear();
+	auto dist_ = [&](int n) { const Cell& c = F.cells[static_cast<size_t>(n)]; return hyp(c.i - p.x, c.j - p.z); };
+	for (size_t i = 0; i < F.doors.size(); i++)
+	{
+		if (dist_(F.doors[i]) > 1.9) continue;
+		const DoorDef& d = doorDefs()[i];
+		tip = d.name;
+		if (unlocked(static_cast<int>(i))) { tipB = d.text; if (in_.use || dist_(F.doors[i]) < .55) { audio.play(Sfx::Gate); startRun(static_cast<int>(i)); return; } }
+		else for (const DoorDef& e : doorDefs()) if (std::string(e.id) == d.needs) tipB = std::string("Sealed. Finish ") + e.name + " first.";
+	}
+	for (size_t i = 0; i < F.posts.size(); i++)
+	{
+		if (dist_(F.posts[i]) > 1.5) continue;
+		const Cls c = static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3);
+		tip = classDef(c).name; tipB = std::string("E: play as this hero. ") + classDef(c).text;
+		if (!in_.use) continue;
+		save.cls = c; saveDirty = true;
+		setHero(c);
+		audio.play(Sfx::Magic);
+		burst(p.x, p.y + .8, p.z, classDef(c).color, 26, 4);
+		return;
+	}
+	if (dist_(F.stone) < 1.9) { tip = "The Stone of Deeds"; tipB = "E: read what you have done"; if (in_.use) { fromPause = false; fromHub = true; mode = Mode::Records; focus = 0; audio.play(Sfx::Click); } }
 }
 
 void Game::again()
 {
-	if (!run.lab) { startRun(won ? run.loop + 1 : 0); return; }
+	if (!run.lab) { startRun(run.door); return; }
 	Run r;
 	r.cls = run.cls; r.lab = true; r.plan = {run.plan[0]};
 	r.plan[0].seed = static_cast<u32>(rand() * 1e9);
@@ -661,7 +707,18 @@ void Game::again()
 
 void Game::finish(bool boss_)
 {
-	if (run.lab || boss_) { if (!run.lab) record(true); endScreen(true); return; }
+	if (run.lab || boss_)
+	{
+		opened.clear();
+		if (!run.lab)
+		{
+			record(true);
+			const std::string id = doorDefs()[static_cast<size_t>(run.door)].id;
+			if (!save.done(id)) { save.cleared.push_back(id); for (const DoorDef& d : doorDefs()) if (d.needs && id == d.needs) opened = d.name; }
+		}
+		endScreen(true);
+		return;
+	}
 	run.i++;
 	p.hp = std::min(p.max, p.hp + 2);
 	enter();
@@ -669,7 +726,7 @@ void Game::finish(bool boss_)
 
 void Game::die()
 {
-	if (!run.lab) { save.hasGhost = true; save.ghostDepth = std::min(3, run.i); save.ghostCls = run.cls; record(false); }
+	if (!run.lab) { save.hasGhost = true; save.ghostDoor = run.door; save.ghostDepth = std::min(static_cast<int>(run.plan.size()) - 2, run.i); save.ghostCls = run.cls; record(false); }
 	endScreen(false);
 }
 
@@ -680,7 +737,7 @@ void Game::showMenu()
 	FloorSpec s;
 	s.goal = Goal::Sjeler; s.layout = static_cast<int>(Layout::Stjerne); s.seed = 4;
 	loadFloor(s, false);
-	fromPause = false; focus = 0;
+	fromPause = fromHub = false; focus = 0;
 }
 
 void Game::pause(bool on)
@@ -786,11 +843,12 @@ void Game::drawMotes(double dt)
 
 void Game::draw(double dt)
 {
-	const bool menu = mode == Mode::Menu || ((mode == Mode::Records || mode == Mode::Settings) && !fromPause);
+	const bool menu = mode == Mode::Menu || ((mode == Mode::Records || mode == Mode::Settings) && !fromPause && !fromHub);
 	// kamera
 	const double q = menu ? 1 : 1 - std::exp(-dt * 7);
 	double tx = p.x, tz = p.z;
 	if (!menu && mouseUsed) { const double a = mouseX * 2 - 1, b = 1 - mouseY * 2; tx += (a - b) * .7; tz += (-a - b) * .7; }
+	if (F.spec.hub && !menu) { const double a = tx * .35 + 19.4 * .65, b = tz * .35 + 19.4 * .65; tx = a; tz = b; } // hele rommet og dørene er i bildet
 	Actor* B = boss();
 	if (B && hyp(B->x - p.x, B->z - p.z) < 10) { tx += (B->x - p.x) * .3 - .6; tz += (B->z - p.z) * .3 - .6; }
 	lookX = lerp(lookX, tx, q); lookZ = lerp(lookZ, tz, q); lookY = lerp(lookY, p.y + .7, q);
@@ -812,7 +870,8 @@ void Game::draw(double dt)
 		for (const Ring& r : rings)
 			if (r.r > .3) R.ground(r.x, r.z, 0, r.r + .1, [&](double a, double b, int, int) { const double d = hyp(a, b) - r.r; return d > .1 || d < -.42 ? Ink{} : d > -.04 ? Ink{Fire0, 2} : d > -.18 ? Ink{Fire1, 2} : Ink{Fire2, 1}; });
 	}
-	if (!F.theme().boss) R.portal(F.gate_(), t, open || menu);
+	if (F.spec.hub) for (size_t i = 0; i < F.doors.size(); i++) R.portal(F.cells[static_cast<size_t>(F.doors[i])], t, unlocked(static_cast<int>(i)));
+	else if (!F.theme().boss) R.portal(F.gate_(), t, open || menu);
 	if (!menu)
 	{
 		for (const Actor& f : foes)
@@ -826,6 +885,14 @@ void Game::draw(double dt)
 			o.fade = ghost; o.ghost = f.type == Foe::Minne;
 			R.actor(*f.sheet, foeFrame(f), f.x, f.y + (ghost ? .12 + std::sin(t * 3 + f.ph) * .05 : 0), f.z, o);
 			if (f.type == Foe::Minne && f.alive() && rand() < dt * 9) { const double a = rand() - .5, b = rand() - .5; bits.push_back({f.x + a * .6, .3, f.z + b * .6, 0, .9, 0, .9, hexColor("#8df0cc"), 1, true}); }
+		}
+		for (size_t i = 0; i < F.posts.size(); i++)
+		{
+			// De to heltene som ikke er i bruk, venter ved bålet
+			const Cell& c = F.cells[static_cast<size_t>(F.posts[i])];
+			const Sheet& s = assets.sheets.at(classDef(static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3)).id);
+			R.shadow(c.i, c.j, c.h, .36);
+			R.actor(s, R.frame(s, "idle", std::atan2(20. - c.i, 20. - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), c.i, c.h, c.j, ActorStyle());
 		}
 		if (over <= 0 && mode != Mode::End)
 		{

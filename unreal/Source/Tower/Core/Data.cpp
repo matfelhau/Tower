@@ -22,13 +22,13 @@ const ClassDef& classDef(Cls c)
 const FoeDef& foeDef(Foe f)
 {
 	static const FoeDef D[] = {
-		{"skjelett", "Skeleton", 3, 2.2, 1.25, .55, .7, Move::Hugg, 8, 1, false},
-		{"vokter", "Key Warden", 9, 2.0, 1.8, .75, .8, Move::Hugg, 8, 1.5, false},
-		{"druknet", "Drowned One", 5, 1.35, 1.45, .8, .9, Move::Hugg, 8, 1, false},
-		{"bueskytter", "Bone Archer", 2, 1.9, 6.5, .8, 1.3, Move::Skudd, 6.5, 1, false},
-		{"gjenferd", "Wraith", 3, 1.8, 3.6, .7, 1.1, Move::Sprang, 8, 1, true},
-		{"minne", "Your Former Self", 8, 2.9, 1.5, .5, .6, Move::Hugg, 8, 1.12, false},
-		{"klokkeren", "The Bell Ringer", 48, 1.5, 9, .9, 1.2, Move::Boss, 8, 1.75, false}};
+		{"skjelett", "Skeleton", 0, 3, 2.2, 1.25, .55, .7, Move::Hugg, 8, 1, false},
+		{"vokter", "Key Warden", 0, 9, 2.0, 1.8, .75, .8, Move::Hugg, 8, 1.5, false},
+		{"druknet", "Drowned One", 1, 5, 1.35, 1.45, .8, .9, Move::Hugg, 8, 1, false},
+		{"bueskytter", "Bone Archer", 0, 2, 1.9, 6.5, .8, 1.3, Move::Skudd, 6.5, 1, false},
+		{"gjenferd", "Wraith", 1, 3, 1.8, 3.6, .7, 1.1, Move::Sprang, 8, 1, true},
+		{"minne", "Your Former Self", 0, 8, 2.9, 1.5, .5, .6, Move::Hugg, 8, 1.12, false},
+		{"klokkeren", "The Bell Ringer", 1, 48, 1.5, 9, .9, 1.2, Move::Boss, 8, 1.75, false}};
 	return D[static_cast<int>(f)];
 }
 
@@ -60,4 +60,19 @@ const char* goalText(Goal g)
 	return D[static_cast<int>(g)];
 }
 
+
+int roomGrade(RoomType r) { return r == RoomType::Hall || r == RoomType::Rund || r == RoomType::Kors || r == RoomType::Arena ? 0 : 1; }
+
+const std::vector<DoorDef>& doorDefs()
+{
+	static const std::vector<DoorDef> D = {
+		{"steps", "The First Steps", "Four short floors. A good place to learn.", 0, nullptr, Foe::Vokter, 0, {
+			{"The Waking Crypt", Theme::Krypt, -1, Goal::Sjeler, 3, .5},
+			{"The Broken Gallery", Theme::Galleri, -1, Goal::Sjeler, 3, .6},
+			{"The Dim Chapel", Theme::Kapell, static_cast<int>(Rule::Morke), Goal::Lys, 4, .7},
+			{"The Warden's Hall", Theme::Klokke, -1, Goal::Boss, 0, 1}}},
+		{"bell", "The Bell Tower", "Five floors, and the one who rings for the dead.", 1, "steps", Foe::Klokkeren, 0, {}},
+		{"restless", "The Restless Tower", "The same tower, but its laws have moved.", 2, "bell", Foe::Klokkeren, 1, {}}};
+	return D;
+}
 }

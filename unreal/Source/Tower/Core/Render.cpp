@@ -425,13 +425,15 @@ void Renderer::build(Floor& floor)
 		}
 	}
 	const std::string id = floor.theme().id;
-	for (const Cell& q : floor.cells) if (q.used && q.solid) addProp(id + "_s" + std::to_string(fl(r.next() * 3)), q.i, q.h, q.j, -1);
+	for (const Cell& q : floor.cells) if (q.used && q.solid && !floor.spec.hub) addProp(id + "_s" + std::to_string(fl(r.next() * 3)), q.i, q.h, q.j, -1);
 	for (const Decor& q : floor.decor)
 	{
 		const Cell& e = floor.cells[static_cast<size_t>(q.cell)];
 		addProp(id + "_d" + std::to_string(fl(q.v * 4)), e.i + q.x, e.h, e.j + q.z, q.cell);
 	}
-	if (!floor.theme().boss) addProp("port", floor.gate_().i, floor.gate_().h, floor.gate_().j, -1);
+	for (const int q : floor.doors) { const Cell& e = floor.cells[static_cast<size_t>(q)]; addProp("port", e.i, e.h, e.j, -1); }
+	for (const Fixture& q : floor.fixtures) { const Cell& e = floor.cells[static_cast<size_t>(q.cell)]; addProp(q.prop, e.i, e.h, e.j, -1); }
+	if (!floor.theme().boss && !floor.spec.hub) addProp("port", floor.gate_().i, floor.gate_().h, floor.gate_().j, -1);
 	for (const int q : floor.lights) { const Cell& e = floor.cells[static_cast<size_t>(q)]; addProp("lys", e.i, e.h, e.j, -1); }
 	bake(-1e9, -1e9, 1e9, 1e9);
 }

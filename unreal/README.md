@@ -11,6 +11,7 @@ Bygget med Unreal Engine 5.9. Krever Visual Studio med «Game development with C
 | Gå | WASD eller piler | Venstre spak |
 | Angrip | Venstre museknapp eller mellomrom | X |
 | Rull | Shift eller høyre museknapp | A |
+| Bruk dør, bytt helt, les steinen | E eller Enter | Y |
 | Kart og pause | Tab, M, Esc eller P | Start eller Back |
 
 ## Oppbygging
@@ -32,6 +33,7 @@ Fra roten av repoet:
 ```
 g++ -std=c++17 -O2 -Iunreal/Source/Tower/Core tests/core.cpp unreal/Source/Tower/Core/*.cpp -o core -pthread
 ./core input                                  # menyer, pause, død og lagring
-./core bot warrior                            # spiller åtte runder
+./core bot warrior                            # spiller åtte runder bak The Bell Tower
+./core bot warrior 0                          # den første døren
 ./core gen > a.txt; node tests/gen_dump.js > b.txt; cmp a.txt b.txt   # samme etasjer som i nettleseren
 ```

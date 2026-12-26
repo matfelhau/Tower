@@ -96,14 +96,43 @@ Plan makePlan(Layout l, Rng& r)
 
 int sign(int v) { return (v > 0) - (v < 0); }
 
+void raiseWalls(Floor& F, Rng& r)
+{
+	// Tårnvegger på baksiden (−x og −z), så kameraet alltid ser inn
+	for (int i = 0; i < GridN; i++)
+		for (int j = 0; j < GridN; j++)
+		{
+			if (F.cells[static_cast<size_t>(at(i, j))].used) continue;
+			const Cell *a = F.cell(at(i + 1, j)), *b = F.cell(at(i, j + 1)), *d = F.cell(at(i + 1, j + 1));
+			Wall w;
+			w.i = i; w.j = j; w.fx = a && a->room >= 0; w.fz = b && b->room >= 0;
+			if (!w.fx && !w.fz && !(d && d->room >= 0)) continue;
+			const Room& own = F.rooms[static_cast<size_t>((w.fx ? a : w.fz ? b : d)->room)];
+			if (i >= own.cx - 1 && j >= own.cz - 1) continue;
+			r.next();
+			F.walls.push_back(w);
+		}
+}
+
+/** Bare det som passer vanskelighetsgraden. Etasjen beholder hele listen hvis ingenting passer. */
+template <class T, class Fn> std::vector<T> graded(const std::vector<T>& l, int grade, Fn of)
+{
+	std::vector<T> o;
+	for (const T& q : l) if (of(q) <= grade) o.push_back(q);
+	return o.empty() ? l : o;
+}
+
 bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 {
 	F = Floor();
 	F.spec = spec;
 	const ThemeDef& T = themeDef(spec.theme);
 	F.cells.assign(GridN * GridN, Cell());
-	F.layout = T.boss ? Layout::Arena : spec.layout >= 0 ? static_cast<Layout>(spec.layout) : static_cast<Layout>(fl(r.next() * 4));
-	const Plan L = T.boss ? Plan{{{1.5, 1.5}}, {}} : makePlan(F.layout, r);
+	const auto types = graded(T.rooms, spec.grade, roomGrade);
+	const auto pool = graded(T.foes, spec.grade, [](const std::pair<Foe, double>& q) { return foeDef(q.first).grade; });
+	F.layout = T.boss ? Layout::Arena : spec.rooms ? Layout::Slange : spec.layout >= 0 ? static_cast<Layout>(spec.layout) : static_cast<Layout>(fl(r.next() * 4));
+	Plan L = T.boss ? Plan{{{1.5, 1.5}}, {}} : makePlan(F.layout, r);
+	if (spec.rooms && !T.boss) { L.p.resize(static_cast<size_t>(spec.rooms)); L.e.resize(static_cast<size_t>(spec.rooms) - 1); }
 	auto put = [&](int i, int j, double h, bool solid, int room)
 	{
 		const int n = at(i, j);
@@ -115,7 +144,7 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 	{
 		Room m;
 		m.id = static_cast<int>(id);
-		m.type = r.pick(T.rooms);
+		m.type = r.pick(types);
 		m.cx = rnd(11 + L.p[id].first * Pitch);
 		m.cz = rnd(11 + L.p[id].second * Pitch);
 		const bool flip = r.next() < .5;
@@ -193,7 +222,7 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		used[static_cast<size_t>(c)] = 1;
 		return c;
 	};
-	if (T.boss) F.foes.push_back({Foe::Klokkeren, mid(0, -1, -1)});
+	if (T.boss) F.foes.push_back({spec.boss, mid(0, -1, -1)});
 	else
 	{
 		if (spec.goal == Goal::Lys)
@@ -205,34 +234,21 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		if (spec.goal == Goal::Nokkel) { const int id = r.pick(inner()); F.foes.push_back({Foe::Vokter, take(id)}); }
 		for (const int id : others)
 		{
-			const int n = 3 + (r.next() < .35 + spec.depth * .12 ? 1 : 0) + std::min(2, spec.loop);
+			const int full = 3 + (r.next() < .35 + spec.depth * .12 ? 1 : 0) + std::min(2, spec.loop), n = std::max(1, rnd(full * spec.crowd));
 			for (int i = 0; i < n; i++)
 			{
 				const int c = take(id);
 				if (c < 0) continue;
 				double s = 0;
-				for (const auto& q : T.foes) s += q.second;
+				for (const auto& q : pool) s += q.second;
 				s *= r.next();
-				Foe kind = T.foes[0].first;
-				for (const auto& q : T.foes) if ((s -= q.second) <= 0) { kind = q.first; break; }
+				Foe kind = pool[0].first;
+				for (const auto& q : pool) if ((s -= q.second) <= 0) { kind = q.first; break; }
 				F.foes.push_back({kind, c});
 			}
 		}
 	}
-	// Tårnvegger på baksiden (−x og −z), så kameraet alltid ser inn
-	for (int i = 0; i < GridN; i++)
-		for (int j = 0; j < GridN; j++)
-		{
-			if (F.cells[static_cast<size_t>(at(i, j))].used) continue;
-			const Cell *a = F.cell(at(i + 1, j)), *b = F.cell(at(i, j + 1)), *d = F.cell(at(i + 1, j + 1));
-			Wall w;
-			w.i = i; w.j = j; w.fx = a && a->room >= 0; w.fz = b && b->room >= 0;
-			if (!w.fx && !w.fz && !(d && d->room >= 0)) continue;
-			const Room& own = F.rooms[static_cast<size_t>((w.fx ? a : w.fz ? b : d)->room)];
-			if (i >= own.cx - 1 && j >= own.cz - 1) continue;
-			r.next();
-			F.walls.push_back(w);
-		}
+	raiseWalls(F, r);
 	for (const Room& m : F.rooms)
 		for (int i = 0; i < (T.boss ? 20 : 13); i++)
 		{
@@ -255,6 +271,36 @@ Floor buildFloor(const FloorSpec& spec)
 	FloorSpec s = spec;
 	s.layout = static_cast<int>(Layout::Ring); s.seed = 1;
 	for (u32 k = 0; !tryFloor(s, Rng(k), F); k++) {}
+	return F;
+}
+
+Floor buildHub()
+{
+	Floor F;
+	F.spec.hub = true; F.spec.title = "The Hearth"; F.spec.seed = 11;
+	F.cells.assign(GridN * GridN, Cell());
+	Room m; m.cx = m.cz = 20;
+	F.rooms.push_back(m);
+	auto cell = [&](int x, int z) { return at(m.cx + x, m.cz + z); };
+	for (int x = -6; x <= 6; x++)
+		for (int z = -6; z <= 6; z++)
+		{
+			if (std::abs(x) + std::abs(z) > 9) continue;
+			Cell& c = F.cells[static_cast<size_t>(cell(x, z))];
+			c.i = m.cx + x; c.j = m.cz + z; c.used = true; c.room = 0;
+		}
+	auto fix = [&](const char* n, int x, int z, bool solid = true) { F.fixtures.push_back({n, cell(x, z)}); F.cells[static_cast<size_t>(cell(x, z))].solid = solid; return cell(x, z); };
+	F.start = cell(1, 3); F.gate = F.start; F.need = 1 << 20;
+	F.doors = {cell(-5, 1), cell(-3, -3), cell(1, -5)};
+	F.posts = {cell(4, -1), cell(-2, 4)};
+	F.lights = {cell(0, 0)};
+	F.cells[static_cast<size_t>(F.lights[0])].solid = true;
+	F.stone = fix("krypt_s2", 5, -4);
+	fix("kapell_s1", -5, -1); fix("kapell_s1", -1, -5);
+	fix("druknet_d2", -5, 4); fix("kapell_d2", 4, 2, false); fix("kapell_d2", 2, 4, false);
+	fix("kapell_d0", 6, -2, false); fix("kapell_d1", 6, 1, false); fix("kapell_d1", 1, 6, false); fix("krypt_d2", -3, 5, false);
+	Rng r(11);
+	raiseWalls(F, r);
 	return F;
 }
 
@@ -295,6 +341,24 @@ std::vector<FloorSpec> planRun(u32 seed, int loop)
 		s.loop = loop;
 		plan.push_back(s);
 	}
+	return plan;
+}
+
+/** Etasjene bak en dør. Faste etasjer får nye rom for hvert frø, men temaet, målet og rekkefølgen er lik. */
+std::vector<FloorSpec> planDoor(const DoorDef& d, u32 seed)
+{
+	std::vector<FloorSpec> plan;
+	if (d.floors.empty()) plan = planRun(seed, d.loop);
+	Rng r(seed);
+	for (const DoorFloor& f : d.floors)
+	{
+		FloorSpec s;
+		s.theme = f.theme; s.goal = f.goal; s.rooms = f.rooms; s.crowd = f.crowd; s.title = f.title;
+		if (f.rule >= 0) s.rules = {static_cast<Rule>(f.rule)};
+		s.seed = static_cast<u32>(r.range(1, 1000000000)); s.depth = static_cast<int>(plan.size());
+		plan.push_back(s);
+	}
+	for (FloorSpec& s : plan) { s.grade = d.grade; s.boss = d.boss; }
 	return plan;
 }
 }

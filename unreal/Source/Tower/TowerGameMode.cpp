@@ -141,6 +141,7 @@ void ATowerController::PlayerTick(float DeltaTime)
 	In.dash = Hit({EKeys::LeftShift, EKeys::RightShift, EKeys::RightMouseButton, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_RightShoulder});
 	In.pause = Hit({EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right});
 	In.map = Hit({EKeys::Tab, EKeys::M, EKeys::Gamepad_Special_Left});
+	In.use = Hit({EKeys::E, EKeys::Enter, EKeys::Gamepad_FaceButton_Top});
 	In.up = Hit({EKeys::W, EKeys::Up, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up});
 	In.down = Hit({EKeys::S, EKeys::Down, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down});
 	In.left = Hit({EKeys::A, EKeys::Left, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left});

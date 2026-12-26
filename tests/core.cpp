@@ -68,7 +68,7 @@ static void shots(Game& g, const std::string& dir)
 	auto play = [&](int n) { for (int i = 0; i < n; i++) g.tick(.0166, still); };
 	g.resize(1920, 1080);
 	for (int c = 0; c < 3; c++) { g.save.cls = static_cast<Cls>(c); g.showMenu(); play(3); ppm(g, dir + "/meny" + std::to_string(c) + ".ppm"); }
-	g.save.cls = Cls::Warrior; g.startRun(0); play(20); ppm(g, dir + "/kort.ppm");
+	g.save.cls = Cls::Warrior; g.startRun(1); play(20); ppm(g, dir + "/kort.ppm");
 	g.begin(labRun(Cls::Hunter, Theme::Klokke, Goal::Boss, -1, 5)); play(20); ppm(g, dir + "/kortboss.ppm");
 	// Kart og pause: gå gjennom noen rom, så kartet har noe å vise
 	Run r;
@@ -134,14 +134,14 @@ static void film(Game& g, const std::string& dir)
 	}
 }
 
-static void bot(Game& g, Cls cls)
+static void bot(Game& g, Cls cls, int door)
 {
 	Rng q(5);
 	int worst = 0;
 	for (int n = 0; n < 8; n++)
 	{
-		g.save.cls = cls; g.save.hasGhost = n % 2; g.save.ghostDepth = n % 4; g.save.ghostCls = cls;
-		g.startRun(n == 6 ? 1 : 0);
+		g.save.cls = cls; g.save.hasGhost = n % 2; g.save.ghostDepth = n % 4; g.save.ghostDoor = 1; g.save.ghostCls = cls;
+		g.startRun(door >= 0 ? door : n == 6 ? 2 : 1);
 		g.useBot = true;
 		int t = 0;
 		while (g.mode == Mode::Play && t++ < 900 * 30)
@@ -203,7 +203,13 @@ static void input(Game& g, const std::string& dir)
 	expect(g.mode == Mode::Records, "ned fra start åpner rekordene");
 	key(&Input::back); expect(g.mode == Mode::Menu, "tilbake til menyen");
 	key(&Input::right); expect(g.save.cls == Cls::Wizard, "velger klasse med pil");
-	key(&Input::accept); expect(g.mode == Mode::Play, "starter runden");
+	key(&Input::accept); expect(g.mode == Mode::Play && g.F.spec.hub, "våkner i den trygge etasjen"); for (int i = 0; i < 60; i++) one(Input()); ppm(g, dir + "/hub.ppm");
+	auto to = [&](int n) { const Cell& e = g.F.cells[static_cast<size_t>(n)]; g.p.x = e.i; g.p.z = e.j + 1; for (int i = 0; i < 20; i++) one(Input()); };
+	to(g.F.doors[1]); key(&Input::use); expect(g.F.spec.hub && !g.unlocked(1), "den andre døren er låst"); ppm(g, dir + "/laast.ppm");
+	to(g.F.posts[1]); key(&Input::use); expect(g.p.cls == Cls::Warrior, "bytter helt ved bålet"); ppm(g, dir + "/bytte.ppm");
+	to(g.F.posts[0]); key(&Input::use); expect(g.p.cls == Cls::Wizard, "bytter tilbake");
+	to(g.F.stone); key(&Input::use); expect(g.mode == Mode::Records, "leser steinen"); key(&Input::back); expect(g.mode == Mode::Play && g.F.spec.hub, "tilbake til bålet");
+	to(g.F.doors[0]); key(&Input::use); expect(g.mode == Mode::Play && g.run.door == 0 && g.run.plan.size() == 4, "går inn den første døren");
 	const double x = g.p.x, z = g.p.z;
 	for (int i = 0; i < 20; i++) { Input in; in.moveX = 1; g.tick(1 / 60., in); }
 	expect(g.p.x > x + .3 && g.p.z < z - .3, "går mot høyre på skjermen");
@@ -221,7 +227,20 @@ static void input(Game& g, const std::string& dir)
 	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skeleton"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1 && s.stats.count["steps"] > 0 && s.stats.count == g.save.stats.count, "lagring tur og retur");
 	key(&Input::accept); expect(g.mode == Mode::Play, "prøv igjen");
 	expect(std::any_of(g.foes.begin(), g.foes.end(), [](const Actor& f) { return f.type == Foe::Minne; }), "møter sitt eget skjelett");
-	key(&Input::map); key(&Input::up); key(&Input::accept); expect(g.mode == Mode::Menu, "til start");
+	g.startRun(0); for (int i = 0; i < 200; i++) one(Input()); ppm(g, dir + "/steg.ppm");
+	g.run.i = 3; g.loadFloor(g.run.plan[3], false); for (int i = 0; i < 30; i++) one(Input()); ppm(g, dir + "/vokter.ppm");
+	for (int i = 0; i < 1200 && g.mode == Mode::Play; i++)
+	{
+		g.p.hp = g.p.max;
+		for (Actor& f : g.foes) if (f.type == Foe::Vokter && f.hp > 1) { f.hp = 1; g.p.x = f.x; g.p.z = f.z + 1; }
+		Input in; in.click = i % 30 == 0; one(in);
+	}
+	for (int i = 0; i < 90; i++) one(Input());
+	 ppm(g, dir + "/klart.ppm");
+	expect(g.mode == Mode::End && g.unlocked(1) && !g.unlocked(2), "sjefen åpner neste dør");
+	Save won; won.read(g.save.write()); expect(won.done("steps") && !won.done("bell"), "åpne dører lagres");
+	key(&Input::accept); expect(g.mode == Mode::Play && g.F.spec.hub, "tilbake til den trygge etasjen");
+	key(&Input::pause); key(&Input::up); key(&Input::accept); expect(g.mode == Mode::Menu, "til start");
 	{ Input in; in.mouseMoved = in.click = true; in.mouseX = .1; in.mouseY = .5; g.tick(1 / 60., in); }
 	expect(g.mode == Mode::Play, "klikk på start");
 	for (const std::array<int, 2>& q : {std::array<int, 2>{800, 600}, {1280, 720}, {1366, 768}, {2560, 1440}, {3440, 1440}, {3840, 2160}, {200, 100}}) { g.resize(q[0], q[1]); g.showMenu(); g.tick(1 / 60., Input()); std::printf("     %dx%d: spill %dx%d x%d, tekst %dx%d x%d\n", q[0], q[1], g.R.VW, g.R.VH, g.scale(), g.U.W, g.U.H, g.uiScale()); if (q[0] == 1280) ppm(g, dir + "/liten.ppm"); }
@@ -242,7 +261,7 @@ int main(int c, char** v)
 	if (!g.init(d.data(), d.size(), 3)) { std::puts("Fikk ikke lest tower.bin"); return 1; }
 	if (mode == "shot") shots(g, arg);
 	else if (mode == "film") film(g, arg);
-	else if (mode == "bot") bot(g, arg == "wizard" ? Cls::Wizard : arg == "hunter" ? Cls::Hunter : Cls::Warrior);
+	else if (mode == "bot") bot(g, arg == "wizard" ? Cls::Wizard : arg == "hunter" ? Cls::Hunter : Cls::Warrior, c > 3 ? std::atoi(v[3]) : -1);
 	else input(g, arg);
 	return failed;
 }
