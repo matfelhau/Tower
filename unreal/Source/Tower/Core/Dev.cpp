@@ -30,7 +30,7 @@ bool Dev::jump(Game& g, int d, int f, u32 seed)
 	if (d < 0 || d >= doors() || f < 0 || f >= floors(d)) return false;
 	const DoorDef& D = doorDefs()[static_cast<size_t>(d)];
 	Run r;
-	r.cls = g.save.cls; r.door = d; r.loop = D.loop; r.seed = seed; r.plan = planDoor(D, seed); r.i = f;
+	r.dev = true; r.cls = g.save.cls; r.door = d; r.loop = D.loop; r.seed = seed; r.plan = planDoor(D, seed); r.i = f;
 	g.begin(r);
 	lastFloor = -1;
 	return true;
@@ -78,7 +78,7 @@ bool Dev::one(Game& g, const std::string& line)
 			if (name != classDef(static_cast<Cls>(c)).id) continue;
 			g.save.cls = static_cast<Cls>(c);
 			if (g.mode != Mode::Play || g.F.spec.hub) { g.enterHub(); return true; }
-			Run r = g.run; r.cls = g.save.cls; g.begin(r);
+			Run r = g.run; r.dev = true; r.cls = g.save.cls; g.begin(r);
 			return true;
 		}
 		return false;
@@ -117,6 +117,7 @@ bool Dev::command(Game& g, const std::string& line)
 		s = s.substr(a);
 		any = true;
 		const bool ok = one(g, s);
+		if (ok && !g.run.lab) g.run.dev = true;
 		note("> " + s + (ok ? "" : "   (not possible)"));
 		answer = ok ? "" : "Not possible here: " + s;
 		if (!ok) return false;
@@ -246,6 +247,7 @@ void Dev::tick(Game& g, double dt, const Input& in, bool toggle)
 			else if (command(g, rowCommand(row)) && row <= PlaceFoe) open = false;
 		}
 	}
+	g.cheat = immortal;
 	if (immortal) g.p.inv = std::max(g.p.inv, .5);
 	// Mens panelet er åpent, står spillet stille, men tegnes fortsatt. Knappetrykk til panelet når aldri spillet.
 	if (open || wasOpen) g.tick(0, Input()); else g.tick(dt, in);
