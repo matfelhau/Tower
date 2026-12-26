@@ -609,6 +609,7 @@ static void helter()
 		for (int i = 0; i < 30; i++) q.g.tick(1 / 60., in);
 		expect(q.g.p.hit <= 0 && q.g.save.stats.count.empty(), "ingen slag i The Hearth");
 		q.g.p.x = q.g.F.rooms[2].cx; q.g.p.z = q.g.F.rooms[2].cz + 1; q.wait(.2); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i øvingsrommet");
+		for (const char* n : {"h_warrior", "h_wizard", "h_hunter"}) expect(q.g.assets.sheets.count(n) && q.g.assets.sheets.at(n).a.count("idle") && q.g.assets.sheets.at(n).a.count("walk"), std::string(n) + " har figuren for The Hearth");
 		q.g.startRun(0); q.wait(.1); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i tårnet");
 	}
 	{

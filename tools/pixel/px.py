@@ -24,6 +24,9 @@ RAMPS={k:ramp(v) for k,v in dict(
  f_g='#1f0f1c #3d2333 #6a4552 #94707a #b8979a #d3b8b2 #e8d6ca #f6ebdf #fffaf2', f_g2='#1c0c18 #381728 #60283e #8a4256 #ae6670 #cb9092 #e2b9b3 #f2d9d0 #fff2ea', w_g='#1a0a17 #331426 #571f3a #7c3350 #9d4f66 #ba7480 #d3a09f #e8c8c0 #f8e9de',
  f_b='#0c080a #1a1114 #2b1d20 #40302f #58443f #756058 #968074 #b7a595 #d8cbb8', w_b='#0b0507 #190b0e #2c1216 #451c20 #622a2b #82403a #a35e4e #c38768 #e2b88e', iron='#08080b #131318 #212229 #34363e #4c4f58 #6b6f77 #92969a #bfc1be',
  rose='#2a0716 #5a0f2a #951f3c #cc3f50 #ee7a74 #ffc0a8', petrol='#07181e #0d2c34 #164750 #23686c #3c8f88 #74bba8', blood='#12040a #22060e #3a0812 #560d18 #74141c').items()}
+RAMPS.update({k:ramp(v) for k,v in dict(
+ fur='#0f0b10 #1f181b #362a2a #54423b #776050 #9d836a #c4aa88 #e6d4b2', ink='#07070f #0f101c #1a1c2c #282b40 #3a4058 #535b74 #767f94 #a3abb8', ivory='#17131a #322b33 #57494c #857266 #b09a80 #d6c39e #f0e3c0 #fffaea',
+ teal='#07131a #0d2530 #143d49 #1c5a62 #2b7d7c #4aa497 #83cbb2 #cdeed6', feather='#06070d #0e1019 #181c2a #262d42 #37435f #526587 #7f97b2 #b8cad4', bright='#10121c #232839 #3c4558 #5d6a7e #8796a6 #b3c0c6 #dbe4e0 #ffffff').items()})
 MN=list(RAMPS); MI={k:i for i,k in enumerate(MN)}
 BAY=np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])/16-.47
 # --- SDF ---

@@ -12,10 +12,10 @@ sub("P+=blade(hR,dr,nr)","""
 sub("sc=hL+T@np.array([.07,-.02,.06]);M=T@ry(1.0)","sc=up(0,1.10,-.30-.10*walk);M=T@ry(np.pi)@rz(.18)")
 exec(S)
 def job(a):
-    from export import raw,hero
-    nm,an,d,i=a;return raw(hero(REST[nm],an,i),d*np.pi/4,1.,170,170,85,125,rad=1.75,hgt=2.75)
+    from export import raw,hero,ranger
+    nm,an,d,i=a;return raw(ranger(dict(idle='rest',walk='stroll')[an],i) if nm=='hunter' else hero(REST[nm],an,i),d*np.pi/4,1.,170,170,85,125,rad=1.75,hgt=2.75)
 from hvile_w import hvile_wizard
-REST={'warrior':hvile_warrior,'wizard':hvile_wizard}
+REST={'warrior':hvile_warrior,'wizard':hvile_wizard,'hunter':None} # buen på ryggen, fra hunter_pose.py
 if __name__=='__main__':
     from multiprocessing import Pool
     from export import pack,write

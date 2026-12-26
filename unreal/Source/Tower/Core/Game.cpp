@@ -499,7 +499,7 @@ void Game::blast(Player& h, double r, int dmg)
 
 void Game::shoot(double x, double z, double dir, double sp, Shot s)
 {
-	s.x = x; s.z = z; s.y = groundH(x, z) + (s.kind == 1 ? 1.15 : .95);
+	s.x = x; s.z = z; s.y = groundH(x, z) + (s.kind == 1 ? 1.15 : s.kind == 2 && s.mine ? 1.3 : .95);
 	s.dir = dir; s.vx = std::sin(dir) * sp; s.vz = std::cos(dir) * sp;
 	shots.push_back(std::move(s));
 }
