@@ -56,13 +56,13 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 
 **Hva som mangler:**
 - Alle rom er like store og står i et fast rutenett. Gangene er alltid rette.
-- Et rom er bare en form. Møbler og pynt strøs tilfeldig, og bare kapellet har benker som står i system.
+- Et rom er bare en form. Krukker, kasser og tønner står i klynger langs veggene, men resten av pynten strøs tilfeldig, og bare kapellet har benker som står i system.
 - Rom har ingen oppgave. Fiender fordeles likt, og det finnes ikke skattkammer, hvilerom eller et rom som bygger opp mot målet.
 - Samme rom kan komme flere ganger på rad.
 
 **Slik løses det:**
-1. Rom tegnes som små kart i data, med merker for fiender, pynt, skatter og utganger. Flere størrelser.
-2. Hvert rom har flere møbleringer og kan speilvendes, slik at ett rom gir mange utgaver.
+1. Rom tegnes som små kart i data, med merker for fiender, pynt, skatter og utganger. Flere størrelser kommer som eget steg etterpå, fordi gangene, veggene og kartet regner med dagens størrelse.
+2. Hvert rom har flere møbleringer og kan snus og speilvendes, slik at ett rom gir mange utgaver.
 3. Hvert rom får en oppgave: start, kamp, skatt, ro eller mål. Etasjen settes sammen etter en oppskrift.
 4. Hver etasjetype har egne rom i tillegg til felles rom, og egne overganger mellom dem.
 
