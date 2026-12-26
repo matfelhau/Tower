@@ -15,11 +15,12 @@ look.dress("warrior", assets.sheets.at("warrior"), {"warrior_helm_epic", "warrio
 - En plass uten gear får `common`, altså klærne helten har i dag.
 - Arket har de samme bildene i samme rekkefølge som `assets/<helt>.js`, så `heroFrame()` og alle bevegelsene virker uendret. Størrelsen på arket kan variere.
 - Har helten ikke gear som synes, kan spillet bruke det vanlige arket og hoppe over `dress`.
+- `look.portrait("warrior", worn, s)` lager det store bildet i Character på samme måte. Arket får seks bilder, i samme rekkefølge som heltens seks i arket `portrett`. Velg størrelsen på skjermen etter det vanlige bildet, ellers kan helten hoppe i størrelse når et høyt våpen tas på.
 - Er noe galt med filen, svarer `load` eller `dress` false. Da kan spillet tegne det vanlige arket.
 
 ## Formatet
 
-Tall er little endian. Filen har tre deler etter hverandre, én per helt:
+Tall er little endian. Filen har seks deler etter hverandre: først én per helt, og så én per helt til det store bildet, der navnene på lagene begynner med `portrait_`. Hver del ser slik ut:
 
 | Felt | Type |
 |---|---|
@@ -35,6 +36,6 @@ Lagene legges sammen piksel for piksel: minst dybde vinner, og konturen (materia
 
 ## Når noe endres
 
-- Er en helt eller en bevegelse endret i `tools/pixel/`, må både `export.py` og `gear.py` kjøres. `tests/look.cpp` feiler hvis antall bilder ikke stemmer, eller hvis en helt uten gear ikke lenger ligner det vanlige arket.
+- Er en helt eller en bevegelse endret i `tools/pixel/`, må både `export.py` og `gear.py` kjøres. `gear.py portrett` lager bare det store bildet på nytt. `tests/look.cpp` feiler hvis antall bilder ikke stemmer, eller hvis en helt uten gear ikke lenger ligner det vanlige arket.
 - Nye våpentyper (#105) og flere plasser er nye lag. De nye plassene må også inn i `Slots` i `Look.cpp`.
 - `gear_check.py` sammenligner lagene med figurer tegnet i ett stykke.

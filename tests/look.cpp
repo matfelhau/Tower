@@ -21,7 +21,7 @@ static double unlike(const Sheet& a, const Sheet& b)
 {
 	const auto at = [](const Sheet& s, size_t k, int x, int y) { const Frame& f = s.f[k]; x -= f.ox; y -= f.oy; return x < 0 || y < 0 || x >= f.w || y >= f.h ? 255 : static_cast<int>(s.r[static_cast<size_t>((f.y + y) * s.W + f.x + x)]); };
 	long all = 0, other = 0;
-	for (size_t k = 0; k < a.f.size(); k++) for (int y = -125; y < 45; y++) for (int x = -85; x < 85; x++) { const int p = at(a, k, x, y), q = at(b, k, x, y); if (p == 250 || q == 250 || (p == 255 && q == 255)) continue; all++; other += p == 255 || q == 255 || p % 64 != q % 64; }
+	for (size_t k = 0; k < a.f.size(); k++) for (int y = -260; y < 90; y++) for (int x = -150; x < 150; x++) { const int p = at(a, k, x, y), q = at(b, k, x, y); if (p == 250 || q == 250 || (p == 255 && q == 255)) continue; all++; other += p == 255 || q == 255 || p % 64 != q % 64; }
 	return 100. * static_cast<double>(other) / static_cast<double>(all);
 }
 
@@ -57,6 +57,18 @@ int main(int c, char** v)
 		}
 		expect(ok, (id + " tåler blandet gear").c_str());
 		Sheet amulet; expect(L.dress(id, base, {"alle_amulet_epic"}, amulet) && amulet.r == bare.r, (id + ": gear som ikke synes, endrer ingenting").c_str());
+		{
+			// Det store bildet i Character: heltens seks bilder i arket «portrett»
+			Sheet mine = A.sheets.at("portrett"), big; mine.f = {mine.f.begin() + h * 6, mine.f.begin() + h * 6 + 6}; mine.a.clear();
+			ok = L.portrait(id, {}, big) && sound(big, mine);
+			expect(ok, (id + ": det store bildet uten gear er helt").c_str());
+			const double e = ok ? unlike(big, mine) : 100;
+			std::printf("      %s stort bilde uten gear: %.2f %% av pikslene har et annet materiale enn i dag\n", id.c_str(), e);
+			expect(e < 2, (id + ": det store bildet uten gear ser ut som før").c_str());
+			ok = true;
+			for (int m = 1; m < 16; m++) ok &= L.portrait(id, wear(m % 4, m / 4, (m % 4 + m / 4) % 4, (m % 4 + m / 2) % 4), s) && sound(s, mine) && s.r != big.r;
+			expect(ok, (id + ": det store bildet viser blandet gear").c_str());
+		}
 		if (c > 1) for (int k = 0; k < 5; k++)
 		{
 			L.dress(id, base, k < 4 ? wear(k, k, k, k) : wear(1, 2, 3, 0), s);

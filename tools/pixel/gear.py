@@ -1,7 +1,7 @@
 """Gear som synes på figuren (sak 113): våpen, hode, bryst og føtter i fire sjeldenheter til Warrior, Wizard og Hunter.
 Hver plass tegnes for seg med dybde, i alle bevegelser og åtte retninger. Spillet legger lagene sammen når helten bytter gear (Core/Look.cpp).
 Figurene i chars.py, cast.py, ranger.py, rest.py og evne_pose.py er ikke endret. common er klærne og våpnene heltene har fra før.
-Kjør: python3 tools/pixel/gear.py (rundt ti minutter). Skriver unreal/Content/Tower/gear.bin. Formatet står i tools/pixel/GEAR.md."""
+Kjør: python3 tools/pixel/gear.py (rundt ti minutter), eller med «portrett» for bare det store bildet i Character (rundt to minutter). Skriver unreal/Content/Tower/gear.bin. Formatet står i tools/pixel/GEAR.md."""
 import os,struct,sys,time,zlib;from multiprocessing import Pool
 import export,evne_pose,ranger as rg
 from cast import *
@@ -243,6 +243,13 @@ def shot(h,q,an,d,i):
     """Ett bilde av ett lag, med dybde. q=None gir hele figuren slik den er i dag."""
     SEL[0]=q;P=export.hero(FIG[h],an,i);SEL[0]=None
     return export.raw(P,d*np.pi/4,1.,170,170,85,125,rad=1.75,hgt=2.75,depth=True) if P else None
+def big(h,q,i):
+    """Det store bildet i Character, tegnet som pj() i export.py. Dybden flyttes litt, så det som er nærmest, får plass i én byte."""
+    SEL[0]=q;P=export.hero(FIG[h],'idle',i);SEL[0]=None
+    def far(b,*a,**k):draw(b,*a,**k);b.z+=1.2
+    old=export.draw;export.draw=far
+    try:return export.raw(P,.62,2.6,460,460,230,350,rad=2.,hgt=2.9,depth=True)
+    finally:export.draw=old
 def key(r):
     """Dybden som avgjør hva som er foran. Konturen ligger litt bak figuren."""
     return r['z'].astype(int)+2*(r['im'][...,0]==250)
@@ -264,6 +271,8 @@ def hide(r,body):
     return dict(im=im[a:b,c:d],z=z[a:b,c:d].astype(np.uint8),ox=r['ox']+int(c),oy=r['oy']+int(a))
 def job(a):
     h,an,d,i=a;L=[shot(h,q,an,d,i) for q in LAYERS];return [L[0]]+[hide(r,L[0]) for r in L[1:]]
+def job_big(a):
+    h,i=a;L=[big(h,q,i) for q in LAYERS];return [L[0]]+[hide(r,L[0]) for r in L[1:]]
 def pack(h,R):
     """R: ett sett lag per bilde, i samme rekkefølge som bildene i assets/<helt>.js."""
     out=bytearray(b'GEAR'+struct.pack('<HH',len(LAYERS),len(R)))
@@ -278,10 +287,21 @@ def pack(h,R):
         z=zlib.compressobj(9,zlib.DEFLATED,-15);z=z.compress(bytes(raw))+z.flush()
         out+=struct.pack('<B',len(n))+n+b''.join(struct.pack('<BBhh',r['im'].shape[1],r['im'].shape[0],r['ox'],r['oy']) if r else bytes(6) for r in F)+struct.pack('<II',len(raw),len(z))+z
     return bytes(out)
+def parts(b):
+    """Deler gear.bin i delene den er satt sammen av."""
+    o=[];p=0
+    while p<len(b):
+        a=p;n,f=struct.unpack_from('<HH',b,p+4);p+=8
+        for _ in range(n):p+=1+b[p]+6*f;p+=8+struct.unpack_from('<I',b,p+4)[0]
+        o.append(b[a:p])
+    return o
 if __name__=='__main__':
-    path=os.path.join(export.OUT,'..','unreal','Content','Tower','gear.bin');out=b'';t=time.time()
+    path=os.path.join(export.OUT,'..','unreal','Content','Tower','gear.bin');t=time.time()
     with Pool() as p:
-        for h in HEROES:
-            J=[(h,an,d,i) for an,(n,k) in ANIM[h].items() for d in range(k) for i in range(n)];b=pack(h,p.map(job,J,chunksize=4));out+=b
-            print(h,len(J),'bilder',len(b)//1024,'kB',round(time.time()-t),'s',flush=True)
-    open(path,'wb').write(out);print('gear.bin',len(out)//1024,'kB')
+        if 'portrett' in sys.argv:out=parts(open(path,'rb').read())[:len(HEROES)]
+        else:
+            out=[]
+            for h in HEROES:
+                J=[(h,an,d,i) for an,(n,k) in ANIM[h].items() for d in range(k) for i in range(n)];out.append(pack(h,p.map(job,J,chunksize=4)));print(h,len(J),'bilder',len(out[-1])//1024,'kB',round(time.time()-t),'s',flush=True)
+        R=p.map(job_big,[(h,i) for h in HEROES for i in range(6)],chunksize=1);out+=[pack('portrait_'+h,R[j*6:j*6+6]) for j,h in enumerate(HEROES)]
+    out=b''.join(out);open(path,'wb').write(out);print('gear.bin',len(out)//1024,'kB',round(time.time()-t),'s')

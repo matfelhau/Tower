@@ -133,20 +133,36 @@ bool GearLook::load(const u8* data, size_t size)
 
 bool GearLook::dress(const std::string& hero, const Sheet& base, const std::vector<std::string>& worn, Sheet& out) const
 {
+	Sheet s; s.a = base.a; s.names = base.names; s.flames = base.flames;
+	if (!build("", hero, base.f.size(), worn, s)) return false;
+	out = std::move(s);
+	return true;
+}
+
+bool GearLook::portrait(const std::string& hero, const std::vector<std::string>& worn, Sheet& out) const
+{
+	Sheet s;
+	if (!build("portrait_", hero, 6, worn, s)) return false;
+	out = std::move(s);
+	return true;
+}
+
+/** before er teksten foran navnene på lagene. Legger bildene i s. */
+bool GearLook::build(const std::string& before, const std::string& hero, size_t shots, const std::vector<std::string>& worn, Sheet& s) const
+{
 	static const char* Slots[] = {"_weapon_", "_helm_", "_chest_", "_boots_"};
 	std::vector<const Layer*> use;
-	const auto body = layers.find(hero + "_body");
+	const auto body = layers.find(before + hero + "_body");
 	if (body == layers.end()) return false;
 	use.push_back(&body->second);
 	for (const char* s : Slots)
 	{
 		std::string name = hero + s + "common";
 		for (const std::string& w : worn) if (w.compare(0, hero.size() + std::strlen(s), hero + s) == 0) name = w;
-		const auto it = layers.find(name);
+		const auto it = layers.find(before + name);
 		if (it == layers.end()) return false;
 		use.push_back(&it->second);
 	}
-	const size_t shots = base.f.size();
 	std::vector<std::vector<u8>> px(use.size());
 	for (size_t i = 0; i < use.size(); i++)
 	{
@@ -154,7 +170,7 @@ bool GearLook::dress(const std::string& hero, const Sheet& base, const std::vect
 		px[i].resize(use[i]->size);
 		if (!inflate(use[i]->data, use[i]->packed, px[i])) return false;
 	}
-	Sheet s; s.a = base.a; s.names = base.names; s.flames = base.flames; s.f.resize(shots); s.W = 1024;
+	s.f.resize(shots); s.W = 1024;
 	// Hvor stort hvert bilde blir, og en plass i arket. De høyeste først, så det blir lite tomrom
 	std::vector<size_t> order(shots);
 	for (size_t k = 0; k < shots; k++)
@@ -195,7 +211,6 @@ bool GearLook::dress(const std::string& hero, const Sheet& base, const std::vect
 			}
 		}
 	}
-	out = std::move(s);
 	return true;
 }
 }
