@@ -15,7 +15,7 @@ static void hall(Game& g, Cls c = Cls::Warrior, int grade = 1)
 {
 	FloorSpec s; s.theme = Theme::Krypt; s.goal = Goal::Sjeler; s.grade = grade; s.depth = 1; s.seed = 7;
 	Run r; r.cls = c; r.dev = true; r.plan = {s};
-	g.save = Save(); g.begin(r); g.useBot = false; g.foes.clear(); g.pots.clear(); g.roster = Names(); g.cardT = g.stop = 0; g.shots.clear();
+	g.save = Save(); g.begin(r); g.useBot = false; g.foes.clear(); g.pots.clear(); g.roster = Roster(); g.cardT = g.stop = 0; g.shots.clear();
 	const Room* big = &g.F.rooms[0]; int most = 0;
 	for (const Room& m : g.F.rooms) { int n = 0; for (const Cell& q : g.F.cells) n += q.isFree() && q.room == m.id; if (n > most) { most = n; big = &m; } }
 	for (Cell& q : g.F.cells) if (q.room == big->id) q.solid = false;

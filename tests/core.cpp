@@ -308,7 +308,7 @@ static void input(Game& g, const std::string& dir)
 	to(g.F.doors[1].front, 0); key(&Input::use); expect(g.F.spec.hub && !g.unlocked(1), "den andre døren er låst"); ppm(g, dir + "/laast.ppm");
 	to(g.F.posts[1]); key(&Input::use); expect(g.p.cls == Cls::Warrior, "bytter helt ved bålet"); ppm(g, dir + "/bytte.ppm");
 	to(g.F.posts[0]); key(&Input::use); expect(g.p.cls == Cls::Wizard, "bytter tilbake");
-	to(g.F.stone); key(&Input::use); ppm(g, dir + "/stein.ppm"); expect(g.mode == Mode::Records, "leser steinen"); key(&Input::back); expect(g.mode == Mode::Play && g.F.spec.hub, "tilbake til bålet");
+	to(g.F.stone); key(&Input::use); ppm(g, dir + "/stein.ppm"); expect(g.mode == Mode::Builds, "oppsettene ved steinen"); key(&Input::back); expect(g.mode == Mode::Play && g.F.spec.hub, "tilbake til bålet");
 	to(g.F.altar); g.save.souls = 30; key(&Input::use); expect(g.mode == Mode::Skills, "åpner alteret"); ppm(g, dir + "/skill0.ppm");
 	auto own = [&](const char* id) { return g.save.tree(Cls::Wizard).has(talentIndex(Cls::Wizard, id)); };
 	key(&Input::accept); expect(own("heart") && g.save.souls == 30 - talentDefs(Cls::Wizard)[0].cost && g.p.max == 6, "kjøper et talent");
