@@ -30,6 +30,17 @@ static double walked(const Cage& c, const Bars& b, const Latch& q)
 	return c.who == Inmate::Treasure || b.kind != Bars::Cell || !q.open ? 0 : clampd((q.t - LeverTime - CellSteps[2] - OutTime) / WalkTime, 0, 1);
 }
 
+bool Game::barred(double x0, double z0, double x1, double z1) const
+{
+	const int n = std::max(1, cei(hyp(x1 - x0, z1 - z0) / .2));
+	for (size_t i = 0; i < F.bars.size(); i++)
+	{
+		if (latches[i].open) continue;
+		for (int k = 0; k <= n; k++) { const int c = at(rnd(x0 + (x1 - x0) * k / n), rnd(z0 + (z1 - z0) * k / n)); if (std::find(F.bars[i].tiles.begin(), F.bars[i].tiles.end(), c) != F.bars[i].tiles.end()) return true; }
+	}
+	return false;
+}
+
 /** Det fangen sier bak gitteret. */
 std::string Game::whisper(const Cage& c) const
 {

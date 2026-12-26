@@ -95,9 +95,13 @@ bool Dev::one(Game& g, const std::string& line)
 	{
 		in >> name;
 		if (name != "all" && name != "none") return false;
-		g.save.skills.clear();
-		if (name == "all") for (int i = 0; i < SkillCount; i++) g.save.skills.push_back(skillDef(i).id);
-		g.p.hp = g.p.max = classDef(g.p.cls).hp + g.save.has(Skill::Hjerte) + g.save.has(Skill::Ribbein);
+		for (int c = 0; c < 3; c++)
+		{
+			const Cls each = static_cast<Cls>(c);
+			g.save.tree(each) = Talents();
+			if (name == "all") for (int i = 0; i < TalentCount; i++) g.save.tree(each).add(each, i);
+		}
+		g.p.hp = g.p.max = classDef(g.p.cls).hp + g.save.tree(g.p.cls).stat(Stat::Hearts);
 		return true;
 	}
 	if (word == "god") { immortal = !immortal; if (!immortal) g.p.inv = 0; return true; }
