@@ -45,7 +45,7 @@ void Game::ignite(Actor& f, Player& h)
 {
 	if (!f.alive() || f.burn > 0 || f.type == Foe::Dukke) return;
 	f.burn = BurnTime; f.fire = std::max(1, stat(h, Stat::Burn)); f.burnBy = who(h);
-	f.embers = std::max(0, level(Echo::Ember) - 1);
+	f.embers = std::max(0, level(Echo::Ember) - 1); f.charred = true;
 }
 
 void Game::echoDamage(Actor& f, Player& h, int dmg, double x, double z, double knock)
@@ -185,7 +185,7 @@ void Game::echoes(double dt)
 			for (const size_t i : hot)
 			{
 				Actor* to = nullptr; double least = std::min(5., .9 + .5 * n);
-				for (Actor& f : foes) if (const double d = hyp(f.x - foes[i].x, f.z - foes[i].z); f.alive() && f.burn <= 0 && f.type != Foe::Dukke && d < least) { least = d; to = &f; }
+				for (Actor& f : foes) if (const double d = hyp(f.x - foes[i].x, f.z - foes[i].z); f.alive() && f.burn <= 0 && !f.charred && f.type != Foe::Dukke && d < least) { least = d; to = &f; }
 				if (to) ignite(*to, p);
 			}
 		}

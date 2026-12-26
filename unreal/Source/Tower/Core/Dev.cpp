@@ -109,7 +109,7 @@ bool Dev::one(Game& g, const std::string& line)
 		// echo <id> <antall>, og echo on gir valget etter hver etasje
 		int n = 1;
 		in >> name;
-		if (name == "on") { g.run.echoes = true; return true; }
+		if (name == "on") { g.run.dev = g.run.echoes = true; return true; }
 		if (!(in >> n)) n = 1;
 		for (int i = 0; i < EchoCount; i++) if (name == echoDef(static_cast<Echo>(i)).id) { if (n < 0 || n > 999) return false; g.run.dev = true; g.run.echo[static_cast<size_t>(i)] = n; return true; }
 		return false;

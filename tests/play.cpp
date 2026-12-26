@@ -1140,6 +1140,13 @@ static void echoes()
 		for (int i = 0; i < 200; i++) { q.g.run.plan[0].seed = static_cast<u32>(i); q.g.run.echo.fill(0); q.g.offer(); ok &= std::set<Echo>(q.g.offers.begin(), q.g.offers.end()).size() == 3; for (const Echo e : q.g.offers) sane &= e != Echo::Pyre && e != Echo::Wildfire; }
 		expect(ok, "alltid tre ulike"); expect(sane, "Pyre og Wildfire tilbys først når noe kan brenne"); const auto a = q.g.offers; q.g.offer(); expect(a == q.g.offers, "samme frø gir samme valg");
 	}
+	for (const int n : {2, 5})
+	{
+		// Ild som hopper, må slukne av seg selv
+		Play q; q.room(); give(q, Echo::Ember, n); give(q, Echo::Wildfire, n); for (int i = 0; i < 4; i++) still(q, 2 + i * .6, i % 2 * .6, 9999); q.g.ignite(q.g.foes[0], q.g.p);
+		q.wait(2); expect(q.g.foes[1].burn > 0 || lost(q.g.foes[1]) > 0, "ilden hopper på nivå " + std::to_string(n)); q.wait(8. * n); int all = 0; for (const Actor& f : q.g.foes) all += lost(f); expect(std::none_of(q.g.foes.begin(), q.g.foes.end(), [](const Actor& f) { return f.burn > 0; }) && all <= 4 * n, "og slukner igjen (" + std::to_string(all) + " skade)");
+		q.g.hitFoe(q.g.foes[0], q.g.p, 1, 1, 0, 0); expect(q.g.foes[0].burn > 0, "et nytt slag tenner på nytt");
+	}
 	{
 		// En gjenreist død og et skudd dreper en som gir en ny gjenreist død og nye splinter. Kjøres også med minnesjekk i kjor.sh
 		Play q; q.room(); for (const Echo e : {Echo::Splinter, Echo::Marrow, Echo::Choir}) give(q, e); q.g.thralls.push_back({q.g.p.x, q.g.p.z, 0, 14}); q.g.thralls.push_back({q.g.p.x - 1, q.g.p.z, 0, 14}); q.g.run.raised = 3; still(q, .6, 0, 1, Foe::Skalle);

@@ -331,6 +331,7 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	if (skill(h, Stat::Execute) && f.hp == 1 && f.max > 2) f.hp = 0;
 	// Liv av treff går langsomt med vilje. Dette er den eneste kilden til liv per treff, så taket er ett hjerte per femten
 	if (skill(h, Stat::Lifesteal) && !quiet && ++h.strikes % 15 == 0) heal(h, 1);
+	if (!quiet) f.charred = false;
 	echoHit(f, h);
 	kick(quiet ? .04 : dmg > 1 ? .22 : .1, dmg > 1 ? .08 : .045);
 	if (f.type != Foe::Klokkeren) f.stun = (dmg > 1 ? .28 : .14) * (skill(h, Stat::Knock) ? 1.8 : 1);
