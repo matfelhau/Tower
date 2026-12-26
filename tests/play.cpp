@@ -1593,6 +1593,13 @@ static void gear()
 		q.g.openForge(1); q.g.forgeId = stout; q.wait(.1); q.g.press(ForgeDo); expect(G.find(stout)->level == 0, "uten gull blir ingenting bedre");
 		q.g.save.gold = 1000; q.g.save.iron = 20; const int max = q.g.p.max; q.g.press(ForgeDo); expect(G.find(stout)->level == 3 && q.g.p.max == max + 1 && q.g.save.gold == 1000 - 205 && q.g.save.iron == 13, "ringen hopper over nivåene som ikke gir noe, og helten får hjertet med en gang");
 		q.g.press(ForgeDo); expect(q.g.save.gold == 795, "en ferdig oppgradert ting koster ikke mer");
+		{
+			// Fanene viser siden der den valgte tingen ligger
+			Play f; f.g.save.cleared = {"steps"}; for (int i = 0; i < 40; i++) f.g.save.gear.add(make("ring", Rarity::Rare, {{"crit", 1}})); f.g.enterHub(); f.wait(.3); f.g.openWindow(Mode::Forge);
+			auto shown = [&] { const std::vector<int> all_ = f.g.pieces(); const int per = f.g.pane.small ? 7 : 8, at = static_cast<int>(std::find(all_.begin(), all_.end(), f.g.forgeId) - all_.begin()); return at / per == f.g.forgePage; };
+			f.g.openForge(1); f.wait(.1); f.g.press(ForgeOn); f.wait(.1); f.g.press(ForgeCell + 3); const int id = f.g.forgeId; f.g.openForge(2); f.wait(.1); expect(f.g.forgeId == id && f.g.forgePage == 1 && shown(), "bytter man fane i smia, vises siden med tingen man har valgt");
+			f.g.press(ForgeBack); f.wait(.1); expect(!f.g.forgePage, "og man kan fortsatt bla");
+		}
 		q.g.openForge(2); q.g.forgeId = axe; q.g.save.souls = 100; q.wait(.1); q.g.press(ForgeLine + 1); q.g.press(ForgeDo); expect(G.turn.id == axe && G.turn.line == 1 && G.turn.to.size() == 3 && q.g.save.souls == 65, "enchanting koster sjeler og gir tre valg");
 		q.key("Escape"); Save t; t.read(q.g.save.write()); expect(t.gear.turn.id == axe && t.gear.turn.to == G.turn.to, "lukker man midt i valget, venter de samme tre"); const auto pickd = G.turn.to[1];
 		q.g.openWindow(Mode::Forge); q.g.openForge(2); q.wait(.1); q.key("Two"); expect(!G.turn.id && G.find(axe)->powers[1] == pickd && G.find(axe)->powers[0].second == 2 && G.find(axe)->soulsToTurn() == 70, "tasten 2 velger det andre, resten er som før, og neste bytte koster mer");

@@ -24,7 +24,7 @@ void Game::ingot(int x, int y, bool on)
 /** Bytter fane. Vinduet må være åpent. */
 void Game::openForge(int tab)
 {
-	forgeTab = tab; forgePage = 0; forgeLine = 0; pick = 0; basket.clear(); buttons.clear(); buying = false;
+	forgeTab = tab; forgePage = -1; forgeLine = 0; pick = 0; basket.clear(); buttons.clear(); buying = false;
 	audio.play(Sfx::Click);
 }
 
@@ -135,6 +135,8 @@ void Game::forgeHead(int x, int y, int w, int h)
 void Game::forge()
 {
 	const std::vector<int> l = pieces(); const int per = forgeTab ? pane.small ? 7 : 8 : Cells;
+	// Rett etter at fanen er byttet: siden der den valgte tingen ligger
+	if (forgePage < 0) { const auto q = std::find(l.begin(), l.end(), forgeId); forgePage = q == l.end() ? 0 : static_cast<int>(q - l.begin()) / per; }
 	forgePage = clampi(forgePage, 0, std::max(0, (static_cast<int>(l.size()) - 1) / per));
 	if (forgeTab == 0) { selling(); return; }
 	if (forgeTab == 2 && save.gear.turn.id) { turnCards(); return; } // går foran alt annet i fanen
