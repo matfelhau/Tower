@@ -14,7 +14,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 |---|---|---|
 | v4 (ferdig) | The Hearth, tre dører, 20 ferdigheter for sjeler | |
 | **v5** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse | Lydgrenen |
-| **v6** Din egen klasse | Aktive evner, stort talenttre, ny UI | Godkjente UI-skisser |
+| **v6** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | Godkjente UI-skisser |
 | **v7** Gear | Inventory, karakterpanel, utstyr som droppes | v6 og nytt lagringsformat |
 | **v8** Quests | Tracker, journal, legendary gear | v7 |
 | **v9** Nye steder | Ny dør, første nye biom, ny sjef | v6. Bør komme etter v8 |
@@ -39,10 +39,15 @@ skisser ─> v6 evner og talenttre ─> v7 gear ─> v8 quests og legendary ─�
 - [Bestemt] Talenter som gir aktive evner på egne taster.
 - [Bestemt] Et mye større talenttre som forgrener seg, betalt med sjeler. Det skal synes hva som er låst og hva det koster.
 - [Bestemt] Ny UI for statistikk, settings, kart og talenttre, etter skisser Mathias har godkjent. Microbar som kan utvides.
+- [Bestemt] Echoes: krefter du velger underveis, som varer ut runden og kan kombineres.
+- [Bestemt] En egen, evig modus for moro skyld, der du blir så sterk som mulig.
+- [Forslag] Echoes bygges én gang og prøves i den evige modusen først. Etter spilling avgjør Mathias om de også skal være i de vanlige dørene.
+- [Forslag] Etter hver etasje velger du én av tre Echoes.
+- [Forslag] Den evige modusen bruker etasjene som finnes. Nye biomer kommer inn etter hvert. Den må tåle svært mange fiender og effekter uten å hakke.
 - [Forslag] Start med seks evner på to taster. Det er nok til å teste om blandingene er gøy.
 - [Forslag] Lagringen får et versjonsnummer her, så v7 og v8 ikke ødelegger fremgangen.
 
-**Ferdig når** to runder med samme helt og ulike talenter spilles tydelig forskjellig.
+**Ferdig når** to runder med samme helt og ulike talenter spilles tydelig forskjellig, og du får lyst til å ta en runde til i den evige modusen.
 
 ## v7: Gear
 - [Bestemt] Inventory og gear i retning Diablo og Path of Exile, med et karakterpanel.
@@ -75,7 +80,7 @@ skisser ─> v6 evner og talenttre ─> v7 gear ─> v8 quests og legendary ─�
 
 ## v10: Hele spillet
 - [Bestemt] Flere biomer og dører, og historien om tårnet.
-- [Forslag] Fem dører med hvert sitt preg, og en endeløs dør som åpnes når den siste sjefen er slått. Slik får spillet både en slutt og et mål om å komme lengst mulig.
+- [Forslag] Fem dører med hvert sitt preg og en siste sjef som gir spillet en slutt. Den evige modusen er målet for den som vil komme lengst mulig.
 - [Forslag] Statistikken på tvers av runder brukes til Steam-prestasjoner.
 - Balanse, håndkontroll, fullskjerm, skjermvalg og egne taster. Håndkontroll og fullskjerm er ikke prøvd ennå.
 
@@ -113,8 +118,9 @@ Ingen av dem stopper v5.
 1. **Navnet (før Steam-siden).** «Hollow Spire» er arbeidsnavnet, men [«Hollowspire»](https://store.steampowered.com/app/2739970) av MONKE ligger alt på Steam som kommende spill. Anbefaling: behold navnet internt, og velg et annet før siden lages.
 2. **Åpne plassene til gear i puljer (før v7)?** Anbefaling: ja, med sju plasser først.
 3. **Beholder du gear når du dør (før v7)?** Anbefaling: ja.
-4. **Topp, endeløst eller begge (før v10)?** Anbefaling: begge.
-5. **Åpent eller privat repo.** Koden ligger åpent på GitHub nå. Anbefaling: gjør repoet privat, siden spillet skal selges.
+4. **Skal Echoes også være i de vanlige dørene?** Anbefaling: prøv dem i den evige modusen i v6, og avgjør etterpå.
+5. **Skal tårnet ha en siste sjef i tillegg til den evige modusen (før v10)?** Anbefaling: ja.
+6. **Åpent eller privat repo.** Koden ligger åpent på GitHub nå. Anbefaling: gjør repoet privat, siden spillet skal selges.
 
 ## Ikke i planen ennå
 Ideer kommer fra tråden «Finn ideer til Hollow Spire». De flyttes inn her når Mathias har valgt dem.
