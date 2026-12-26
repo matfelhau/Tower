@@ -493,6 +493,9 @@ int Renderer::frame(const Sheet& s, const char* anim, double dir, int i) const
 }
 
 /** Hvor stor del av figuren som er skjult av det som alt er tegnet, fra 0 til 1. */
+/** Dybden til en linje i figuren, målt fra føttene. Det som er nedenfor føttene, ligger på gulvet nærmere kamera, og følger det. */
+static double lineDepth(int below) { return below > 0 ? Renderer::DX / 12 * below : .5 * below / Renderer::KY; }
+
 double Renderer::covered(const Sheet& S, int fi, double x, double y, double z) const
 {
 	const Frame& f = S.f[static_cast<size_t>(fi)];
@@ -503,7 +506,7 @@ double Renderer::covered(const Sheet& S, int fi, double x, double y, double z) c
 	{
 		const int X = fx + f.ox + a, Y = fy + f.oy + b;
 		if (X < 0 || Y < 0 || X >= VW || Y >= VH || S.r[static_cast<size_t>((f.y + b) * S.W + f.x + a)] == 255) continue;
-		all++; gone += zf - .5 * std::max(0, fy - Y) / KY > 1e-3 + ZB[static_cast<size_t>(Y * VW + X)];
+		all++; gone += zf + lineDepth(Y - fy) > 1e-3 + ZB[static_cast<size_t>(Y * VW + X)];
 	}
 	return all ? static_cast<double>(gone) / all : 0;
 }
@@ -528,7 +531,7 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	for (int b = std::max(0, -Y0); b < h && Y0 + b < VH; b++)
 	{
 		const int Y = Y0 + b;
-		const double zz = zf - .5 * std::max(0, fy - Y) / KY;
+		const double zz = zf + lineDepth(Y - fy);
 		const int side = o.lean != 0 ? rnd(o.lean * clampd((fy - Y) / 48., 0, 1.3)) : 0;
 		for (int a = std::max(0, -X0 - side); a < w && X0 + side + a < VW; a++)
 		{
