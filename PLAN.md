@@ -18,14 +18,15 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | Versjon | Det nye du kan prøve | Må være klart først |
 |---|---|---|
 | 0.0.4 (ferdig, het v4) | The Hearth, tre dører, 20 ferdigheter for sjeler | |
-| **0.0.5** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
-| **0.0.6** Grunnmur | Tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.0.5 |
-| **0.0.7** Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.5. Kan lages samtidig med 0.0.6 |
-| **0.0.8** The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner | 0.0.7. Kan lages samtidig med 0.1.0 |
+| **0.0.5** (ferdig) Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
+| **0.0.6** (ferdig) Grunnmur | Ny Hunter, dørknapp og ny innredning i The Hearth, tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.0.5 |
+| **0.0.7** Lettere nærkamp | Warrior får avbryte slag, heltene trekker våpenet, og rettelser etter at 0.0.6 er prøvd | 0.0.6 |
+| **0.0.8** Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.6. Kan lages samtidig med 0.0.7 |
+| **0.0.9** The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner | 0.0.8. Kan lages samtidig med 0.1.0 |
 | **0.1.0** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | 0.0.6 |
 | **0.2.0** Gear | Inventory, karakterpanel, felles lager og smie | 0.1.0 |
 | **0.3.0** Quests | Tracker, journal, legendary gear | 0.2.0 |
-| **0.4.0** Nye steder | The Frozen War: ny dør og nytt biom, med The Twin Widows. The Endless Ball | 0.0.7 og 0.1.0. Bør komme etter 0.3.0 |
+| **0.4.0** Nye steder | The Frozen War: ny dør og nytt biom, med The Twin Widows. The Endless Ball | 0.0.8 og 0.1.0. Bør komme etter 0.3.0 |
 | **0.5.0** Party | Helter spillet styrer, med gear fra basen | 0.0.6 og 0.2.0 |
 | **0.6.0 til 0.8.0** Hele spillet | Fusions, The Singing Mine, The Bone Foundry, flere dører og biomer, slutt, historie, balanse | 0.3.0, 0.4.0 og 0.5.0 |
 | **0.9.0** Demo | En avgrenset utgave for fremmede spillere | Navn, Steam-side, ytelse |
@@ -48,11 +49,18 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 
 **Ferdig når** testene viser at en runde går som før, og en testkamp med to helter fungerer.
 
-## 0.0.7: Modulære etasjer
+## 0.0.7: Lettere nærkamp
+- [Bestemt] Nærkamp skal være like overkommelig som avstand. Første grep: et sverdslag kan avbryte slaget til vanlige fiender.
+- Rettelser etter 0.0.6: skiltet som dekker helten, og helten som blir hvit foran en åpen dør.
+- Tallene til oppslagsverket i 0.1.0 samles inn fra denne utgaven, så historikken finnes når sidene bygges ([sak 70](https://github.com/matfelhau/Tower/issues/70)).
+- Det Mathias sier etter å ha prøvd 0.0.6, går foran resten.
+
+**Ferdig når** Mathias synes Warrior er like morsom å spille som de andre.
+
+## 0.0.8: Modulære etasjer
 - [Bestemt] Hver etasje genereres av moduler med varianter, som slås sammen så det ser bra ut og gir mening.
 - [Forslag] Grunnarbeidet kommer før 0.1.0 og prøves på de fire etasjetypene som finnes. The Endless Stair trenger variasjonen mest.
-- [Bestemt] Nye etasjetyper bygges først når Mathias har godkjent dem i idépanelet. Den første kommer i 0.0.8.
-- Tallene til oppslagsverket i 0.1.0 samles inn fra denne utgaven, så historikken finnes når sidene bygges ([sak 70](https://github.com/matfelhau/Tower/issues/70)).
+- [Bestemt] Nye etasjetyper bygges først når Mathias har godkjent dem i idépanelet. Den første kommer i 0.0.9.
 
 **Hva dagens system har** (lest i koden 26. desember 2026): tema, fire planløsninger, åtte romformer, mål og en regel per etasje. Testene sjekker at alt kan nås.
 
@@ -70,10 +78,10 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 
 **Ferdig når** ti runder på samme etasjetype ser ulike ut, hvert rom ser ut som det hører hjemme der, og en ny etasjetype kan legges til som data.
 
-## 0.0.8: The Endless Cells
+## 0.0.9: The Endless Cells
 - [Bestemt] Et fengsel uten slutt. Spakene åpner celler, og den som sitter der, kan være venn, skatt eller fiende.
-- [Forslag] Den kommer først av de fire nye etasjetypene, fordi den bruker fiendene som finnes og viser om modulene fra 0.0.7 holder. Da får Mathias et nytt sted å prøve før de store systemene i 0.1.0.
-- Godkjente etasjetyper bygges én om gangen: The Endless Cells (0.0.8), The Endless Ball (0.4.0), The Singing Mine og The Bone Foundry (0.6.0). Hver får en regel, egne rom og et bindeledd. Detaljene står i sakene.
+- [Forslag] Den kommer først av de fire nye etasjetypene, fordi den bruker fiendene som finnes og viser om modulene fra 0.0.8 holder. Da får Mathias et nytt sted å prøve før de store systemene i 0.1.0.
+- Godkjente etasjetyper bygges én om gangen: The Endless Cells (0.0.9), The Endless Ball (0.4.0), The Singing Mine og The Bone Foundry (0.6.0). Hver får en regel, egne rom og et bindeledd. Detaljene står i sakene.
 
 **Ferdig når** ti runder på rad ser ulike ut, og Mathias forstår regelen uten forklaring.
 
@@ -135,7 +143,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 ## 0.4.0: Nye steder
 - [Bestemt] The Twin Widows: to sjefer samtidig. Når den ene dør, arver den andre angrepene hennes. [Forslag] De er sjefene i The Frozen War.
 - [Bestemt] The Frozen War er den nye døren og det nye biomet: et slag frosset i tid. Det du går nær, våkner og fortsetter der det slapp, også pilene i luften. Lok en fiende foran en pil, så treffer den ham. Du velger selv hvor mye av slaget du vekker.
-- [Forslag] Rommene lages med de modulære etasjene fra 0.0.7, og «frosset» er en egenskap ved fiender og prosjektiler, ikke en egen utgave av hver.
+- [Forslag] Rommene lages med de modulære etasjene fra 0.0.8, og «frosset» er en egenskap ved fiender og prosjektiler, ikke en egen utgave av hver.
 - [Bestemt] The Endless Ball: de døde danser videre og bryr seg ikke om deg før du slår først. [Forslag] Den kommer rett etter The Frozen War, som egen liten utgave.
 - Må prøves tidlig i The Frozen War: hvor nær du må gå før noe våkner, og at det alltid synes hva som er i ferd med å våkne.
 - [Bestemt] Flere og vanskeligere dører, og biomer. Første nye dør får ett helt nytt biom, egne fiender og egen sjef.
