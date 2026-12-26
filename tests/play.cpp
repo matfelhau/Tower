@@ -30,7 +30,7 @@ static std::string file(const char* p) { std::ifstream f(p, std::ios::binary); s
 /** Hvilke felt i Input en tast setter, slik det står i TowerGameMode.cpp. */
 struct Keys
 {
-	std::map<std::string, std::set<std::string>> of;
+	std::map<std::string, std::set<std::string>> of; std::set<std::string> letters;
 	Keys()
 	{
 		const std::string s = file("unreal/Source/Tower/TowerGameMode.cpp");
@@ -40,15 +40,18 @@ struct Keys
 			const std::string l = (*i)[2];
 			for (std::sregex_iterator k(l.begin(), l.end(), key); k != e; ++k) of[(*k)[1]].insert((*i)[1]);
 		}
+		if (const size_t at = s.find("Letters[] = {"); at != std::string::npos) { const std::string l = s.substr(at, s.find('}', at) - at); for (std::sregex_iterator k(l.begin(), l.end(), key); k != std::sregex_iterator(); ++k) letters.insert((*k)[1]); }
 	}
 	bool press(Input& in, const std::string& k) const
 	{
-		const std::map<std::string, bool Input::*> field = {{"dash", &Input::dash}, {"pause", &Input::pause}, {"tabLeft", &Input::tabLeft}, {"tabRight", &Input::tabRight}, {"zoom", &Input::zoom}, {"use", &Input::use}, {"up", &Input::up}, {"down", &Input::down}, {"left", &Input::left}, {"right", &Input::right}, {"accept", &Input::accept}, {"back", &Input::back}, {"click", &Input::click}, {"usesPad", &Input::usesPad}};
+		const std::map<std::string, bool Input::*> field = {{"dash", &Input::dash}, {"pause", &Input::pause}, {"tabLeft", &Input::tabLeft}, {"tabRight", &Input::tabRight}, {"zoom", &Input::zoom}, {"use", &Input::use}, {"up", &Input::up}, {"down", &Input::down}, {"left", &Input::left}, {"right", &Input::right}, {"accept", &Input::accept}, {"back", &Input::back}, {"erase", &Input::erase}, {"click", &Input::click}, {"usesPad", &Input::usesPad}};
 		const auto q = of.find(k);
 		if (q != of.end()) for (int i = 0; i < SlotCount; i++) if (q->second.count("cast[" + std::to_string(i) + "]")) in.cast[static_cast<size_t>(i)] = true;
 		if (q != of.end()) for (size_t i = 0; i < in.open.size(); i++) if (q->second.count("open[" + std::to_string(i) + "]")) in.open[i] = true;
 		if (q != of.end()) for (size_t i = 0; i < in.digit.size(); i++) if (q->second.count("digit[" + std::to_string(i) + "]")) in.digit[i] = true;
-		if (q == of.end()) return false;
+		if (k.size() == 1 && k[0] >= 'A' && k[0] <= 'Z') in.typed = std::string(1, static_cast<char>(k[0] - 'A' + 'a')); // bokstavene til navn står i en egen tabell
+		if (k == "SpaceBar") in.typed = " ";
+		if (q == of.end()) return !in.typed.empty() && letters.count(k);
 		for (const std::string& f : q->second) if (field.count(f)) in.*field.at(f) = true;
 		return true;
 	}
@@ -368,7 +371,7 @@ static void kontroll()
 	by(q.g.F.altar); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Skills && !q.g.save.tree(q.g.save.cls).spent(), "kontroller: Y åpner alteret uten å kjøpe noe");
 	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.save.tree(q.g.save.cls).spent() > 0, "kontroller: A kjøper et talent");
 	q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play, "kontroller: B lukker alteret");
-	by(q.g.F.stone); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Records, "kontroller: Y leser steinen"); q.key("Gamepad_FaceButton_Right");
+	by(q.g.F.stone); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Builds, "kontroller: Y åpner oppsettene ved steinen"); q.key("Gamepad_FaceButton_Right");
 	by(q.g.F.posts[0]); const Cls was = q.g.p.cls; q.key("Gamepad_FaceButton_Top"); expect(q.g.p.cls != was, "kontroller: Y bytter helt");
 	q.key("Gamepad_Special_Right"); expect(q.g.mode == Mode::Pause, "kontroller: Start gir pause"); q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play, "kontroller: B lukker pausen");
 	q.key("Gamepad_Special_Left"); expect(q.g.mode == Mode::Character, "kontroller: Back åpner vinduet"); q.key("Gamepad_Special_Left"); expect(q.g.mode == Mode::Play, "kontroller: Back lukker det igjen");
@@ -392,7 +395,7 @@ static void kontroll()
 		check(n.g.mode == Mode::Skills && !n.g.save.tree(n.g.save.cls).spent(), std::string(k) + " åpner alteret uten å kjøpe noe");
 		n.g.mode = Mode::Play; n.wait(.1);
 		at_(n.g.F.stone); n.key(k);
-		check(n.g.mode == Mode::Records, std::string(k) + " åpner steinen og lar den stå åpen");
+		check(n.g.mode == Mode::Builds, std::string(k) + " åpner steinen og lar den stå åpen");
 	}
 }
 
@@ -1132,7 +1135,7 @@ static void helter()
 		for (int i = 0; i < 90; i++) stone(false);
 		expect(stone(false), "musen finner steinen på avstand"); stone(true); expect(q.g.mode == Mode::Play, "et klikk på avstand gjør ingenting");
 		q.walk(q.g.F.stone + 1); for (int i = 0; i < 90; i++) stone(false);
-		stone(true); q.wait(.1); expect(q.g.mode == Mode::Records, "et klikk ved steinen åpner den");
+		stone(true); q.wait(.1); expect(q.g.mode == Mode::Builds, "et klikk ved steinen åpner den");
 		q.g.enterHub(); q.g.p.x = q.g.F.rooms[2].cx; q.g.p.z = q.g.F.rooms[2].cz + 1; q.wait(.8);
 		expect(q.g.p.drawn >= 1, "våpenet er fremme i øvingsrommet");
 		for (int i = 0; i < 90; i++) { const Actor& f = q.g.foes[0]; point(f.x, f.y, f.z, 25, false); }
@@ -1535,11 +1538,11 @@ static void gear()
 		// The Vault: hyllene fylles med samlingen, og ved disken kan man kle på alle heltene
 		auto props = [](int pieces, bool legend) { std::string l; for (const Fixture& x : buildHub(pieces, legend).fixtures) l += std::string(x.prop) + " "; return l; };
 		expect(props(0, false) == props(9, false) && props(9, false) != props(10, false) && props(10, false) == props(39, false) && props(39, false) != props(40, false) && props(40, false) != props(40, true), "hyllene er tomme, halvfulle eller fulle");
-		for (const int n : {0, 20, 60})
+		for (const int room : {3, 4}) for (const int n : {0, 20, 60})
 		{
 			const Floor h = buildHub(n, n > 40); const std::vector<int> way = flood(h.cells, h.start); size_t lost = 0;
-			for (const Cell& c : h.cells) if (c.used && c.isFree() && c.room == 3 && way[static_cast<size_t>(at(c.i, c.j))] < 0) lost++;
-			expect(!lost, "helten kommer til hver ledige rute i The Vault");
+			for (const Cell& c : h.cells) if (c.used && c.isFree() && c.room == room && way[static_cast<size_t>(at(c.i, c.j))] < 0) lost++;
+			expect(!lost, std::string("helten kommer til hver ledige rute i ") + (room == 3 ? "The Vault" : "The Forge"));
 		}
 		Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; Gear& G = q.g.save.gear;
 		const int stout = G.add(make("ring", Rarity::Common, {{"hearts", 1}})), hat = G.add(make("hat", Rarity::Rare, {{"crit", 2}})); G.wear(Cls::Warrior, GearSpot::Ring1, stout);
@@ -1562,6 +1565,130 @@ static void gear()
 		q.g.press(HeroBefore); q.g.press(HeroBefore); expect(q.g.shown() == Cls::Hunter, "og bakover rundt til den siste");
 		q.wait(.1); q.key("Escape"); expect(q.g.mode == Mode::Play && !q.g.vault && q.g.shown() == Cls::Warrior, "Esc lukker, og Character viser helten man spiller igjen");
 		q.key("C"); q.wait(.1); expect(q.g.mode == Mode::Character && !q.g.vault, "C åpner det vanlige vinduet"); bool arrows = false; for (const Button& b : q.g.buttons) arrows |= b.id == HeroAfter; expect(!arrows, "uten piler til de andre heltene");
+	}
+	{
+		// The Forge: tusen tilfeldige salg, tilbakekjøp, oppgraderinger og bytter, med lagring innimellom. Ingenting blir borte eller til to
+		Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.enterHub(); q.wait(.3); Rng r(21); Save& S = q.g.save; size_t made = 0; bool all = true, once = true, same = true, paid = true, kept = true; long long value = 0;
+		auto worthOf = [&] { long long n = S.gold; for (const Item& i : S.gear.items) n += i.price(); for (const Item& i : S.gear.sold) n += 0 * i.price(); return n; };
+		for (int i = 0; i < 40; i++) { S.gear.add(rollItem(r, static_cast<Cls>(i % 3), 6)); made++; }
+		S.gold = 4000; S.iron = 60; S.souls = 9000; q.g.openWindow(Mode::Forge); value = worthOf();
+		for (int i = 0; i < 1500; i++)
+		{
+			const int gold = S.gold, iron = S.iron, souls = S.souls; const std::string was = S.gear.write(); q.g.openForge(r.range(0, 2)); q.g.forgePage = r.range(0, 2); q.g.tick(1 / 60., Input());
+			if (r.next() < .3 && !S.gear.items.empty()) { const Item& it = r.pick(S.gear.items); const Cls c = it.def().hero < 0 ? static_cast<Cls>(r.range(0, 2)) : static_cast<Cls>(it.def().hero); S.gear.wear(c, S.gear.best(c, it), it.id); }
+			for (int k = 0; k < 4; k++) { std::vector<int> ids; for (const Button& b : q.g.buttons) if (b.id <= ForgeLast) ids.push_back(b.id); if (ids.empty()) break; q.g.press(r.pick(ids)); q.g.tick(1 / 60., Input()); if (!q.g.windowed()) break; }
+			all &= S.gear.items.size() + S.gear.sold.size() == made; std::multiset<std::string> two; for (const Item& it : S.gear.items) two.insert(std::to_string(it.id)); for (const std::string& t : two) once &= two.count(t) == 1;
+			for (const auto& h : S.gear.worn) for (const int id : h) kept &= !id || S.gear.find(id);
+			paid &= S.gold >= 0 && S.iron >= 0 && S.souls >= 0 && S.iron <= iron && S.souls <= souls && (S.gold >= gold || S.gear.write() != was);
+			Save t; t.read(S.write()); same &= t.write() == S.write() && t.gear.sold.size() == S.gear.sold.size() && t.gear.turn.id == S.gear.turn.id && t.gold == S.gold && t.iron == S.iron; if (i % 5 == 0) S = t;
+			if (S.gear.sold.size() > 25) { made -= S.gear.sold.size(); S.gear.sold.clear(); while (made < 40) { S.gear.add(rollItem(r, static_cast<Cls>(made % 3), 6)); made++; } S.gold = 4000; S.iron = 60; S.souls = 9000; }
+		}
+		expect(all && once && kept, "The Forge: ingen gjenstand blir borte eller til to, og ingen selger det noen har på"); expect(paid, "og ingen kan betale med mer enn man har"); expect(same, "og alt er likt etter lagring, også valget som venter"); (void)value;
+	}
+	{
+		Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; Gear& G = q.g.save.gear;
+		const int axe = G.add(make("sword", Rarity::Rare, {{"haste", 2}, {"crit", 3}})), stout = G.add(make("ring", Rarity::Common, {{"hearts", 1}})), spare = G.add(make("helm", Rarity::Common, {{"crit", 1}})), star = G.add(make("helm", Rarity::Legendary, {{"crit", 3}}));
+		G.wear(Cls::Warrior, GearSpot::Ring1, stout); q.g.enterHub(); q.wait(.3);
+		for (const auto& w : {std::pair<int, int>{q.g.F.anvil, 0}, {q.g.F.runes, 2}}) { const Cell& c = q.g.F.cells[static_cast<size_t>(w.first)]; q.g.p.x = c.i; q.g.p.z = c.j + 1.2; q.wait(.6); q.key("E"); q.wait(.1); expect(q.g.mode == Mode::Forge && q.g.forgeTab == w.second, w.second ? "E ved runebordet åpner Enchant" : "E ved ambolten åpner Sell"); q.key("Escape"); q.wait(.1); expect(q.g.mode == Mode::Play, "og Esc lukker"); }
+		q.g.openWindow(Mode::Forge); q.g.openForge(0); q.wait(.1); const std::vector<int> l = q.g.pieces(); expect(l.size() == 2 && !std::count(l.begin(), l.end(), stout) && !std::count(l.begin(), l.end(), star), "det noen har på, og legendaries, er ikke til salg");
+		q.g.press(ForgeAll); expect(q.g.basket == std::set<int>{spare}, "Pick all common tar bare det vanlige"); q.g.press(ForgeDo); expect(q.g.save.gold == 8 && !G.find(spare) && G.sold.size() == 1 && q.g.save.stats.count["gold"] == 8, "salget gir gull");
+		q.wait(.1); q.g.press(ForgeSwap); q.wait(.1); q.key("Enter"); expect(q.g.save.gold == 0 && G.items.size() == 4 && G.sold.empty(), "og kan kjøpes tilbake for det samme"); q.g.press(ForgeSold); expect(G.items.size() == 4, "men bare en gang");
+		q.g.openForge(1); q.g.forgeId = stout; q.wait(.1); q.g.press(ForgeDo); expect(G.find(stout)->level == 0, "uten gull blir ingenting bedre");
+		q.g.save.gold = 1000; q.g.save.iron = 20; const int max = q.g.p.max; q.g.press(ForgeDo); expect(G.find(stout)->level == 3 && q.g.p.max == max + 1 && q.g.save.gold == 1000 - 205 && q.g.save.iron == 13, "ringen hopper over nivåene som ikke gir noe, og helten får hjertet med en gang");
+		q.g.press(ForgeDo); expect(q.g.save.gold == 795, "en ferdig oppgradert ting koster ikke mer");
+		{
+			// Fanene viser siden der den valgte tingen ligger
+			Play f; f.g.save.cleared = {"steps"}; for (int i = 0; i < 40; i++) f.g.save.gear.add(make("ring", Rarity::Rare, {{"crit", 1}})); f.g.enterHub(); f.wait(.3); f.g.openWindow(Mode::Forge);
+			auto shown = [&] { const std::vector<int> all_ = f.g.pieces(); const int per = f.g.pane.small ? 7 : 8, at = static_cast<int>(std::find(all_.begin(), all_.end(), f.g.forgeId) - all_.begin()); return at / per == f.g.forgePage; };
+			f.g.openForge(1); f.wait(.1); f.g.press(ForgeOn); f.wait(.1); f.g.press(ForgeCell + 3); const int id = f.g.forgeId; f.g.openForge(2); f.wait(.1); expect(f.g.forgeId == id && f.g.forgePage == 1 && shown(), "bytter man fane i smia, vises siden med tingen man har valgt");
+			f.g.press(ForgeBack); f.wait(.1); expect(!f.g.forgePage, "og man kan fortsatt bla");
+		}
+		q.g.openForge(2); q.g.forgeId = axe; q.g.save.souls = 100; q.wait(.1); q.g.press(ForgeLine + 1); q.g.press(ForgeDo); expect(G.turn.id == axe && G.turn.line == 1 && G.turn.to.size() == 3 && q.g.save.souls == 65, "enchanting koster sjeler og gir tre valg");
+		q.key("Escape"); Save t; t.read(q.g.save.write()); expect(t.gear.turn.id == axe && t.gear.turn.to == G.turn.to, "lukker man midt i valget, venter de samme tre"); const auto pickd = G.turn.to[1];
+		q.g.openWindow(Mode::Forge); q.g.openForge(2); q.wait(.1); q.key("Two"); expect(!G.turn.id && G.find(axe)->powers[1] == pickd && G.find(axe)->powers[0].second == 2 && G.find(axe)->soulsToTurn() == 70, "tasten 2 velger det andre, resten er som før, og neste bytte koster mer");
+		q.g.save.souls = 200; q.wait(.1); q.g.press(ForgeDo); q.wait(.1); q.g.press(ForgeKeep); expect(G.find(axe)->powers[1] == pickd && q.g.save.souls == 130 && !G.turn.id, "Keep the old one beholder, men sjelene er brukt");
+		G.sell(spare); q.g.shutWindow(); q.g.startRun(0); expect(G.sold.empty(), "det solgte er borte når neste runde begynner");
+	}
+	{
+		// Hvert bytte gir tre ulike egenskaper, og ingen ting blir sterkere enn taket
+		Rng r(8); std::string bad;
+		for (int i = 0; i < 3000; i++)
+		{
+			Gear G; const int id = G.add(rollItem(r, static_cast<Cls>(i % 3), i % 9)); const Item was = *G.find(id); const int line = r.range(0, static_cast<int>(was.powers.size()) - 1);
+			if (!G.offer(id, line, r) || G.turn.to.size() != 3) { bad += " " + was.name(); continue; }
+			std::set<int> kinds; for (const auto& o : G.turn.to) { const PowerDef& d = powerDefs()[static_cast<size_t>(o.first)]; if (!kinds.insert(o.first).second || o == was.powers[static_cast<size_t>(line)] || o.second < d.lo || o.second > d.hi || d.least > was.rarity) bad += " feil valg på " + was.name(); }
+			G.choose(r.range(-1, 2)); std::set<int> own; for (const auto& o : G.find(id)->powers) if (!own.insert(o.first).second) bad += " to like på " + was.name();
+			int steps = 0; for (int n = was.price(); G.raise(id); steps++) { if (G.find(id)->price() <= n) bad += " billigere etter oppgradering"; n = G.find(id)->price(); }
+			if (steps > 3) bad += " for mange nivåer"; for (const auto& o : G.find(id)->lines()) if (o.second > powerDefs()[static_cast<size_t>(o.first)].cap) bad += " over taket: " + was.name();
+		}
+		expect(bad.empty(), "enchanting gir alltid tre ulike valg, og oppgradering stopper ved taket" + bad.substr(0, 300));
+		// Eldre utgaver kjenner ikke ordene, og skadede linjer skal ikke stenge noe
+		Save s; s.read("gear=1 ring rare crit:2 frost:3 level:2 turned:1\nsold=1 helm common crit:1\nturn=9 0 crit:2\ngold=70\niron=-4\n"); expect(s.gear.items.size() == 1 && s.gear.items[0].level == 2 && s.gear.sold.size() == 1 && !s.gear.turn.id && s.gold == 70 && s.iron == 0, "nivå, salg, gull og et valg uten ting leses riktig");
+		const std::string w = s.write(); expect(w.find("frost:3") != std::string::npos && w.find("level:2") != std::string::npos, "og ukjente egenskaper blir med videre");
+		Save b; b.read("gear=1 ring rare crit:2 level:99\nturn=1 7 crit:2\nturn=1 0 bogus:2\nturn=x\nsold=\nsold=5 lantern rare\n"); expect(b.gear.items[0].level == 3 && !b.gear.turn.id && b.gear.sold.empty(), "skadede linjer krasjer ikke");
+	}
+	{
+		// Two Builds: sjeler og gear forsvinner aldri, og ingen ting er på to helter, uansett hvor mye man bytter
+		Rng r(31); Save S; S.souls = 3000; for (int i = 0; i < 30; i++) S.gear.add(rollItem(r, static_cast<Cls>(i % 3), 5)); std::array<std::string, 3> was; bool pool = true, once = true, same = true, back = true;
+		auto side = [](const Save& s, Cls c) { std::string o; for (int i = 0; i < TalentCount; i++) if (s.tree(c).has(i)) o += std::to_string(i) + ","; for (const int q : s.tree(c).slots) o += "/" + std::to_string(q); return o; };
+		for (int i = 0; i < 2000; i++)
+		{
+			const Cls c = static_cast<Cls>(r.range(0, 2)); auto total_ = [&] { long long n = S.souls; for (int k = 0; k < 3; k++) n += S.trees[static_cast<size_t>(k)].spent(); return n; }; const long long had = total_(); const int act = r.range(0, 9);
+			if (act < 4) S.learn(c, r.range(0, TalentCount - 1)); else if (act == 4) S.makeBuild(c, r.next() < .5); else if (act == 5 && r.next() < .1) S.forget(c);
+			else if (act < 8) { const std::string left = side(S, c); if (S.changeBuild(c)) { pool &= total_() == had; if (S.leftAfter(c) >= 0) { S.changeBuild(c); back &= side(S, c) == left; S.changeBuild(c); } } }
+			else { const Item& it = r.pick(S.gear.items); if (it.def().hero < 0 || it.def().hero == static_cast<int>(c)) S.gear.wear(c, S.gear.best(c, it), it.id); }
+			pool &= total_() == had && S.souls >= 0; std::set<int> on; for (const auto& h : S.gear.worn) for (const int id : h) once &= !id || on.insert(id).second; once &= S.gear.items.size() == 30;
+			Save t; t.read(S.write()); same &= t.write() == S.write() && t.gear.kept == S.gear.kept && t.builds[0].active == S.builds[0].active; S = t;
+		}
+		expect(pool && back, "to oppsett: sjelene er de samme etter hvert bytte, og et bytte fram og tilbake endrer ingenting"); expect(once, "ingen ting er på to steder"); expect(same, "og alt er likt etter lagring");
+		// 0.2.0 kjenner ikke linjene, tar vare på dem og leser det som er i bruk
+		Save o; o.read("souls=50\ntalent=20 warrior heart\n"); expect(!o.build(Cls::Warrior).made && o.build(Cls::Warrior).title(0) == "First Build" && o.tree(Cls::Warrior).spent() == 20, "en eldre lagring blir det første oppsettet");
+		Save b; b.read("build=7 warrior\nbuild=1 knight\nbuildname=0 wizard " + std::string(300, 'x') + "\nbuildname=1 wizard \x01\x02\ntalent2=5 warrior nothing\nwear2=999 warrior head\nwear2=x\nslot2=9 warrior slam\n"); expect(b.build(Cls::Wizard).title(0).size() == 16 && b.build(Cls::Wizard).title(1) == "Second Build" && b.write().find("knight") != std::string::npos, "skadede linjer krasjer ikke"); b.changeBuild(Cls::Warrior); expect(!b.gear.on(Cls::Warrior, GearSpot::Head), "og gir ikke gear som ikke finnes");
+	}
+	{
+		Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.save.souls = 1000; Gear& G = q.g.save.gear; const int stout = G.add(make("ring", Rarity::Common, {{"hearts", 1}})), helm = G.add(make("helm", Rarity::Common, {{"crit", 1}})); G.wear(Cls::Warrior, GearSpot::Ring1, stout); q.g.save.learn(Cls::Warrior, 0);
+		q.g.enterHub(); q.wait(.3); const Cell& c = q.g.F.cells[static_cast<size_t>(q.g.F.stone)]; q.g.p.x = c.i + 1; q.g.p.z = c.j; q.wait(.6); q.key("E"); q.wait(.1); expect(q.g.mode == Mode::Builds, "E ved The Stone of Deeds åpner oppsettene");
+		const int max = q.g.p.max, souls = q.g.save.souls, spent = q.g.save.tree(Cls::Warrior).spent(); q.g.press(BuildSwap); expect(!q.g.save.build(Cls::Warrior).active, "uten et andre oppsett er det ingenting å bytte til");
+		q.g.press(BuildEmpty); q.wait(.1); expect(q.g.save.build(Cls::Warrior).made && !q.g.save.build(Cls::Warrior).active && q.g.save.souls == souls, "å lage det andre koster ingenting og bytter ikke"); q.key("Enter");
+		expect(q.g.save.build(Cls::Warrior).active == 1 && !q.g.save.tree(Cls::Warrior).spent() && q.g.save.souls == souls + spent && !G.on(Cls::Warrior, GearSpot::Ring1) && q.g.p.max < max, "Switch: alle sjelene er tilbake, uten talenter og gear");
+		expect(!G.sell(stout), "gear i det andre oppsettet kan ikke selges"); G.wear(Cls::Wizard, GearSpot::Ring1, stout); q.g.save.souls = 0; q.g.press(BuildSwap); expect(q.g.save.build(Cls::Warrior).active == 1 && q.g.save.souls == 0, "er sjelene brukt på noe annet, må man samle flere først");
+		q.g.save.souls = spent; q.g.press(BuildSwap); expect(!q.g.save.build(Cls::Warrior).active && !q.g.save.souls && q.g.save.tree(Cls::Warrior).has(0) && !G.on(Cls::Warrior, GearSpot::Ring1) && G.on(Cls::Wizard, GearSpot::Ring1) == stout, "ringen blir hos helten som tok den"); (void)helm;
+		q.wait(.1); q.g.press(BuildName2); for (const char* k : {"T", "H", "E", "SpaceBar", "Q", "BackSpace", "W", "O", "L", "F"}) q.key(k); expect(q.g.mode == Mode::Builds && q.g.naming == 1 && q.g.draft == "The wolf", "bokstavene skriver navnet, også E, Q og mellomrom: " + q.g.draft); q.key("Enter"); expect(q.g.naming < 0 && q.g.save.build(Cls::Warrior).title(1) == "The wolf" && q.g.mode == Mode::Builds, "Enter lagrer det");
+		q.g.press(BuildName2); q.key("X"); q.key("Escape"); expect(q.g.save.build(Cls::Warrior).title(1) == "The wolf" && q.g.mode == Mode::Builds, "Esc beholder det gamle"); q.key("Escape"); expect(q.g.mode == Mode::Play, "og Esc en gang til lukker");
+		q.g.startRun(0); q.wait(.3); q.g.buildPress(BuildSwap); expect(!q.g.save.build(Cls::Warrior).active, "midt i en runde kan man ikke bytte");
+	}
+	{
+		// Kister og sjefer gir gull og jern, og det beholdes også når man dør
+		Play b; b.g.save = Save(); Run r = b.g.runFor(1, 4); r.i = static_cast<int>(r.plan.size()) - 1; b.g.begin(r); b.g.arriveT = 2; b.g.kill(*b.g.boss()); expect(b.g.save.gold == 30 && b.g.save.iron == 2, "en sjef gir gull og jern: " + std::to_string(b.g.save.gold));
+		Play q; q.g.save = Save(); q.g.begin(q.g.runFor(2, 77)); int n = 0; for (Pot& o : q.g.pots) if (o.kind > 2 && !o.gone) { q.g.smash(o, 0, 0); n++; } const int had = q.g.save.gold; expect(n && had >= n * 7, "kister gir gull: " + std::to_string(had) + " fra " + std::to_string(n)); q.g.cause = "Ghoul"; q.g.record(false); expect(q.g.save.gold == had, "og det er trygt når man dør");
+		Play l; l.g.save = Save(); l.room(); l.g.earn(50, 5); expect(!l.g.save.gold && !l.g.save.iron, "øvingsrommet gir ingenting");
+	}
+	for (const auto& z : Screens) for (const bool large : {false, true})
+	{
+		std::string bad; Play q; q.g.save = Save(); q.g.save.large = large; q.g.resize(z[0], z[1]); if (large && !q.g.roomForLarge) continue; q.g.save.cleared = {"steps"}; q.g.enterHub(); q.wait(.2); Gear& G = q.g.save.gear;
+		auto look = [&](const std::string& what)
+		{
+			std::vector<std::array<int, 4>> notes; q.g.U.notes = &notes; q.g.tick(1 / 60., Input()); q.g.U.notes = nullptr;
+			for (size_t a = 0; a < notes.size(); a++)
+			{
+				const auto& A = notes[a]; if (A[0] < q.g.pane.x || A[1] < q.g.pane.y || A[0] + A[2] > q.g.pane.X + q.g.pane.W + 14 || A[1] + A[3] > q.g.pane.Y + q.g.pane.H + 6) if (A[0] >= q.g.pane.x && A[0] < q.g.pane.x + q.g.pane.w && A[1] >= q.g.pane.y && A[1] < q.g.pane.y + q.g.pane.h) bad += " utenfor: " + what + " " + std::to_string(A[0] + A[2] - q.g.pane.X - q.g.pane.W) + "," + std::to_string(A[1] + A[3] - q.g.pane.Y - q.g.pane.H);
+				for (size_t b = a + 1; b < notes.size(); b++) { const auto& B = notes[b]; if (A[0] < B[0] + B[2] && B[0] < A[0] + A[2] && A[1] < B[1] + B[3] && B[1] < A[1] + A[3]) bad += " overlapp: " + what + " " + std::to_string(A[0]) + "," + std::to_string(A[1]) + " mot " + std::to_string(B[0]) + "," + std::to_string(B[1]); }
+			}
+		};
+		q.g.save.gold = q.g.save.souls = 1234567; q.g.save.iron = 12345; q.g.openWindow(Mode::Forge); q.g.cardT = 0;
+		for (int tab = 0; tab < 3; tab++) { q.g.openForge(tab); look("tomt " + std::to_string(tab)); }
+		Rng r(2); for (int i = 0; i < 160; i++) { Item it = rollItem(r, static_cast<Cls>(i % 3), 8, i % 2 ? Rarity::Epic : Rarity::Common); it.level = i % 4; G.add(it); } for (int i = 1; i < 30; i++) { const Item& it = *G.find(i); const Cls c = it.def().hero < 0 ? static_cast<Cls>(i % 3) : static_cast<Cls>(it.def().hero); G.wear(c, G.best(c, it), i); }
+		q.g.openForge(0); q.g.pick = ForgeAll; look("salg"); for (int i = 0; i < 24; i++) { q.g.pick = ForgeCell + i; look("ser på " + std::to_string(i)); q.g.pick = ForgeAll; } q.g.press(ForgeCell); look("en"); q.g.press(ForgeAll); look("alle"); q.g.press(ForgeDo); look("solgt"); q.g.press(ForgeSwap); look("tilbake");
+		std::set<std::string> done; for (int tab = 1; tab < 3; tab++) { q.g.openForge(tab); for (const Item& i : std::vector<Item>(G.items)) { if (!done.insert(std::to_string(tab) + i.name()).second) continue; const std::vector<int> l = q.g.pieces(); q.g.forgePage = static_cast<int>(std::find(l.begin(), l.end(), i.id) - l.begin()) / (q.g.pane.small ? 7 : 8); q.g.forgeId = i.id; look(i.name()); for (int k = 0; tab == 2 && k < 2; k++) { q.g.press(ForgeDo); if (!G.turn.id) bad += " ingen valg: " + i.name(); look("valg: " + i.name()); q.g.press(ForgeOffer + k); q.g.save.souls = 1234567; } } }
+		q.g.save.gold = q.g.save.iron = q.g.save.souls = 0; for (int tab = 1; tab < 3; tab++) { q.g.openForge(tab); look("fattig"); }
+		// Oppsettene: ett, to, med navn, uten sjeler og mens navnet skrives
+		q.g.save.souls = 1234567; for (int h = 0; h < 3; h++)
+		{
+			const Cls who = q.g.save.cls = static_cast<Cls>(h); const std::string name_ = classDef(who).name; Save::Builds& b = q.g.save.build(who); q.g.openWindow(Mode::Builds); look("første gang " + name_); for (int i = 0; i < TalentCount; i++) q.g.save.tree(who).add(who, i);
+			q.g.press(BuildCopy); look("kopi " + name_); for (int i = 0; i < 2; i++) b.rename(i, "WWWWWWWW MMMMMMM"); look("lange navn " + name_); q.g.press(BuildSwap); look("byttet " + name_); q.g.naming = 0; q.g.draft = "WWWWWWWW MMMMMMM"; look("skriver " + name_); q.g.naming = -1; const int had = q.g.save.souls; q.g.save.tree(who) = Talents(); q.g.save.souls = 0; look("for få sjeler " + name_); q.g.save.souls = had;
+			for (const Mode m : {Mode::Character, Mode::Skills}) for (const bool pad : {false, true}) { q.g.openWindow(m); q.g.padUsed = pad; look("merket " + name_); }
+		}
+		expect(bad.empty(), "The Forge i " + std::to_string(z[0]) + "x" + std::to_string(z[1]) + (large ? ", stor tekst" : "") + bad.substr(0, 700));
 	}
 	{
 		// Sjefer kaller på nye fiender så lenge kampen varer. De slipper ikke gear, ellers kan man stå der og samle

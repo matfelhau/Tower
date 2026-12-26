@@ -44,8 +44,30 @@ void Game::take(Item it)
 	save.gear.add(std::move(it)); saveDirty = true;
 }
 
+/** Gull og jern er trygt med en gang, som sjeler. */
+void Game::earn(int gold, int iron)
+{
+	if (!counts()) return;
+	save.gold = bounded(static_cast<long long>(save.gold) + gold); save.iron = bounded(static_cast<long long>(save.iron) + iron); saveDirty = true;
+	tally("gold", gold);
+	if (purse.t > 2.4) purse = Purse();
+	purse.gold += gold; purse.iron += iron; purse.t = 0;
+}
+
+/** Det helten nettopp fikk av gull og jern, nederst til høyre. */
+void Game::purseSign(int y)
+{
+	if (purse.t > 3.2) return;
+	const std::string g = "+" + std::to_string(purse.gold), i = "+" + std::to_string(purse.iron);
+	const int w = 32 + U.textWidth(g) + (purse.iron ? 26 + U.textWidth(i) : 0) + 8, x = shownW() - (tight() ? 12 : 16) - w;
+	U.rect(x - 2, y - 2, w + 4, 26, Line); U.rect(x - 1, y - 1, w + 2, 24, hexColor("#7c4c26")); U.rect(x, y, w, 22, Ground);
+	pic("gold", x + 8, y + 4); U.text(x + 26, y + 6, g, Gold, 1, true);
+	if (purse.iron) { ingot(x + 34 + U.textWidth(g), y + 4); U.text(x + 52 + U.textWidth(g), y + 6, i, Text, 1, true); }
+}
+
 void Game::loot(double dt)
 {
+	purse.t += dt;
 	for (Gain& q : gains) q.t += dt;
 	gains.erase(std::remove_if(gains.begin(), gains.end(), [](const Gain& q) { return q.t > 3.2; }), gains.end());
 	atDrop = -1; double best = Reach;
@@ -117,7 +139,7 @@ void Game::dropSigns()
 		const BaseDef& B = it.def(); const bool mine = B.hero < 0 || B.hero == static_cast<int>(p.cls);
 		const std::string kind = it.kind() + (mine ? "" : std::string(", for the ") + classDef(static_cast<Cls>(B.hero)).name);
 		const Item* old = save.gear.find(save.gear.on(p.cls, save.gear.best(p.cls, it)));
-		const std::vector<std::pair<int, int>> l = mine ? save.gear.compare(p.cls, it, old) : it.powers; const char* none = l.empty() ? save.gear.same(p.cls, it) : ""; const auto& lines = l.empty() ? it.powers : l;
+		const std::vector<std::pair<int, int>> l = mine ? save.gear.compare(p.cls, it, old) : it.lines(); const char* none = l.empty() ? save.gear.same(p.cls, it) : ""; const auto& lines = l.empty() ? it.lines() : l;
 		const std::string name = it.name(); const int big_ = s ? 1 : 2;
 		int w = std::max(U.textWidth(name, big_), std::max(U.textWidth(kind), 16 + U.textWidth(none))); const int row = s ? 15 : 18;
 		for (const auto& q : lines) w = std::max(w, 16 + U.textWidth(powerText(powerDefs()[static_cast<size_t>(q.first)], q.second)));
@@ -132,7 +154,7 @@ void Game::dropSigns()
 		U.text(x + 12, y + 7, name, tint(it), big_, true); U.text(x + 12, y + (s ? 21 : 31), kind, Dim, 1, true);
 		int v = y + head;
 		for (const auto& q : l) { arrow(x + 12, v + 1, q.second > 0); U.text(x + 28, v, powerText(powerDefs()[static_cast<size_t>(q.first)], q.second), hexColor(q.second > 0 ? "#a8e060" : "#ff7a60"), 1, true); v += row; }
-		if (l.empty()) { for (const auto& q : it.powers) { U.text(x + 28, v, powerText(powerDefs()[static_cast<size_t>(q.first)], q.second), Faint, 1, true); v += row; } U.text(x + 28, v, none, Dim, 1, true); v += row; }
+		if (l.empty()) { for (const auto& q : it.lines()) { U.text(x + 28, v, powerText(powerDefs()[static_cast<size_t>(q.first)], q.second), Faint, 1, true); v += row; } U.text(x + 28, v, none, Dim, 1, true); v += row; }
 		const int cap = keycap(x + 12, v + 3, useKey()); U.text(x + 12 + cap + 8, v + 5, "Pick up", Text, 1, true);
 	}
 	// Navnene. De som ligger tett, flytter seg oppover
@@ -152,6 +174,7 @@ void Game::dropSigns()
 	}
 	// Det helten nettopp fikk, nede til høyre
 	int y = H - (s ? 86 : 124);
+	if (purse.t <= 3.2) { purseSign(y + 18); y -= 32; }
 	for (size_t i = gains.size(); i-- > 0;)
 	{
 		const Item& it = gains[i].it; const std::string name = it.name();

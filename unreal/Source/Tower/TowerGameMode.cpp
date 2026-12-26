@@ -291,6 +291,14 @@ void ATowerController::PlayerTick(float DeltaTime)
 	In.accept = Hit({EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom});
 	In.back = Hit({EKeys::Escape, EKeys::BackSpace, EKeys::Gamepad_FaceButton_Right});
 	In.click = Hit({EKeys::LeftMouseButton});
+	// Bokstaver til navnet på et oppsett. Spillet ser bare på dem mens noe får navn
+	In.erase = Hit({EKeys::BackSpace});
+	static const FKey Letters[] = {EKeys::A, EKeys::B, EKeys::C, EKeys::D, EKeys::E, EKeys::F, EKeys::G, EKeys::H, EKeys::I, EKeys::J, EKeys::K, EKeys::L, EKeys::M, EKeys::N, EKeys::O, EKeys::P, EKeys::Q, EKeys::R, EKeys::S, EKeys::T, EKeys::U, EKeys::V, EKeys::W, EKeys::X, EKeys::Y, EKeys::Z};
+	static const FKey Digits[] = {EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
+	const bool bShift = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+	for (int32 I = 0; I < 26; I++) { if (WasInputKeyJustPressed(Letters[I])) { In.typed += static_cast<char>((bShift ? 'A' : 'a') + I); } }
+	for (int32 I = 0; I < 10; I++) { if (WasInputKeyJustPressed(Digits[I])) { In.typed += static_cast<char>('0' + I); } }
+	if (WasInputKeyJustPressed(EKeys::SpaceBar)) { In.typed += ' '; }
 	In.usesPad = Hit({EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_RightTrigger, EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right})
 		|| bPadAttack || FMath::Abs(PadX) + FMath::Abs(PadY) > 0.3;
 

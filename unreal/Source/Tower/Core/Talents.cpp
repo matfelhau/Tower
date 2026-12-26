@@ -178,5 +178,29 @@ bool Save::learn(Cls c, int i)
 	return T.add(c, i);
 }
 
+void Save::Builds::rename(int i, const std::string& s)
+{
+	std::string n; for (const char q : s) if (q >= ' ' && q <= '~' && n.size() < Longest && !(q == ' ' && n.empty())) n += q;
+	while (!n.empty() && n.back() == ' ') n.pop_back();
+	name[static_cast<size_t>(i)] = n;
+}
+
+bool Save::makeBuild(Cls c, bool copy)
+{
+	Builds& b = build(c);
+	if (b.made) return false;
+	b.made = true; b.other = copy ? tree(c) : Talents();
+	if (copy) gear.kept[static_cast<size_t>(c)] = gear.worn[static_cast<size_t>(c)]; else gear.kept[static_cast<size_t>(c)].fill(0);
+	return true;
+}
+
+bool Save::changeBuild(Cls c)
+{
+	Builds& b = build(c); const long long left = leftAfter(c);
+	if (!b.made || left < 0) return false;
+	souls = bounded(left); std::swap(tree(c), b.other); b.active = 1 - b.active; gear.change(c);
+	return true;
+}
+
 void Save::forget(Cls c) { souls = bounded(static_cast<long long>(souls) + tree(c).spent()); tree(c) = Talents(); }
 }

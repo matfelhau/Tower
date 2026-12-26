@@ -82,9 +82,23 @@ std::string Item::icon() const { return std::string(def().icon) + "_" + rarityDe
 int Item::stat(Stat s) const
 {
 	int n = 0;
-	for (const auto& q : powers) if (powerDefs()[static_cast<size_t>(q.first)].stat == s) n += q.second;
+	for (const auto& q : lines()) if (powerDefs()[static_cast<size_t>(q.first)].stat == s) n += q.second;
 	return n;
 }
+
+std::vector<std::pair<int, int>> Item::lines() const
+{
+	// Tre nivåer løfter en egenskap så mye som det beste funnet av den gir, men aldri over taket. Da blir ingen sterkere enn med flere gode ting på
+	std::vector<std::pair<int, int>> l = powers;
+	for (auto& q : l) { const PowerDef& d = powerDefs()[static_cast<size_t>(q.first)]; if (level) q.second = std::min(std::max(q.second, d.cap), q.second + d.hi * level / MostLevel); }
+	return l;
+}
+
+int Item::nextLevel() const { for (int l = level + 1; l <= MostLevel; l++) if (at(l).lines() != lines()) return l; return 0; }
+int Item::price() const { static constexpr int P[] = {8, 20, 45, 120}; return P[static_cast<size_t>(rarity)] + at(0).goldTo(level) / 2; }
+int Item::goldTo(int to) const { static constexpr int P[] = {25, 60, 120}; int n = 0; for (int l = level; l < std::min(to, MostLevel); l++) n += P[l] * (2 + static_cast<int>(rarity)) / 2; return n; }
+int Item::ironTo(int to) const { int n = 0; for (int l = level; l < std::min(to, MostLevel); l++) n += 1 << l; return n; }
+int Item::soulsToTurn() const { static constexpr int P[] = {20, 35, 60, 90}; return P[static_cast<size_t>(rarity)] * (1 + std::min(turned, 4)); }
 
 Item rollItem(Rng& r, Cls hero, int tier, Rarity least)
 {
@@ -140,7 +154,7 @@ bool Gear::better(Cls c, const Item& it) const
 
 const char* Gear::same(Cls c, const Item& it) const
 {
-	for (const auto& q : it.powers) { const PowerDef& d = powerDefs()[static_cast<size_t>(q.first)]; if (sum[static_cast<size_t>(c)][static_cast<size_t>(d.stat)] >= d.cap) return "At the limit"; }
+	for (const auto& q : it.lines()) { const PowerDef& d = powerDefs()[static_cast<size_t>(q.first)]; if (sum[static_cast<size_t>(c)][static_cast<size_t>(d.stat)] >= d.cap) return "At the limit"; }
 	return "No difference";
 }
 
@@ -175,6 +189,17 @@ bool Gear::strip(Cls c, GearSpot s)
 	return true;
 }
 
+bool Gear::spared(int id) const { for (const auto& h : kept) if (id && std::find(h.begin(), h.end(), id) != h.end()) return true; return false; }
+
+void Gear::change(Cls c)
+{
+	auto& on_ = worn[static_cast<size_t>(c)]; auto& off = kept[static_cast<size_t>(c)];
+	std::swap(on_, off);
+	const auto want = on_; on_.fill(0); // én om gangen, så samme ting aldri er på to steder
+	for (int i = 0; i < SpotCount; i++) { const Item* it = find(want[static_cast<size_t>(i)]); Cls who; GearSpot s; if (it && fits(*it, c, static_cast<GearSpot>(i)) && !wearer(it->id, who, s)) on_[static_cast<size_t>(i)] = it->id; }
+	count();
+}
+
 void Gear::settle(bool keep, const Worn& before)
 {
 	if (keep) { for (Item& i : items) i.loose = false; return; }
@@ -196,7 +221,7 @@ void Gear::count()
 	for (auto& q : sum) q.fill(0);
 	for (size_t c = 0; c < worn.size(); c++)
 		for (const int id : worn[c])
-			if (const Item* it = id ? find(id) : nullptr) for (const auto& q : it->powers) sum[c][static_cast<size_t>(powerDefs()[static_cast<size_t>(q.first)].stat)] += q.second;
+			if (const Item* it = id ? find(id) : nullptr) for (const auto& q : it->lines()) sum[c][static_cast<size_t>(powerDefs()[static_cast<size_t>(q.first)].stat)] += q.second;
 }
 
 GearSpot Gear::best(Cls c, const Item& it) const
@@ -207,24 +232,86 @@ GearSpot Gear::best(Cls c, const Item& it) const
 		const GearSpot s = static_cast<GearSpot>(i);
 		if (!fits(it, c, s)) continue;
 		const Item* has = find(on(c, s));
-		const int rank = !has ? -1 : static_cast<int>(has->rarity) * 100 + static_cast<int>(has->powers.size());
+		const int rank = !has ? -1 : static_cast<int>(has->rarity) * 100 + static_cast<int>(has->powers.size()) * 10 + has->level;
 		if (rank < least) { least = rank; to = s; }
 	}
 	return to;
 }
 
+// ---------------------------------------------------------------- The Forge
+int Gear::sell(int id)
+{
+	const Item* it = find(id); Cls c; GearSpot s;
+	if (!it || it->loose || it->rarity == Rarity::Legendary || turn.id == id || spared(id) || wearer(id, c, s)) return 0;
+	const int n = it->price();
+	sold.push_back(*it); items.erase(items.begin() + (it - items.data()));
+	return n;
+}
+
+bool Gear::rebuy(size_t i)
+{
+	if (i >= sold.size()) return false;
+	Item it = sold[i]; sold.erase(sold.begin() + static_cast<std::ptrdiff_t>(i));
+	add(std::move(it));
+	return true;
+}
+
+bool Gear::raise(int id)
+{
+	for (Item& i : items) if (i.id == id) if (const int l = i.nextLevel()) { i.level = l; count(); return true; }
+	return false;
+}
+
+bool Gear::offer(int id, int line, Rng& r)
+{
+	const Item* it = find(id);
+	if (!it || turn.id || line < 0 || line >= static_cast<int>(it->powers.size())) return false;
+	// Tre ulike egenskaper som ikke er på tingen fra før. Den gamle kan komme igjen med et annet tall. Noen få passer overalt her, så det alltid er tre
+	std::vector<int> l;
+	for (size_t i = 0; i < powerDefs().size(); i++)
+	{
+		const PowerDef& d = powerDefs()[i]; const int n = static_cast<int>(i), now = it->powers[static_cast<size_t>(line)].first;
+		if (d.least > it->rarity || (n != now && std::any_of(it->powers.begin(), it->powers.end(), [&](const std::pair<int, int>& q) { return q.first == n; }))) continue;
+		if (n == now && d.lo == d.hi) continue;
+		if (std::find(d.wears.begin(), d.wears.end(), it->def().wear) != d.wears.end() || d.stat == Stat::FloorHeal || d.stat == Stat::Greed || d.stat == Stat::Haste || d.stat == Stat::Cooldown) l.push_back(n);
+	}
+	l = r.shuffle(l); if (l.size() > 3) l.resize(3);
+	turn = {id, line, {}};
+	for (const int i : l)
+	{
+		const PowerDef& d = powerDefs()[static_cast<size_t>(i)]; const auto& now = it->powers[static_cast<size_t>(line)]; int n = r.range(d.lo, d.hi);
+		if (i == now.first && n == now.second) n = n < d.hi ? n + 1 : d.lo;
+		turn.to.push_back({i, n});
+	}
+	return true;
+}
+
+bool Gear::choose(int i)
+{
+	if (!turn.id || i >= static_cast<int>(turn.to.size())) return false;
+	for (Item& it : items) if (it.id == turn.id) { it.turned++; if (i >= 0) it.powers[static_cast<size_t>(turn.line)] = turn.to[static_cast<size_t>(i)]; }
+	turn = {}; count();
+	return true;
+}
+
 // ---------------------------------------------------------------- lagringen
 // gear=<id> <hva> <sjeldenhet> <egenskap>:<mengde> ...   og   wear=<id> <helt> <plass>
+// sold=<id> ...   er det samme for det som kan kjøpes tilbake, og turn=<id> <plass> <egenskap>:<mengde> ... er valget som venter
 std::string Gear::write() const
 {
 	std::ostringstream o;
 	o << "nextgear=" << next << "\n";
-	for (const Item& i : items)
+	auto line = [&](const char* k, const Item& i)
 	{
-		o << "gear=" << i.id << " " << i.def().id << " " << rarityDef(i.rarity).id;
+		o << k << i.id << " " << i.def().id << " " << rarityDef(i.rarity).id;
 		for (const auto& q : i.powers) o << " " << powerDefs()[static_cast<size_t>(q.first)].id << ":" << q.second;
+		if (i.level) o << " level:" << i.level;
+		if (i.turned) o << " turned:" << i.turned;
 		o << i.extra << "\n";
-	}
+	};
+	for (const Item& i : items) line("gear=", i);
+	for (const Item& i : sold) line("sold=", i);
+	if (turn.id) { o << "turn=" << turn.id << " " << turn.line; for (const auto& q : turn.to) o << " " << powerDefs()[static_cast<size_t>(q.first)].id << ":" << q.second; o << "\n"; }
 	for (int c = 0; c < HeroCount; c++) for (int s = 0; s < SpotCount; s++) if (const int id = on(static_cast<Cls>(c), static_cast<GearSpot>(s))) o << "wear=" << id << " " << classDef(static_cast<Cls>(c)).id << " " << spotDef(static_cast<GearSpot>(s)).id << "\n";
 	return o.str();
 }
@@ -233,6 +320,19 @@ bool Gear::read(const std::string& k, int n, const std::string& rest)
 {
 	if (k == "nextgear") { next = std::max(next, std::min(n, TopId)); return true; }
 	std::istringstream in(rest); std::string a, b;
+	auto power = [](const std::string& w, std::pair<int, int>& q)
+	{
+		const size_t c = w.find(':');
+		for (size_t i = 0; c != std::string::npos && i < powerDefs().size(); i++) if (w.substr(0, c) == powerDefs()[i].id) { q = {static_cast<int>(i), clampi(std::atoi(w.c_str() + c + 1), 0, 100)}; return true; }
+		return false;
+	};
+	if (k == "turn")
+	{
+		int l = -1; in >> l; Turn w{n, l, {}}; std::pair<int, int> q;
+		for (std::string s; in >> s;) { if (!power(s, q)) return false; w.to.push_back(q); }
+		if (n < 1 || l < 0 || w.to.empty() || w.to.size() > 3) return false;
+		turn = w; return true;
+	}
 	in >> a >> b;
 	if (k == "wear")
 	{
@@ -246,20 +346,22 @@ bool Gear::read(const std::string& k, int n, const std::string& rest)
 			}
 		return false;
 	}
-	if (n > 0 && n < TopId) next = std::max(next, n + 1); // også når gjenstanden er ukjent, så ingen ny får samme id
+	if (k == "gear" && n > 0 && n < TopId) next = std::max(next, n + 1); // også når gjenstanden er ukjent, så ingen ny får samme id
 	Item it; it.id = n; it.base = -1; int grade = -1;
 	for (size_t i = 0; i < baseDefs().size(); i++) if (a == baseDefs()[i].id) it.base = static_cast<int>(i);
 	for (int i = 0; i < 4; i++) if (b == rarityDef(static_cast<Rarity>(i)).id) grade = i;
-	if (it.base < 0 || grade < 0 || n < 1) { strange.insert(n); return false; }
+	if (it.base < 0 || grade < 0 || n < 1) { if (k == "gear") strange.insert(n); return false; }
 	it.rarity = static_cast<Rarity>(grade);
 	for (std::string w; in >> w;)
 	{
-		const size_t c = w.find(':'); int p = -1;
-		for (size_t i = 0; c != std::string::npos && i < powerDefs().size(); i++) if (w.substr(0, c) == powerDefs()[i].id) p = static_cast<int>(i);
-		if (p < 0) { it.extra += " " + w; continue; }
-		it.powers.push_back({p, clampi(std::atoi(w.c_str() + c + 1), 0, 100)});
+		std::pair<int, int> q;
+		if (w.compare(0, 6, "level:") == 0) it.level = clampi(std::atoi(w.c_str() + 6), 0, Item::MostLevel);
+		else if (w.compare(0, 7, "turned:") == 0) it.turned = clampi(std::atoi(w.c_str() + 7), 0, 9999);
+		else if (power(w, q)) it.powers.push_back(q);
+		else it.extra += " " + w;
 	}
-	auto same = [&](const Item& o) { return o.base == it.base && o.rarity == it.rarity && o.powers == it.powers && o.extra == it.extra; };
+	if (k == "sold") { if (sold.size() < 500) sold.push_back(it); return true; }
+	auto same = [&](const Item& o) { return o.base == it.base && o.rarity == it.rarity && o.powers == it.powers && o.level == it.level && o.turned == it.turned && o.extra == it.extra; };
 	const Item* had = find(n);
 	if (had && same(*had)) return true; // samme linje to ganger er samme gjenstand
 	if (had || n >= TopId) { if (std::none_of(spare.begin(), spare.end(), [&](const Item& o) { return o.id == n && same(o); })) spare.push_back(it); }
@@ -271,6 +373,8 @@ void Gear::finish()
 {
 	for (Item& i : spare) add(std::move(i));
 	spare.clear();
+	// Et valg som ikke hører til noe, skal ikke stenge for nye
+	if (const Item* i = find(turn.id); !i || turn.line >= static_cast<int>(i->powers.size())) turn = {};
 }
 
 int Game::worth(Cls c, Stat s) const

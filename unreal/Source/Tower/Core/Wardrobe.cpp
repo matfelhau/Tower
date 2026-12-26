@@ -64,10 +64,10 @@ void Game::wornMark(int x, int y, Cls c)
 	for (const auto& r : rows) U.rect(x + r[0], y + r[1], r[2], r[3], k);
 }
 
-void Game::itemCell(int x, int y, int side_, const Item* it, u32 edge)
+void Game::itemCell(int x, int y, int side_, const Item* it, u32 edge, bool grey)
 {
 	box(x, y, side_, side_, edge, it ? blend(tint(*it), hexColor("#120c15"), .82) : hexColor("#130d17"));
-	if (it) { const auto e = assets.icons.find(it->icon()); const int w = e == assets.icons.end() ? 32 : e->second.side; pic(it->icon(), x + (side_ - w) / 2, y + (side_ - w) / 2, 1, usable(*it, shown()) ? 0 : 1); }
+	if (it) { const auto e = assets.icons.find(it->icon()); const int w = e == assets.icons.end() ? 32 : e->second.side; pic(it->icon(), x + (side_ - w) / 2, y + (side_ - w) / 2, 1, !grey || usable(*it, shown()) ? 0 : 1); }
 }
 
 /** Velger det pilene står på. */
@@ -87,12 +87,14 @@ void Game::equip()
 	Cls c; GearSpot s;
 	const int was = worth(save.cls, Stat::Hearts); const bool on = save.gear.wearer(gearId, c, s) && c == shown();
 	if (on ? !save.gear.strip(shown(), s) : !save.gear.wear(shown(), into, gearId)) { audio.play(Sfx::Locked, .7); return; }
-	if (behind != Mode::Menu)
-	{
-		// Mer liv gir plass til et hjerte til, men fyller det ikke. En annen helt kan ha tatt noe fra den man spiller
-		p.max += worth(save.cls, Stat::Hearts) - was; p.hp = clampi(p.hp, 1, p.max);
-	}
+	refit(was);
 	audio.play(Sfx::Equip); saveDirty = true; gearId = 0;
+}
+
+void Game::refit(int was)
+{
+	// Mer liv gir plass til et hjerte til, men fyller det ikke. En annen helt kan ha tatt noe fra den man spiller
+	if (behind != Mode::Menu) { p.max += worth(save.cls, Stat::Hearts) - was; p.hp = clampi(p.hp, 1, p.max); }
 }
 
 void Game::gearPress(int id)
@@ -219,7 +221,7 @@ void Game::character()
 		v = std::max(v, iy + 18); if (v + 14 <= y + h) U.text(tx, v, e.kind(), Dim, 1, true);
 		return std::max(iy + 42, v + 22);
 	};
-	auto powers = [&](const Item& e, int x, int y, int most, u32 col = Text) { for (const auto& w : e.powers) if (most-- > 0) { U.text(x + (s ? 6 : 9), y, powerText(powerDefs()[static_cast<size_t>(w.first)], w.second), col, 1, true); y += step; } return y; };
+	auto powers = [&](const Item& e, int x, int y, int most, u32 col = Text) { for (const auto& w : e.lines()) if (most-- > 0) { U.text(x + (s ? 6 : 9), y, powerText(powerDefs()[static_cast<size_t>(w.first)], w.second), col, 1, true); y += step; } return y; };
 	auto button = [&](const std::string& label, bool on, const std::string& why)
 	{
 		const std::string key = padUsed ? "A" : "Enter"; const int bh = 26, w = s ? kw : 120, x = X + pane.W - w, y = Y + pane.H - bh;

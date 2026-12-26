@@ -10,6 +10,7 @@ using namespace ink;
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
+		{"0.2.1", {"The Forge: sell gear, and upgrade it with gold and iron.", "The Rune Table trades one property of your gear for souls.", "Two Builds: switch talents, abilities and gear at the Stone of Deeds."}},
 		{"0.2.0", {"Gear: enemies and chests drop it, and a boss always does. Press E to pick it up.", "Fill seven places with gear, and see it on your hero.", "Character shows what gets better or worse before you change anything.", "The Vault, behind the Altar Room, keeps it all. Dress any hero there.", "Die, and you lose only what you found on that climb."}},
 		{"0.1.3", {"The Choirmaster: every blow lands on the beat. Silence the singers first.", "The Drowned Queen: the water rises. Find stones to stand on, or freeze it.", "Three bosses now share the top of the two hardest towers."}},
 		{"0.1.2", {"The Horde: clear a locked room fast, and win a better chest.", "Killing Spree: keep killing without a pause to grow faster and earn more souls.", "The Journal holds every enemy, Echo and place you have met.", "Fire, magic and blasts now light up the room around them."}},
@@ -31,15 +32,22 @@ const std::vector<Release>& releases()
 std::string Save::write() const
 {
 	std::ostringstream o;
-	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nshake=" << rnd(shake * 100) << "\nflash=" << flash << "\nfadebar=" << fadeBar << "\nnumbers=" << numbers << "\nspree=" << spree << "\nlarge=" << large << "\nsouls=" << bounded(static_cast<long long>(souls) + pending) << "\n";
+	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nshake=" << rnd(shake * 100) << "\nflash=" << flash << "\nfadebar=" << fadeBar << "\nnumbers=" << numbers << "\nspree=" << spree << "\nlarge=" << large << "\nsouls=" << bounded(static_cast<long long>(souls) + pending) << "\ngold=" << gold << "\niron=" << iron << "\n";
 	for (int c = 0; c < 3; c++)
 	{
-		const Talents& T = trees[static_cast<size_t>(c)];
-		const std::string who = classDef(static_cast<Cls>(c)).id;
-		for (int i = 0; i < TalentCount; i++) if (T.has(i)) o << "talent=" << T.price(i) << " " << who << " " << talentDefs(static_cast<Cls>(c))[static_cast<size_t>(i)].id << "\n";
-		for (int i = 0; i < SlotCount; i++) if (T.slots[static_cast<size_t>(i)] >= 0) o << "slot=" << i << " " << who << " " << abilityDef(static_cast<Ability>(T.slots[static_cast<size_t>(i)])).talent << "\n";
+		const Builds& b = builds[static_cast<size_t>(c)]; const std::string who = classDef(static_cast<Cls>(c)).id;
+		if (b.made) o << "build=" << b.active << " " << who << "\n";
+		for (int i = 0; i < 2; i++) if (!b.name[static_cast<size_t>(i)].empty()) o << "buildname=" << i << " " << who << " " << b.name[static_cast<size_t>(i)] << "\n";
+		// Det som er i bruk, har de samme navnene som før, så eldre utgaver leser det. Det andre har et 2-tall
+		for (const bool second : {false, true})
+		{
+		const Talents& T = second ? b.other : trees[static_cast<size_t>(c)]; const char* const two = second ? "2=" : "=";
+		for (int i = 0; i < TalentCount; i++) if (T.has(i)) o << "talent" << two << T.price(i) << " " << who << " " << talentDefs(static_cast<Cls>(c))[static_cast<size_t>(i)].id << "\n";
+		for (int i = 0; i < SlotCount; i++) if (T.slots[static_cast<size_t>(i)] >= 0) o << "slot" << two << i << " " << who << " " << abilityDef(static_cast<Ability>(T.slots[static_cast<size_t>(i)])).talent << "\n";
+		}
 	}
 	o << gear.write();
+	for (int c = 0; c < HeroCount; c++) for (int s = 0; s < SpotCount; s++) if (const int id = gear.kept[static_cast<size_t>(c)][static_cast<size_t>(s)]) o << "wear2=" << id << " " << classDef(static_cast<Cls>(c)).id << " " << spotDef(static_cast<GearSpot>(s)).id << "\n";
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
 	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
 	if (hasGhost) o << "ghost=" << ghostDepth << " " << static_cast<int>(ghostCls) << "\n";
@@ -83,13 +91,27 @@ void Save::read(const std::string& s)
 		else if (k == "numbers") numbers = n != 0;
 		else if (k == "large") large = n != 0;
 		else if (k == "souls") souls = bounded(n);
+		else if (k == "gold") gold = bounded(n);
+		else if (k == "iron") iron = bounded(n);
 		else if (k == "skill")
 		{
 			// Treet fra før 0.1.0 finnes ikke lenger. Sjelene gis tilbake, én gang per ferdighet
 			if (!oldSkillCost(rest)) foreign.push_back(l);
 			else if (old.insert(rest).second) back += oldSkillCost(rest);
 		}
-		else if (k == "talent" || k == "slot")
+		else if (k == "build" || k == "buildname")
+		{
+			std::istringstream w(rest); std::string who, called; w >> who; std::getline(w >> std::ws, called); bool known = false;
+			for (int c = 0; c < 3; c++) if (who == classDef(static_cast<Cls>(c)).id && n >= 0 && n < 2) { known = true; Builds& b = builds[static_cast<size_t>(c)]; if (k == "build") { b.made = true; b.active = n; } else b.rename(n, called); }
+			if (!known) foreign.push_back(l);
+		}
+		else if (k == "wear2")
+		{
+			std::istringstream w(rest); std::string who, spot; w >> who >> spot; bool known = false;
+			for (int c = 0; c < HeroCount; c++) for (int i = 0; i < SpotCount; i++) if (n > 0 && who == classDef(static_cast<Cls>(c)).id && spot == spotDef(static_cast<GearSpot>(i)).id) { known = true; gear.kept[static_cast<size_t>(c)][static_cast<size_t>(i)] = n; }
+			if (!known) foreign.push_back(l);
+		}
+		else if (k == "talent" || k == "slot" || k == "talent2" || k == "slot2")
 		{
 			std::istringstream w(rest); std::string who, id; w >> who >> id;
 			bool known = false;
@@ -98,9 +120,10 @@ void Save::read(const std::string& s)
 				const Cls hero = static_cast<Cls>(c);
 				const int i = who == classDef(hero).id ? talentIndex(hero, id) : -1;
 				if (i < 0) continue;
-				Talents& T = tree(hero);
+				const bool second = k.back() == '2'; if (second) build(hero).made = true;
+				Talents& T = second ? build(hero).other : tree(hero);
 				const TalentDef& d = talentDefs(hero)[static_cast<size_t>(i)];
-				if (k == "talent") { known = true; T.add(hero, i, n); }
+				if (k == "talent" || k == "talent2") { known = true; T.add(hero, i, n); }
 				else if (n >= 0 && n < SlotCount && T.has(i) && d.stat == Stat::Ability)
 				{
 					// Talentene står først i filen, så evnen har alt fått en plass. Den flyttes hit
@@ -112,7 +135,7 @@ void Save::read(const std::string& s)
 			if (!known) foreign.push_back(l);
 		}
 		else if (k == "wear") worn.push_back({n, l}); // først når alt gear er lest
-		else if (k == "gear" || k == "nextgear") { if (!gear.read(k, n, rest)) foreign.push_back(l); }
+		else if (k == "gear" || k == "nextgear" || k == "sold" || k == "turn") { if (!gear.read(k, n, rest)) foreign.push_back(l); }
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 9999); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
 		else if (k == "ghostdoor") ghostDoor = n;
 		else if (k == "cleared") { if (!done(rest)) cleared.push_back(rest); }
@@ -218,7 +241,10 @@ void Game::layout()
 void Game::press(int id)
 {
 	auto go = [&](Mode m) { mode = m; focus = 0; };
+	if (id <= BuildLast) { buildPress(id); return; }
+	if (id <= ForgeLast) { forgePress(id); return; }
 	if (id < 0) { gearPress(id); return; }
+	if (mode == Mode::Forge && id >= FirstTab && id < FirstSide) { if (forgeTab != id - FirstTab) openForge(id - FirstTab); return; }
 	if (id >= FirstSkill) { if (mayLearn()) learn(id - FirstSkill); else audio.play(Sfx::Locked, .7); return; }
 	if (id >= FirstEcho) { gain(offers[static_cast<size_t>(id - FirstEcho)]); mode = Mode::Play; buttons.clear(); climb(); return; }
 	audio.play(Sfx::Click);
