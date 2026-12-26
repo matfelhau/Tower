@@ -456,6 +456,9 @@ struct Input
 /** Character til og med Settings er faner i det samme vinduet. */
 enum class Mode { Menu, News, Character, Skills, Journal, Map, Records, Settings, Ask, Echoes, Play, Pause, End };
 
+/** Taket for sjeler og alle tellere. En skadet lagring kan ha hvilket som helst tall, og ingen sum skal gå rundt og bli negativ. */
+constexpr int MostCounted = 1000000000;
+inline int bounded(long long n) { return static_cast<int>(std::max(0ll, std::min(static_cast<long long>(MostCounted), n))); }
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
 struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8, shake = 1; /** Valg i Settings. */ bool flash = true, fadeBar = true, numbers = false, large = false, /** Telleren til Killing Spree. */ spree = true; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
 	/** Formatet filen kom med, 0 fra før det fantes. Linjer denne utgaven ikke kjenner, tas vare på og skrives tilbake, så en nyere utgave ikke mister noe. */
