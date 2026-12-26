@@ -19,7 +19,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 |---|---|---|
 | 0.04 (ferdig, het v4) | The Hearth, tre dører, 20 ferdigheter for sjeler | |
 | **0.05** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
-| **0.06** Grunnmur | Ingenting nytt å se. Kampen tåler flere helter, og utviklerpanelet er på plass | 0.05 |
+| **0.06** Grunnmur | Tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.05 |
 | **0.10** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | 0.06 |
 | **0.20** Gear | Inventory, karakterpanel, felles lager og smie | 0.10 |
 | **0.30** Quests | Tracker, journal, legendary gear | 0.20 |
@@ -41,7 +41,8 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 ## 0.06: Grunnmur
 - [Bestemt] Kampen gjøres klar for flere helter samtidig, fordi Mathias vil ha et party.
 - Utviklerpanel for raske tester.
-- Spillet skal kjennes helt likt ut som 0.05.
+- Tydeligere treff, og ingen hakk når et lys tennes.
+- Ellers skal spillet kjennes likt ut som 0.05.
 
 **Ferdig når** testene viser at en runde går som før, og en testkamp med to helter fungerer.
 
@@ -59,6 +60,8 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] The Bargain: hver tredje etasje kan du ta en forbannelse og få to Echoes for den.
 - [Bestemt] Den nye UI-en er godkjent, med 64 talenter der 8 gir evner.
 - [Bestemt] Hver helt får sitt eget talenttre, fordi heltene senere skal gå sammen i et party. [Forslag] Sjelene er felles.
+- Utkastet til treet er laget for ett felles tre og må gjøres om til ett per helt. Fremgangen fra tidligere utgaver skal overføres uten tap.
+- Den nye UI-en er ikke tegnet for 1280 x 720 ennå. Designteamet gjør det før den bygges ferdig.
 - [Forslag] Den evige modusen bruker etasjene som finnes. Nye biomer kommer inn etter hvert. Den må tåle svært mange fiender og effekter uten å hakke.
 
 **Ferdig når** to runder med samme helt og ulike talenter spilles tydelig forskjellig, og du får lyst til å ta en runde til i den evige modusen.
