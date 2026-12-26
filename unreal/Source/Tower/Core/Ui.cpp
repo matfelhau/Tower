@@ -30,6 +30,7 @@ std::string top(const std::map<std::string, int>& m)
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
+		{"0.0.9", {"A new floor: The Endless Cells. Levers open cells and gates.", "Prisoners may join you, hide treasure or attack. Listen before you pull.", "The Bell Tower now draws four of five kinds of floor each run."}},
 		{"0.0.8", {"Floors are built from twenty-eight rooms, each furnished in three ways.", "Every full floor hides a treasure room and a quiet room.", "Rooms come in many sizes, and pools lie open in the floor."}},
 		{"0.0.7", {"The Warrior's blows stop common enemies before they strike.", "The Hunter keeps the bow raised between shots.", "Heroes draw their weapons as they enter the training room.", "Heroes keep their colors in bright light.", "Signs in the Hearth no longer cover your hero."}},
 		{"0.0.6", {"A new Hunter, the Nightwood Ranger.", "Things you can use in the Hearth light up, with their name above them.", "A door asks before you go in, and light drifts out of it.", "Weapons are put away in the Hearth. The new crosshair turns red over an enemy.", "Chests stand straight and can be smashed. They always hold a soul.", "Enemies flinch when they are hit, and candles light without a hitch."}},
@@ -382,6 +383,7 @@ void Game::hud()
 	const int ty = U.H - 74;
 	if (!line.empty()) U.text((U.W - U.textWidth(line)) / 2, ty + 28, line, Gold, 1, true);
 	if (F.spec.hub) { hearth(); return; }
+	if (!F.bars.empty()) { murmurs(); hearth(); }
 	static const char* Heart[] = {".##.##.", "#ab#aa#", "#baaaa#", "#aaaac#", ".#aac#.", "..#c#..", "...#..."};
 	const int M = 16, y = U.H - M - 34;
 	for (int i = 0; i < p.max; i++)
