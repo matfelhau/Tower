@@ -30,7 +30,7 @@ std::string top(const std::map<std::string, int>& m)
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
-		{"0.0.7", {"The Warrior's blows stop common enemies before they strike.", "The Hunter keeps the bow raised between shots.", "Heroes draw their weapons as they enter the training room."}},
+		{"0.0.7", {"The Warrior's blows stop common enemies before they strike.", "The Hunter keeps the bow raised between shots.", "Heroes draw their weapons as they enter the training room.", "Signs in the Hearth no longer cover your hero."}},
 		{"0.0.6", {"A new Hunter, the Nightwood Ranger.", "Things you can use in the Hearth light up, with their name above them.", "A door asks before you go in, and light drifts out of it.", "Weapons are put away in the Hearth. The new crosshair turns red over an enemy.", "Chests stand straight and can be smashed. They always hold a soul.", "Enemies flinch when they are hit, and candles light without a hitch."}},
 		{"0.0.5", {"New sound effects, and music in every part of the tower.", "The Hunter draws the bow before the arrow flies.", "Pots, crates and barrels can be smashed. Some of them hide a soul.", "Enemies no longer mark their attacks on the floor. Watch how they move.", "Doors and the light behind them are easier to tell apart.", "Progress follows you between versions, and is kept if you quit during a run."}},
 		{"0.0.4", {"The Altar of Souls: spend souls on twenty skills.", "A larger Hearth with a training room.", "Ghouls, grave callers, grave guards and burning skulls.", "The way out of a floor is a chained door."}},
@@ -112,14 +112,24 @@ void Game::bank()
 	save.souls += run.souls; run.paid = true; save.pending = 0;
 }
 
+void Game::keep()
+{
+	if (!counts()) return;
+	Stats& s = save.stats;
+	s.time += run.time;
+	s.count[std::string("time.hero.") + classDef(run.cls).id] += static_cast<int>(run.time);
+	for (const auto& q : run.kills) s.kills[q.first] += q.second;
+}
+
 void Game::record(bool w)
 {
 	Stats& s = save.stats;
 	bank();
-	s.runs++; s.wins += w; s.time += run.time;
+	if (!counts()) { saveDirty = true; return; }
+	keep();
+	s.runs++; s.wins += w;
 	s.best = std::max(s.best, run.loop * 5 + run.i + 1);
 	s.byClass[classDef(run.cls).id]++;
-	for (const auto& q : run.kills) s.kills[q.first] += q.second;
 	if (!w) s.deaths[cause]++;
 	std::ostringstream o;
 	o << classDef(run.cls).id << " door " << run.door << " seed " << run.seed << " loop " << run.loop + 1 << " floor " << run.i + 1 << " " << F.theme().id << " " << mmss(run.time) << " kills " << total(run.kills) << " damage " << run.dealt << " souls " << run.souls << " " << (w ? "victory" : cause);
@@ -209,7 +219,7 @@ void Game::press(int id, int)
 	case Resume: pause(false); break;
 	case ToMenu:
 		// En runde som forlates, teller ikke som runde, men det som er gjort, blir med i statistikken
-		if (mode == Mode::Pause && !run.lab) { bank(); for (const auto& q : run.kills) save.stats.kills[q.first] += q.second; save.stats.time += run.time; saveDirty = true; }
+		if (mode == Mode::Pause && !run.lab) { bank(); keep(); saveDirty = true; }
 		if (F.spec.hub) showMenu(); else enterHub();
 		break;
 	case Again: again(); break;

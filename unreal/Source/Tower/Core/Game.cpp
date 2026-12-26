@@ -1,5 +1,6 @@
 // SPILLET: kamp, fiender, lover, runder og tegningen av hvert bilde. Menyer og HUD ligger i Ui.cpp.
 #include "TowerCore.h"
+#include <ctime>
 
 namespace tower
 {
@@ -297,8 +298,9 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	if (skill(Skill::Frost)) f.cold = 2;
 	kick(dmg > 1 ? .22 : .1, dmg > 1 ? .08 : .045);
 	if (f.type != Foe::Klokkeren) f.stun = (dmg > 1 ? .28 : .14) * (skill(Skill::Knus) ? 1.8 : 1);
-	run.dealt += dmg; tally("damage", dmg);
+	wound(f, dmg);
 	if (f.st == St::Idle) { f.st = St::Chase; f.prey = who(h); }
+	meet(f);
 	if (f.st == St::Wind && dmg > 1 && f.type != Foe::Klokkeren && f.type != Foe::Vokter) { f.st = St::Rest; f.t = .5; }
 	if (f.hp > 0) return;
 	if (has(Rule::Gjenreis) && (f.type == Foe::Skjelett || f.type == Foe::Bueskytter))
@@ -320,8 +322,34 @@ void Game::kill(Actor& f, Player* h)
 	dropped(f);
 }
 
+void Game::tallyFirst(const std::string& what)
+{
+	// Dager siden 1970, så tallet får plass i en teller
+	if (counts() && !save.stats.count.count(what)) save.stats.count[what] = static_cast<int>(std::time(nullptr) / 86400);
+}
+
+void Game::tallyTop(const std::string& what, int n)
+{
+	if (counts()) { int& best = save.stats.count[what]; best = std::max(best, n); }
+}
+
+/** Første gang en fiende har sett helten, eller blir truffet. */
+void Game::meet(Actor& f)
+{
+	if (f.met) return;
+	f.met = true;
+	tallyFirst(std::string("first.foe.") + f.D->id);
+	if (F.spec.goal == Goal::Boss && f.type == F.spec.boss) { fight = run.time; tally(std::string("fights.boss.") + f.D->id); }
+}
+
+void Game::wound(Actor& f, int n)
+{
+	run.dealt += n; tally("damage", n); tally(std::string("dealt.foe.") + f.D->id, n);
+}
+
 void Game::dropped(Actor& f)
 {
+	if (F.spec.goal == Goal::Boss && f.type == F.spec.boss) fight = run.time - fight;
 	run.kills[f.D->id]++;
 	const Cell& c = F.cells[static_cast<size_t>(f.safe)];
 	const bool master = F.spec.goal == Goal::Boss && f.type == F.spec.boss;
@@ -348,7 +376,9 @@ void Game::dropped(Actor& f)
 bool Game::hurt(Player& h, int n, const std::string& why)
 {
 	if (h.down || h.inv > 0 || h.dash > 0 || mode != Mode::Play || over > 0 || win > 0) return false;
-	tally("hits taken"); h.hp -= n; h.inv = .9; h.blink = true; if (&h == &p) red = 1;
+	tally("hits taken");
+	for (int i = 0; i <= static_cast<int>(Foe::Dukke); i++) if (why == foeDef(static_cast<Foe>(i)).name) tally(std::string("taken.foe.") + foeDef(static_cast<Foe>(i)).id, n);
+	h.hp -= n; h.inv = .9; h.blink = true; if (&h == &p) red = 1;
 	audio.play(Sfx::Hurt);
 	kick(.35, .09);
 	burst(h.x, h.y + .8, h.z, hexColor("#ff5038"), 14);
@@ -620,7 +650,7 @@ void Game::foe(Actor& f, double dt)
 		if (spark() < dt * 22) { const double a = spark() - .5, b = spark() - .5; bits.push_back({f.x + a * .5, f.y + .4 + spark() * .8, f.z + b * .5, 0, 1.4, 0, .4, Fire2, 1.2, true}); }
 		if ((f.burn -= dt) <= 0 && f.alive() && f.st != St::Pile && f.st != St::Rise)
 		{
-			f.burn = 0; f.flash = .1; run.dealt++;
+			f.burn = 0; f.flash = .1; wound(f, 1);
 			burst(f.x, f.y + .8, f.z, Fire1, 9, 3);
 			if (--f.hp <= 0) { kill(f); return; }
 		}
@@ -656,6 +686,7 @@ void Game::foe(Actor& f, double dt)
 		if ((D.fly ? d < 8 : pd >= 0 && pd < 9) || (f.ai == Move::Boss && d < 9)) { f.st = St::Chase; f.t = .3 + rand() * .4; }
 		else return;
 	}
+	meet(f);
 	if (f.stun > 0) { f.stun -= dt; if (f.st == St::Chase) return; }
 	const double slow = (lit(f) ? .55 : 1) * (f.cold > 0 ? .6 : 1) * (f.elite ? 1.15 : 1), face = std::atan2(dx, dz);
 	if (f.st == St::Chase)
@@ -978,6 +1009,14 @@ void Game::enter()
 	const FloorSpec& s = run.plan[static_cast<size_t>(run.i)];
 	rng = Rng(s.seed + 99u); // samme frø og samme styring gir samme kamp
 	loadFloor(s, !run.lab);
+	if (run.door >= 0)
+	{
+		const std::string door = std::string("door.") + doorDefs()[static_cast<size_t>(run.door)].id, floor = std::string("floor.") + F.theme().id;
+		const int high = run.loop * 5 + run.i + 1;
+		if (run.i == 0) { tally("visits." + door); tallyFirst("first." + door); }
+		tally("visits." + floor); tallyFirst("first." + floor);
+		tallyTop("top." + door, run.i + 1); tallyTop("top." + floor, high); tallyTop(std::string("top.hero.") + classDef(run.cls).id, high);
+	}
 	say(F.name(), s.goal == Goal::Boss ? std::string("Defeat ") + (s.boss == Foe::Vokter ? "the " : "") + foeDef(s.boss).name : goalText(s.goal), s.rules.empty() ? "" : ruleDef(s.rules[0]).text);
 	if (std::any_of(foes.begin(), foes.end(), [](const Actor& f) { return f.type == Foe::Minne; })) { laterT = 4.2; laterA = "You died here"; laterB = "Your skeleton still walks. Defeat it to be fully healed."; }
 }
@@ -1086,6 +1125,14 @@ void Game::finish(bool boss_)
 		if (!run.lab)
 		{
 			record(true);
+			if (counts())
+			{
+				const std::string id_ = std::string("boss.") + foeDef(F.spec.boss).id;
+				int& fast = save.stats.count["fastest." + id_];
+				const int took = std::max(1, rnd(fight * 10)); // tideler av et sekund
+				fast = fast ? std::min(fast, took) : took;
+				tally("beaten." + id_); tally(std::string("wins.hero.") + classDef(run.cls).id);
+			}
 			const std::string id = doorDefs()[static_cast<size_t>(run.door)].id;
 			if (!save.done(id)) { save.cleared.push_back(id); for (const DoorDef& d : doorDefs()) if (d.needs && id == d.needs) opened = d.name; }
 		}
