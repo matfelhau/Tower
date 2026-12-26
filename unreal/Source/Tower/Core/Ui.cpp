@@ -30,7 +30,7 @@ std::string top(const std::map<std::string, int>& m)
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
-		{"0.05", {"New sound effects, and music in every part of the tower.", "The Hunter draws the bow before the arrow flies.", "Pots, crates and barrels can be smashed. Some of them hide a soul.", "Enemies no longer mark their attacks on the floor. Watch how they move.", "Doors and the light behind them are easier to tell apart.", "The view stays still at the Altar of Souls.", "The Stone of Deeds stands against the wall, and the training room is tidier.", "Your progress now follows you from version to version."}},
+		{"0.05", {"The Hunter draws the bow before the arrow flies.", "Pots, crates and barrels can be smashed. Some of them hide a soul.", "Enemies no longer mark their attacks on the floor. Watch how they move.", "Doors and the light behind them are easier to tell apart.", "The view stays still at the Altar of Souls.", "The Stone of Deeds stands against the wall, and the training room is tidier.", "Your progress follows you from version to version, and souls are kept if you quit during a run."}},
 		{"0.04", {"The Altar of Souls: spend souls on twenty skills.", "A larger Hearth with a training room.", "Ghouls, grave callers, grave guards and burning skulls.", "The way out of a floor is a chained door."}},
 		{"0.03", {"The Hearth, a safe floor with three doors.", "The First Steps, a short tower for learning."}},
 		{"0.02", {"Map, statistics and a simpler screen."}},
@@ -42,7 +42,7 @@ const std::vector<Release>& releases()
 std::string Save::write() const
 {
 	std::ostringstream o;
-	o << "version=" << SaveVersion << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls << "\n";
+	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls + pending << "\n";
 	for (const std::string& d : skills) o << "skill=1 " << d << "\n";
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
 	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
@@ -53,12 +53,14 @@ std::string Save::write() const
 	for (const auto& q : stats.byClass) o << "played=" << q.second << " " << q.first << "\n";
 	for (const auto& q : stats.count) o << "count=" << q.second << " " << q.first << "\n";
 	for (const std::string& l : stats.log) o << "log=" << l << "\n";
+	for (const std::string& l : foreign) o << l << "\n";
 	return o.str();
 }
 
 void Save::read(const std::string& s)
 {
 	std::istringstream in(s);
+	version = 0;
 	for (std::string l; std::getline(in, l);)
 	{
 		if (!l.empty() && l.back() == '\r') l.pop_back();
@@ -70,17 +72,23 @@ void Save::read(const std::string& s)
 		q >> n;
 		std::string rest;
 		std::getline(q >> std::ws, rest);
-		if (k == "class") cls = static_cast<Cls>(clampi(n, 0, 2));
+		if (k == "version") version = std::max(0, n);
+		else if (k == "class") cls = static_cast<Cls>(clampi(n, 0, 2));
 		else if (k == "mute") volume = n ? 0 : volume; // fra før lyden fikk trinnløs styrke
 		else if (k == "volume") volume = clampi(n, 0, 100) / 100.;
 		else if (k == "effects") effects = clampi(n, 0, 100) / 100.;
 		else if (k == "music") music = clampi(n, 0, 100) / 100.;
 		else if (k == "ambience") ambience = clampi(n, 0, 100) / 100.;
 		else if (k == "souls") souls = std::max(0, n);
-		else if (k == "skill") { for (int i = 0; i < SkillCount; i++) if (rest == skillDef(i).id && !has(static_cast<Skill>(i))) skills.push_back(rest); }
+		else if (k == "skill") 
+		{
+			bool known = false;
+			for (int i = 0; i < SkillCount; i++) if (rest == skillDef(i).id) { known = true; if (!has(static_cast<Skill>(i))) skills.push_back(rest); }
+			if (!known) foreign.push_back(l);
+		}
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 3); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
 		else if (k == "ghostdoor") ghostDoor = n;
-		else if (k == "cleared" && !done(rest)) cleared.push_back(rest);
+		else if (k == "cleared") { if (!done(rest)) cleared.push_back(rest); }
 		else if (k == "runs") stats.runs = n;
 		else if (k == "wins") stats.wins = n;
 		else if (k == "best") stats.best = n;
@@ -89,16 +97,23 @@ void Save::read(const std::string& s)
 		else if (k == "slain") stats.deaths[rest] = n;
 		else if (k == "count") stats.count[rest] = n;
 		else if (k == "played") stats.byClass[rest] = n;
-		else if (k == "log" && stats.log.size() < 100) stats.log.push_back(v);
+		else if (k == "log") { if (stats.log.size() < 100) stats.log.push_back(v); }
+		else if (foreign.size() < 5000) foreign.push_back(l);
 	}
 	// Lagringer fra før dørene fantes: en seier teller som at tårnet er klart
 	if (stats.wins > 0 && cleared.empty()) cleared = {"steps", "bell"};
 }
 
+/** Sjelene fra runden blir helten sine. */
+void Game::bank()
+{
+	save.souls += run.souls; run.paid = true; save.pending = 0;
+}
+
 void Game::record(bool w)
 {
 	Stats& s = save.stats;
-	save.souls += run.souls;
+	bank();
 	s.runs++; s.wins += w; s.time += run.time;
 	s.best = std::max(s.best, run.loop * 5 + run.i + 1);
 	s.byClass[classDef(run.cls).id]++;
@@ -187,7 +202,7 @@ void Game::press(int id, int)
 	case Resume: pause(false); break;
 	case ToMenu:
 		// En runde som forlates, teller ikke som runde, men det som er gjort, blir med i statistikken
-		if (mode == Mode::Pause && !run.lab) { save.souls += run.souls; for (const auto& q : run.kills) save.stats.kills[q.first] += q.second; save.stats.time += run.time; saveDirty = true; }
+		if (mode == Mode::Pause && !run.lab) { bank(); for (const auto& q : run.kills) save.stats.kills[q.first] += q.second; save.stats.time += run.time; saveDirty = true; }
 		if (F.spec.hub) showMenu(); else enterHub();
 		break;
 	case Again: again(); break;

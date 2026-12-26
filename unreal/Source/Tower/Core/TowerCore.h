@@ -338,11 +338,14 @@ struct Input
 enum class Mode { Menu, Records, News, Settings, Controls, Skills, Play, Pause, End };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
-struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats; std::string write() const; void read(const std::string& s); };
+struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
+	/** Formatet filen kom med, 0 fra før det fantes. Linjer denne utgaven ikke kjenner, tas vare på og skrives tilbake, så en nyere utgave ikke mister noe. */
+	int version = SaveVersion; std::vector<std::string> foreign;
+	std::string write() const; void read(const std::string& s); };
 
 struct Player
 {
-	Cls cls = Cls::Warrior; double x = 0, y = 0, z = 0, cd = 0, dcd = 0, inv = 0, dash = 0, dir = Tau / 8, last = -9, hit = 0, mv = 0, lx = 0, lz = 0, fx = 0, fz = 0, tx = 0, tz = 0;
+	Cls cls = Cls::Warrior; double push = 0; double x = 0, y = 0, z = 0, cd = 0, dcd = 0, inv = 0, dash = 0, dir = Tau / 8, last = -9, hit = 0, mv = 0, lx = 0, lz = 0, fx = 0, fz = 0, tx = 0, tz = 0;
 	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
 	/** Slaget: hit går fra 1 til 0 over dur sekunder. land er sant til det treffer. want og wantDash husker trykk som kom litt for tidlig. */
 	double face = Tau / 8, dur = .32, vx = 0, vz = 0, stride = 0, want = 0, wantDash = 0; bool land = false, heavy = false, blink = false;
@@ -359,7 +362,7 @@ struct Candle { double x, z, h, v; bool on; };
 struct Ring { double x, z, r; bool gone; };
 struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
 struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
-struct Run { Cls cls = Cls::Warrior; bool lab = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
+struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
 
 struct Button { int id, x, y, w, h; std::string label; int scale; double value = -1; };
 
@@ -438,7 +441,7 @@ private:
 	void volumes() { audio.setVolume(save.volume, save.music, save.effects, save.ambience); }
 	void enter();
 	void finish(bool boss);
-	void record(bool w);
+	void bank(); void record(bool w);
 	void die();
 	void endScreen(bool w);
 	void setHero(Cls c);

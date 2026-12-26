@@ -1,3 +1,4 @@
+import sys
 """Pakker figurer, fliser, farger og skrift fra assets/ til unreal/Content/Tower/tower.bin, som C++-kjernen leser."""
 import base64, io, json, os, re, struct
 import numpy as np
@@ -44,4 +45,6 @@ for code in list(range(32, 127)) + list(range(0xa1, 0x100)) + [0x2013]:
     xs = np.flatnonzero(a.any(0)); x0, x1 = (xs[0], xs[-1] + 1) if xs.size else (4, 4)
     G.append((code, x1 - x0, round(ft.getlength(chr(code)) / 20), x0 - 4, [sum(1 << i for i in range(x1 - x0) if a[y, x0 + i]) for y in range(20)]))
 w('H', len(G)); [(w('HBBb', c, wd, ad, l), w('20H', *r)) for c, wd, ad, l, r in G]
-p = f'{ROOT}/unreal/Content/Tower/tower.bin'; os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(out.getvalue()); print(len(out.getvalue()) // 1024, 'kB', len(G), 'tegn')
+p = f'{ROOT}/unreal/Content/Tower/tower.bin'
+if '--check' in sys.argv: sys.exit(0 if open(p, 'rb').read() == out.getvalue() else 'tower.bin er eldre enn assets/. Kjør: python3 tools/unreal/pack.py')
+os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(out.getvalue()); print(len(out.getvalue()) // 1024, 'kB', len(G), 'tegn')

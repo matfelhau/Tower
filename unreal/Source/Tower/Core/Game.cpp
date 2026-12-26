@@ -49,6 +49,7 @@ void Game::tick(double dt, const Input& in)
 	if ((in.pause || in.map) && (mode == Mode::Play || mode == Mode::Pause)) { pause(mode == Mode::Play); in_.back = false; }
 	else if (mode == Mode::Play && in.dash) dash();
 	step(dt);
+	save.pending = run.lab || run.paid ? 0 : run.souls;
 	draw(mode == Mode::Pause || fromPause ? 0 : dt);
 }
 
@@ -85,6 +86,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	F = spec.hub ? buildHub() : buildFloor(spec);
 	Rng r(spec.seed);
 	got = 0; open = false; ft = 0; tideN = 0; win = 0; laterT = 0;
+	if (realRun) saveDirty = true; // sjelene fra etasjen før er trygge selv om spillet stopper
 	water = has(Rule::Tidevann) ? -1 : -9;
 	R.build(F);
 	pots = F.pots;
@@ -470,7 +472,13 @@ void Game::player(double dt)
 	if (in_.attack || in_.attackByMouse || p.want > 0) attack();
 	if (p.land && p.hit < (p.cls == Cls::Hunter ? DrawBow : .78)) release();
 	if (p.wantDash > 0 && p.dcd <= 0 && p.dash <= 0) dash();
-	if (p.dash > 0) smashAll(p.x, p.z, .6); else aside(p.x, p.z, .5);
+	if (p.dash > 0) smashAll(p.x, p.z, .6); else
+	{
+		// Går helten rett mot noe, velter det til slutt, så ingen blir stående fast
+		Pot* q = aside(p.x, p.z, .5);
+		p.push = q ? p.push + dt : 0;
+		if (p.push > .35) { smash(*q, std::sin(p.dir) * .5, std::cos(p.dir) * .5); p.push = 0; }
+	}
 	const Cell* c = cellAt(p.x, p.z);
 	if (c && c->isFree()) p.safe = at(c->i, c->j);
 	look();
@@ -535,6 +543,8 @@ void Game::foe(Actor& f, double dt)
 		f.dir += wrapAngle(face - f.dir) * (1 - std::exp(-dt * 9));
 		double gx = dx / d, gz = dz / d, go = 1;
 		f.clear = true;
+		// De som flyr, kan komme gjennom vegger, men angriper først når det er fri bane
+		if (D.fly) for (double s = 0; s < d && f.clear; s += .4) f.clear = stand(f.x + dx / d * s, f.z + dz / d * s, .2);
 		if (!D.fly && d > 1.8)
 		{
 			for (double s = .5; s < d && f.clear; s += .5) f.clear = stand(f.x + dx / d * s, f.z + dz / d * s, .2);
@@ -544,7 +554,7 @@ void Game::foe(Actor& f, double dt)
 			if (!f.clear && bi >= 0) { const double l = std::max(hyp(bi - f.x, bj - f.z), 1e-6); gx = (bi - f.x) / l; gz = (bj - f.z) / l; }
 		}
 		if (f.ai == Move::Skudd || f.ai == Move::Krans) { if (d < 3.2 && f.clear) go = -.8; else if (d < f.reach && f.clear) go = 0; }
-		else if (d < f.reach * .72) go = 0;
+		else if (d < f.reach * .72 && f.clear) go = 0;
 		if (go != 0)
 		{
 			double sx = gx * go, sz = gz * go;
@@ -581,7 +591,9 @@ void Game::foe(Actor& f, double dt)
 	}
 	else if (f.st == St::Leap)
 	{
-		f.x += std::sin(f.dir) * 8.5 * dt; f.z += std::cos(f.dir) * 8.5 * dt;
+		const double lx = f.x + std::sin(f.dir) * 8.5 * dt, lz = f.z + std::cos(f.dir) * 8.5 * dt;
+		if (stand(lx, f.z, .2)) f.x = lx;
+		if (stand(f.x, lz, .2)) f.z = lz;
 		if (d < .75) hurt(1, D.name);
 		if (f.t <= 0) { f.st = St::Rest; f.t = D.rest; }
 	}
@@ -923,8 +935,8 @@ void Game::hub()
 		burst(p.x, p.y + .8, p.z, classDef(c).color, 26, 4);
 		return;
 	}
-	if (dist_(F.altar) < 2.1) { tip = "The Altar of Souls"; tipB = "E: spend souls. You have " + std::to_string(save.souls) + "."; if (in_.use) { mode = Mode::Skills; focus = 0; audio.play(Sfx::Click); } }
-	if (dist_(F.stone) < 1.9) { tip = "The Stone of Deeds"; tipB = "E: read what you have done"; if (in_.use) { fromPause = false; fromHub = true; mode = Mode::Records; focus = 0; audio.play(Sfx::Click); } }
+	if (dist_(F.altar) < 2.1) { tip = "The Altar of Souls"; tipB = "E: spend souls. You have " + std::to_string(save.souls) + "."; if (in_.use) { mode = Mode::Skills; focus = 0; in_.accept = in_.click = false; audio.play(Sfx::Click); } }
+	if (dist_(F.stone) < 1.9) { tip = "The Stone of Deeds"; tipB = "E: read what you have done"; if (in_.use) { fromPause = false; fromHub = true; mode = Mode::Records; focus = 0; in_.accept = in_.click = false; audio.play(Sfx::Click); } }
 	const Cell* here = cellAt(p.x, p.z);
 	const int room = here ? here->room : -1;
 	if (room >= 0 && room != lastRoom) { if (lastRoom != -9) { static const char* Name[] = {"The Hearth", "The Altar Room", "The Training Room"}; say(Name[room], ""); } lastRoom = room; }

@@ -62,14 +62,14 @@ FString ATowerController::SavePath() const
 	return FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("HollowSpire"), IsTestRun() ? TEXT("tower-save-test.txt") : TEXT("tower-save.txt"));
 }
 
-/** Utgavene til og med 0.04 lagret i sin egen mappe. Første gang kopieres den nyeste av dem hit. Den gamle filen røres ikke. */
-void ATowerController::AdoptOldSave() const
+/** Utgavene til og med 0.04 lagret i sin egen mappe. Første gang kopieres den nyeste av dem hit. Den gamle filen røres ikke. Svarer usant hvis det fantes en, men den ikke lot seg kopiere. */
+bool ATowerController::AdoptOldSave() const
 {
 	IFileManager& Files = IFileManager::Get();
 	const FString Target = SavePath();
 	if (Files.FileExists(*Target))
 	{
-		return;
+		return true;
 	}
 	const FString Name = FPaths::GetCleanFilename(Target);
 	TArray<FString> Found;
@@ -93,12 +93,14 @@ void ATowerController::AdoptOldSave() const
 			Best = File;
 		}
 	}
-	if (!Best.IsEmpty())
+	if (Best.IsEmpty())
 	{
-		Files.MakeDirectory(*FPaths::GetPath(Target), true);
-		const bool bCopied = Files.Copy(*Target, *Best, false) == COPY_OK;
-		UE_LOG(LogTower, Display, TEXT("Lagring kopiert fra %s: %s"), *Best, bCopied ? TEXT("ja") : TEXT("nei"));
+		return true;
 	}
+	Files.MakeDirectory(*FPaths::GetPath(Target), true);
+	const bool bCopied = Files.Copy(*Target, *Best, false) == COPY_OK;
+	UE_LOG(LogTower, Display, TEXT("Lagring kopiert fra %s: %s"), *Best, bCopied ? TEXT("ja") : TEXT("nei"));
+	return bCopied;
 }
 
 void ATowerController::BeginPlay()
@@ -119,11 +121,28 @@ void ATowerController::BeginPlay()
 	}
 
 	FTowerGamePtr NewGame = MakeShared<tower::Game, ESPMode::ThreadSafe>();
-	AdoptOldSave();
+	bKeepSave = !AdoptOldSave();
 	FString Saved;
 	if (FFileHelper::LoadFileToString(Saved, *SavePath()))
 	{
 		NewGame->save.read(TCHAR_TO_UTF8(*Saved));
+		if (NewGame->save.version < tower::SaveVersion)
+		{
+			// Behold filen slik den var før denne utgaven løfter formatet
+			const FString Before = FPaths::GetBaseFilename(SavePath(), false) + FString::Printf(TEXT(".v%d.txt"), NewGame->save.version);
+			if (!IFileManager::Get().FileExists(*Before))
+			{
+				IFileManager::Get().Copy(*Before, *SavePath(), false);
+			}
+		}
+	}
+	else if (IFileManager::Get().FileExists(*SavePath()))
+	{
+		bKeepSave = true;
+	}
+	if (bKeepSave)
+	{
+		UE_LOG(LogTower, Warning, TEXT("Lagringen kunne ikke leses, og blir ikke rørt i denne økten"));
 	}
 	if (!NewGame->init(Data.GetData(), static_cast<size_t>(Data.Num()), FPlatformTime::Cycles()))
 	{
@@ -154,6 +173,10 @@ void ATowerController::Store()
 	if (Game.IsValid())
 	{
 		Game->saveDirty = false;
+		if (bKeepSave)
+		{
+			return;
+		}
 		// Skriv ved siden av og bytt til slutt, så et avbrudd aldri ødelegger lagringen
 		const FString Path = SavePath(), Fresh = Path + TEXT(".new");
 		if (FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Game->save.write().c_str())), *Fresh, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
