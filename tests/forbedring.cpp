@@ -159,6 +159,23 @@ static void volley(Game& g)
 	expect(shots >= 9, "Hunter skyter like fort som før");
 }
 
+/** Foran en åpen dør i The Hearth er lyset sterkest. Helten skal fortsatt ha fargene sine (#68). */
+static void doorlight(Game& g)
+{
+	int kept = 0;
+	for (int c = 0; c < 3; c++)
+	{
+		g.save.cls = static_cast<Cls>(c); g.enterHub();
+		const Cell& e = g.F.cells[static_cast<size_t>(g.F.doors[0].front)];
+		g.p.x = e.i; g.p.z = e.j;
+		for (int i = 0; i < 150; i++) g.tick(1 / 60., Input());
+		int all = 0, white = 0;
+		for (const u32 q : g.R.hero.px) if (q) { all++; white += (q & 255) > 170 && (q >> 8 & 255) > 170 && (q >> 16 & 255) > 170; }
+		kept += all > 500 && white < all * .35;
+	}
+	expect(kept == 3, "heltene beholder fargene foran en åpen dør");
+}
+
 int main()
 {
 	std::ifstream f("unreal/Content/Tower/tower.bin", std::ios::binary);
@@ -170,5 +187,6 @@ int main()
 	melee(g);
 	holstered(g);
 	volley(g);
+	doorlight(g);
 	return failed;
 }
