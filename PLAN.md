@@ -53,6 +53,8 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | **0.9.0** Demo | En avgrenset utgave for fremmede spillere | Navn, Steam-side, ytelse |
 | **1.0.0** Lansering | Hollow Spire på Steam | Det demoen lærte oss |
 
+**Byggegrener:** 0.1.0 til 0.2.1 bygges fra hver sin gren, `bygg-0.1.0` til `bygg-0.2.1`, og ikke fra toppen av `unreal`. Hver gren er den testede utgaven pluss rettelsen av utgangen (#219). Ikke slett grenene, og ikke slå dem inn i `unreal`.
+
 ## 0.0.5: Bedre å spille
 - [Bestemt] Ny lyd og bakgrunnsmusikk, uten steglyd.
 - [Bestemt] Strekene som viser angrep fjernes. Fiendene viser det med kroppen.
