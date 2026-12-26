@@ -55,6 +55,8 @@ struct Bot
 			if (g.F.spec.goal == Goal::Lys) for (const Candle& l : g.candles) { if (!l.on) see(l.x, l.z); }
 			if (g.F.spec.goal == Goal::Sjeler) for (const Actor& f : g.foes) { if (f.alive()) see(f.x, f.z); }
 		}
+		// Mot The Choirmaster tar boten sangerne først
+		if (g.song.on && g.song.alone < 0) { double best = 1e9; for (const Actor& f : g.foes) if (const double d = hyp(f.x - p.x, f.z - p.z); f.part >= 0 && f.alive() && d < best) { best = d; x = f.x; z = f.z; foe = &f; nd = d; } }
 		g.botX = g.botZ = 0;
 		if (aim) go(x, z);
 		const bool lighting = g.F.spec.goal == Goal::Lys && aim && !g.open && hyp(x - p.x, z - p.z) < .8;
@@ -68,6 +70,10 @@ struct Bot
 			g.attack();
 			if (nd < 2.4) for (int i = 0; i < SlotCount; i++) if (q.next() < .1) g.cast(p, i);
 		}
+		// Ut av vinduene på gulvet, og unna stokkene, korteste vei
+		const auto flee = [&](double a, double b, double r) { const double dx = p.x - a, dz = p.z - b, d = std::max(hyp(dx, dz), 1e-3); if (d < r) { go(a + dx / d * (r + .8), b + dz / d * (r + .8)); } };
+		for (const Rose& r : g.song.roses) if (r.at - g.song.time < .9) flee(r.x, r.z, 1.6);
+		if (const Actor* m = g.song.on ? g.boss() : nullptr; m && m->st == St::Wind) flee(m->x, m->z, 2.6);
 		bool threat = false;
 		for (const Actor& f : g.foes) threat |= f.st == St::Wind && f.t < .12 && hyp(f.x - p.x, f.z - p.z) < f.reach + .4;
 		for (const Shot& s : g.shots) threat |= !s.mine && hyp(s.x - p.x, s.z - p.z) < 1.1;

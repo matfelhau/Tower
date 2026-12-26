@@ -34,6 +34,8 @@ const FoeDef& foeDef(Foe f)
 		{"gravvakt", "Tomb Guard", 1, 5, 1.5, 1.45, .65, 1.1, Move::Hugg, 8, 1.05, false},
 		{"skalle", "Burning Skull", 0, 1, 2.7, 3.4, .5, 1, Move::Sprang, 8, .8, true},
 		{"false", "False Prisoner", 0, 3, 2.7, 1.3, .55, .8, Move::Hugg, 8, 1, false},
+		{"choirmaster", "The Choirmaster", 1, 44, 1.2, 2.2, .9, .6, Move::Boss, 8, 1.55, false},
+		{"singer", "Choir Singer", 1, 7, 0, 0, 1, 1, Move::Hugg, 4.2, 1.05, true},
 		{"dukke", "Training Dummy", 9, 99, 0, 0, 1, 1, Move::Hugg, 8, 1, false}};
 	return D[static_cast<int>(f)];
 }
@@ -46,7 +48,8 @@ const ThemeDef& themeDef(Theme t)
 		{"kapell", "The Unlit Chapel", static_cast<int>(Rule::Morke), {Goal::Lys}, {{Foe::Gjenferd, 3}, {Foe::Skjelett, 1.5}, {Foe::Skalle, 1.6}, {Foe::Kaller, 1.3}}, false, hexColor("#ffc85a"), hexColor("#c8c4ff")},
 		{"galleri", "The Shattered Gallery", static_cast<int>(Rule::Speil), {Goal::Nokkel, Goal::Sjeler}, {{Foe::Gjenferd, 2}, {Foe::Bueskytter, 2}, {Foe::Skjelett, 1.5}, {Foe::Skalle, 1.2}, {Foe::Vakt, 1.4}}, false, hexColor("#7ff5e2"), hexColor("#ffffff")},
 		{"klokke", "The Bell Chamber", -1, {Goal::Boss}, {{Foe::Skjelett, 1}}, true, hexColor("#ff4326"), hexColor("#ff8860")},
-		{"celler", "The Endless Cells", static_cast<int>(Rule::Fanger), {Goal::Nokkel, Goal::Sjeler}, {{Foe::Vakt, 2}, {Foe::Skjelett, 3}, {Foe::Bueskytter, 1.5}, {Foe::Gast, 1.5}, {Foe::Kaller, .6}}, false, hexColor("#ffb060"), hexColor("#d8b090")}};
+		{"celler", "The Endless Cells", static_cast<int>(Rule::Fanger), {Goal::Nokkel, Goal::Sjeler}, {{Foe::Vakt, 2}, {Foe::Skjelett, 3}, {Foe::Bueskytter, 1.5}, {Foe::Gast, 1.5}, {Foe::Kaller, .6}}, false, hexColor("#ffb060"), hexColor("#d8b090")},
+		{"koret", "The Unlit Choir", static_cast<int>(Rule::Morke), {Goal::Boss}, {{Foe::Gjenferd, 1}}, true, hexColor("#ffc85a"), hexColor("#c8c4ff")}};
 	return D[static_cast<int>(t)];
 }
 
@@ -75,7 +78,7 @@ const std::vector<DoorDef>& doorDefs()
 			{"The Broken Gallery", Theme::Galleri, -1, Goal::Sjeler, 4, .85},
 			{"The Dim Chapel", Theme::Kapell, static_cast<int>(Rule::Morke), Goal::Lys, 4, 1},
 			{"The Warden's Hall", Theme::Klokke, -1, Goal::Boss, 0, 1}}},
-		{"bell", "The Bell Tower", "Five floors, and the one who rings for the dead.", 1, "steps", Foe::Klokkeren, 0, {}},
+		{"bell", "The Bell Tower", "Five floors, and a keeper waiting at the top.", 1, "steps", Foe::Klokkeren, 0, {}},
 		{"restless", "The Restless Tower", "The same tower, but its laws have moved.", 2, "bell", Foe::Klokkeren, 1, {}},
 		{"stair", "The Endless Stair", "A tower without a top. An Echo waits after every floor.", 1, nullptr, Foe::Klokkeren, 0, {}, true}};
 	return D;
