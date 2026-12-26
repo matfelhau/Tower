@@ -10,12 +10,18 @@ const u32 Edge = hexColor("#c08a3c"), Rust = hexColor("#7c4c26"), Shut = hexColo
 const char* const RoomName[] = {"The Hearth", "The Altar Room", "The Training Room"};
 }
 
-/** Alt som kan brukes i The Hearth, med figuren som vises og hvor nær man må stå. */
+/** Alt som kan brukes i The Hearth, og spakene i The Endless Cells, med figuren som vises og hvor nær man må stå. */
 std::vector<Game::Thing> Game::things() const
 {
 	std::vector<Thing> l;
-	if (!F.spec.hub) return l;
 	const Sheet& props = assets.sheets.at("props");
+	for (size_t i = 0; i < F.bars.size(); i++)
+	{
+		if (latches[i].pulled) continue;
+		const Bars& b = F.bars[i]; const Cell& c = F.cells[static_cast<size_t>(b.lever)];
+		l.push_back({Thing::Lever, static_cast<int>(i), &props, props.names.at("spak"), static_cast<double>(c.i), c.h, static_cast<double>(c.j), b.lever, 1.6, b.kind == Bars::Port ? "Gate Lever" : b.kind == Bars::Iron ? "Iron Door Lever" : "Cell Lever", b.kind == Bars::Port ? "Raise the gate" : "Open the cell", ""});
+	}
+	if (!F.spec.hub) return l;
 	for (size_t i = 0; i < F.doors.size(); i++)
 	{
 		const Doorway& w = F.doors[i]; const DoorDef& d = doorDefs()[i];
@@ -39,16 +45,21 @@ std::vector<Game::Thing> Game::things() const
 	return l;
 }
 
-/** Finner det helten står ved, bruker det når knappen trykkes, og sier fra når hen går inn i et nytt rom. */
-void Game::hub()
+void Game::reachFor(const std::vector<Thing>& l)
 {
-	const std::vector<Thing> l = things();
 	close = -1; double best = 1e9;
 	for (size_t i = 0; i < l.size(); i++)
 	{
 		const Cell& c = F.cells[static_cast<size_t>(l[i].cell)]; const double d = hyp(c.i - p.x, c.j - p.z);
 		if (d < l[i].reach && d < best) { best = d; close = static_cast<int>(i); }
 	}
+}
+
+/** Bruker det helten står ved når knappen trykkes, og sier fra når hen går inn i et nytt rom. */
+void Game::hub()
+{
+	const std::vector<Thing> l = things();
+	reachFor(l);
 	// Musen virker også, men bare på det helten står ved
 	if (close >= 0 && (in_.use || (in_.click && hover == close)))
 	{
@@ -126,14 +137,14 @@ void Game::sign(const Thing& a, bool near_)
 	U.text(q + cap, y + 25, line, locked ? hexColor("#f08a78") : Text);
 }
 
-/** Skilt og romnavn. Musen vinner over det helten står ved, så det aldri er mer enn ett skilt. */
+/** Skilt, og romnavn i The Hearth. Musen vinner over det helten står ved, så det aldri er mer enn ett skilt. */
 void Game::hearth()
 {
 	signBox = {};
 	const std::vector<Thing> l = things();
 	const int i = hover >= 0 ? hover : close;
 	if (mode == Mode::Play && leaving < 0 && i >= 0 && i < static_cast<int>(l.size())) sign(l[static_cast<size_t>(i)], i == close);
-	if (lastRoom < 0) return;
+	if (lastRoom < 0 || !F.spec.hub) return;
 	const std::string name = RoomName[lastRoom], under = lastRoom == 1 ? std::to_string(save.souls) + (save.souls == 1 ? " soul" : " souls") : lastRoom == 2 ? "Practice" : "Safe";
 	const int w = std::max(U.textWidth(name), U.textWidth(under)) + 22, right = fl(viewW * pixelScale / textScale) - 16;
 	U.rect(right - w, 16, w, 40, hexColor("#0d0811")); U.rect(right - 2, 16, 2, 40, Edge);

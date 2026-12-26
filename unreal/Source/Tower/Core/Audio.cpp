@@ -10,8 +10,8 @@ namespace tower
 {
 namespace
 {
-constexpr const char* TrackNames[] = {"music_hub", "music_floor", "music_boss", "music_stair1", "music_tension", "music_stair2", "music_stair3", "music_stair4"};
-constexpr size_t Tension = 4, Climb = 5; // de første er låter, resten er lag som følger en av dem
+constexpr const char* TrackNames[] = {"music_hub", "music_floor", "music_boss", "music_stair1", "music_cells", "music_tension", "music_stair2", "music_stair3", "music_stair4"};
+constexpr size_t Tension = 5, Climb = 6; // de første er låter, resten er lag som følger en av dem
 constexpr float Ceiling = .84f, Gain = 1.5f;
 /** Hvor mye av lyden som sendes ut i rommet, og kortest tid mellom to av samme slag. */
 struct Manner { double room = .22, gap = .05; };
@@ -23,12 +23,12 @@ Manner manner(Sfx s)
 	case Sfx::Draw: case Sfx::Swing: case Sfx::Dash: case Sfx::Lunge: return {.14, .06};
 	case Sfx::Magic: case Sfx::Hex: case Sfx::Soul: case Sfx::Freeze: case Sfx::Vanish: case Sfx::Lance: case Sfx::Harvest: case Sfx::Flame: case Sfx::Bones: case Sfx::Souls: return {.4, .06};
 	case Sfx::Groan: case Sfx::Rattle: case Sfx::Whisper: case Sfx::Fade: return {.5, .35};
-	case Sfx::Bell: case Sfx::Gate: case Sfx::Unlock: case Sfx::Learn: case Sfx::Death: case Sfx::Roar: case Sfx::FlameAll: case Sfx::BonesAll: case Sfx::SoulsAll: case Sfx::Curse: return {.45, .3};
+	case Sfx::Bell: case Sfx::Gate: case Sfx::Unlock: case Sfx::Learn: case Sfx::Death: case Sfx::Roar: case Sfx::FlameAll: case Sfx::BonesAll: case Sfx::SoulsAll: case Sfx::Curse: case Sfx::Bars: case Sfx::Cage: case Sfx::Friend: case Sfx::Fiend: case Sfx::Alarm: case Sfx::Seal: case Sfx::Ringer: case Sfx::Warden: case Sfx::Herald: case Sfx::Fallen: return {.45, .3};
 	default: return {};
 	}
 }
 /** Lyder med tone holder tonen, så de passer til musikken. */
-bool steady(Sfx s) { return s == Sfx::Bell || s == Sfx::Death || s == Sfx::Gate || s == Sfx::Unlock || s == Sfx::Learn || s == Sfx::Magic || s == Sfx::Hex || s == Sfx::Soul || s == Sfx::Freeze || s == Sfx::Candle || s == Sfx::Lance || s == Sfx::Harvest || (s >= Sfx::Flame && s <= Sfx::Curse); }
+bool steady(Sfx s) { return s == Sfx::Bell || s == Sfx::Death || s == Sfx::Gate || s == Sfx::Unlock || s == Sfx::Learn || s == Sfx::Magic || s == Sfx::Hex || s == Sfx::Soul || s == Sfx::Freeze || s == Sfx::Candle || s == Sfx::Lance || s == Sfx::Harvest || (s >= Sfx::Flame && s <= Sfx::Curse) || s == Sfx::Friend || s == Sfx::Fiend || s >= Sfx::Alarm; }
 /** Leser mellom prøvene langs en myk kurve. Rette streker ville lagt til en skarp sus. */
 double sample(const Clip& c, double at, int ch, bool loop)
 {
@@ -117,8 +117,8 @@ bool Audio::load(const u8* data, size_t size)
 	if (size < 6 || std::memcmp(p, "TWS", 3) != 0 || (p[3] != '1' && p[3] != '2')) return false;
 	const bool packed = p[3] == '2';
 	p += 4; get(n);
-	struct Job { std::string name; size_t at; const u8* p; size_t size; };
-	std::vector<Job> jobs;
+	struct Packed { std::string name; size_t at; const u8* p; size_t size; };
+	std::vector<Packed> jobs;
 	for (; n > 0; n--)
 	{
 		u8 len = 0, ch = 0; u32 frames = 0;
@@ -185,8 +185,8 @@ void Audio::distant(double dt)
 		Voice q{c, 0, 1, 1, 1, room, 1}; side(pan, q.l, q.r); q.l *= v; q.r *= v;
 		to.push_back(q);
 	};
-	if (want == Floors && tension < .2 && phrases.empty() && (nextPhrase -= dt) < 0) { add(phrases, "music_phrase", 1, 0, 0); nextPhrase = 6 + rng.next() * 14; }
-	if (tower && (nextFar -= dt) < 0) { add(fars, "far", .5 + rng.next() * .5, rng.next() * 1.6 - .8, .9); nextFar = 11 + rng.next() * 18; }
+	if ((want == Floors || want == Cells) && tension < .2 && phrases.empty() && (nextPhrase -= dt) < 0) { add(phrases, "music_phrase", 1, 0, 0); nextPhrase = 6 + rng.next() * 14; }
+	if (tower && (nextFar -= dt) < 0) { add(fars, want == Cells ? "far_cells" : "far", .5 + rng.next() * .5, rng.next() * 1.6 - .8, .9); nextFar = 11 + rng.next() * 18; }
 	if (tower && (nextDrip -= dt) < 0) { add(fars, "drip", .3 + rng.next() * .7, rng.next() * 1.8 - .9, .8); nextDrip = 2 + rng.next() * 8; }
 }
 
@@ -198,6 +198,7 @@ void Audio::render(float* out, int frames, int channels, int rate)
 	for (double& h : heat) h *= std::exp(-block / 2.2);
 	for (double& q : since) q += block;
 	distant(block);
+	const bool floors = want == Floors || want == Cells;
 	const double quick = 1 - std::exp(-dt * 30), drift = 1 - std::exp(-dt / .35), in = 1 - std::exp(-dt / .9), slow = 1 - std::exp(-dt / 1.6), denseUp = 1 - std::exp(-dt / .012), denseDown = 1 - std::exp(-dt / .22), release = std::exp(-dt / .12);
 	const double squeeze = 1 - std::exp(-dt / .0011);
 	auto voice = [&](Voice& v, double& l, double& r, double& send)
@@ -210,6 +211,8 @@ void Audio::render(float* out, int frames, int channels, int rate)
 		l += v.lowL * v.l; r += v.lowR * v.r; send += (v.lowL * v.l + v.lowR * v.r) * .5 * v.send;
 		v.at += step * v.pitch;
 	};
+	// Kamplaget følger den av etasjelåtene som høres best
+	const size_t beat = music[Cells].gain > music[Floors].gain ? Cells : Floors;
 	double doorToL, doorToR; side(doorAt.pan * .8, doorToL, doorToR); doorToL *= doorAt.volume; doorToR *= doorAt.volume;
 	for (int i = 0; i < frames; i++)
 	{
@@ -223,11 +226,11 @@ void Audio::render(float* out, int frames, int channels, int rate)
 			Loop& q = music[k];
 			const bool layer = k >= Tension;
 			// Lagene i trappen puster: de trekker seg halvveis tilbake når ingen fiender er våkne, så det ikke blir slitsomt
-			const double goal = k == Tension ? (want == Floors ? tension : 0) : k >= Climb ? (want == Stair ? clampd(climb * 3 - static_cast<double>(k - Climb), 0, 1) * (.5 + .5 * tension) : 0) : want == static_cast<int>(k) ? 1 : 0;
+			const double goal = k == Tension ? (floors ? tension : 0) : k >= Climb ? (want == Stair ? clampd(climb * 3 - static_cast<double>(k - Climb), 0, 1) * (.5 + .5 * tension) : 0) : want == static_cast<int>(k) ? 1 : 0;
 			q.gain += (goal - q.gain) * (goal > q.gain ? in : slow);
 			if (!q.c || (q.gain < .001 && goal <= 0)) { if (!layer) q.at = 0; continue; }
 			const double len = static_cast<double>(q.c->frames());
-			if (layer) q.at = std::fmod(music[k == Tension ? Floors : Stair].at, len); // lagene går i takt med låten
+			if (layer) q.at = std::fmod(music[k == Tension ? beat : static_cast<size_t>(Stair)].at, len); // lagene går i takt med låten
 			ml += sample(*q.c, q.at, 0, true) * q.gain; mr += sample(*q.c, q.at, 1, true) * q.gain;
 			if (!layer && (q.at += step) >= len) q.at -= len;
 		}

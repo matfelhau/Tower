@@ -52,15 +52,15 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.0.8";
+constexpr const char* GameVersion = "0.0.9";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
 
 enum class Cls { Warrior, Wizard, Hunter };
-enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Dukke };
-enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke };
-enum class Rule { Gjenreis, Tidevann, Morke, Speil };
+enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Falsk, Dukke };
+enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke, Celler };
+enum class Rule { Gjenreis, Tidevann, Morke, Speil, Fanger };
 enum class Goal { Sjeler, Nokkel, Lys, Boss };
 enum class Layout { Slange, Stjerne, Ring, Floke, Arena };
 enum class Move { Hugg, Skudd, Sprang, Boss, Bolge, Vifte, Vekk, Krans };
@@ -135,15 +135,19 @@ inline int at(int i, int j) { return i < 0 || j < 0 || i >= GridN || j >= GridN 
 
 struct Cell
 {
-	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false, bare = false; int room = -1;
+	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false, bare = false; int room = -1; /** Cellen ruten er i, som plass i Floor::cages. */ int cage = -1;
 	bool isFree() const { return used && !solid; }
 };
 /** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne, 3 og 4 kiste inntil veggen langs x og z. */
 struct Pot { double x, z; int kind; bool gone = false; };
 /** Hva et rom er til i etasjen. Et rom i Rooms.cpp kan passe til flere. */
 enum Job { JobStart = 1, JobFight = 2, JobTreasure = 4, JobRest = 8, JobGoal = 16 };
-/** Et rom som data. grade: laveste vanskelighetsgrad. turn: rommet kan snus alle veier, ellers bare speiles mot høyre og venstre. Tegnene er forklart i Rooms.cpp. */
-struct RoomDef { const char* name; Theme theme; int grade, jobs; bool turn; std::vector<const char*> map, sets; };
+/** Hvordan et rom kan snus: bare speiles mot høyre og venstre, alle veier, eller bytte om de to bakveggene så det som står inntil dem, fortsatt gjør det. */
+enum Turn { TurnMirror = 0, TurnAny = 1, TurnSwap = 2 };
+/** Rom som hører sammen: et vaktrom ligger alltid ved en celleblokk. */
+enum Kin { KinNone, KinBlock, KinGuard };
+/** Et rom som data. grade: laveste vanskelighetsgrad. Tegnene er forklart i Rooms.cpp. */
+struct RoomDef { const char* name; Theme theme; int grade, jobs, turn; std::vector<const char*> map, sets; int kin = KinNone; };
 const std::vector<RoomDef>& roomDefs();
 /** def peker inn i roomDefs(), set er møbleringen, og turn er hvordan det er snudd: 1 speilet i x, 2 i z, 4 x og z byttet. */
 struct Room { int id = 0, def = -1, set = 0, turn = 0, job = JobStart, cx = 0, cz = 0; bool low = false; std::vector<int> links; };
@@ -158,10 +162,16 @@ struct FloorSpec { Theme theme = Theme::Krypt; std::vector<Rule> rules; Goal goa
 struct Fixture { const char* prop; int cell; double x = 0, z = 0; };
 /** Dør i en vegg. i, j er veggruten, fx sier at veggen vender mot +x (ellers +z), og front er gulvruten foran. */
 struct Doorway { int i = 0, j = 0; bool fx = false; int front = -1; double x() const { return fx ? i + .5 : i; } double z() const { return fx ? j : j + .5; } };
+/** En dør med gitter, eller en port over en gang. Den åpnes med spaken i ruten lever og stenger rutene i tiles. fx sier at den vender mot +x (ellers +z). */
+struct Bars { enum Kind { Cell, Iron, Port } kind = Cell; bool fx = false; double x = 0, z = 0; std::vector<int> tiles; int lever = -1; /** Cellen bak, eller -1. */ int cage = -1; };
+/** Den som sitter i cellen. */
+enum class Inmate { Friend, Enemy, Treasure };
+/** En celle. spot er ruten fangen står i. mute er sant når fangen ikke svarer. */
+struct Cage { std::vector<int> cells; int spot = -1, bars = -1, room = -1; Inmate who = Inmate::Treasure; Foe foe = Foe::Skjelett; int line = 0; bool mute = false; };
 struct Floor
 {
 	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1, blocked = 0;
-	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures;
+	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures; std::vector<Bars> bars; std::vector<Cage> cages;
 	const char* name() const { return spec.title ? spec.title : theme().name; }
 	const ThemeDef& theme() const { return themeDef(spec.theme); }
 	Cell* cell(int n) { return n < 0 || !cells[static_cast<size_t>(n)].used ? nullptr : &cells[static_cast<size_t>(n)]; }
@@ -172,6 +182,8 @@ Floor buildFloor(const FloorSpec& spec);
 /** Den trygge etasjen: dørene, de andre heltene (posts) og steinen med rekorder. */
 Floor buildHub();
 std::vector<int> flood(const std::vector<Cell>& cells, int from);
+/** Rutene slik de er når portene er åpne, og cellene også hvis cells er sant. */
+std::vector<Cell> unbarred(const Floor& F, bool cells);
 std::vector<FloorSpec> planRun(u32 seed, int loop);
 std::vector<FloorSpec> planDoor(const DoorDef& d, u32 seed);
 
@@ -199,7 +211,7 @@ struct Prop { int frame; double x, y, z; int cell; };
 struct Flame { double x, y, z, s; int cell; };
 struct Ink { u32 c = 0; int mode = 0; }; // 0 ingenting, 1 halv, 2 hel, 3 mørk
 /** flash er fargen figuren lyser opp mot, og lean er hvor mange piksler hodet kastes til siden. */
-struct ActorStyle { u32 flash = 0, half = 0, xray = 0, rim = 0; double dissolve = 0, lean = 0; bool fade = false, ghost = false; };
+struct ActorStyle { u32 flash = 0, half = 0, xray = 0, rim = 0; double dissolve = 0, lean = 0; bool fade = false, ghost = false; /** Bare et mørkt omriss. */ bool dark = false; };
 
 inline u32 mix(u32 a, u32 b) { return (((a & 0xfefefe) >> 1) + ((b & 0xfefefe) >> 1)) | 0xff000000u; }
 
@@ -247,6 +259,8 @@ public:
 	void shadow(double x, double z, double h, double r);
 	int frame(const Sheet& s, const char* anim, double dir, int i) const;
 	void actor(const Sheet& s, int fi, double x, double y, double z, const ActorStyle& o);
+	/** Pynt som beveger seg, som en dør. Den tegnes i hvert bilde, før figurene. */
+	void moving(const char* name, double x, double y, double z);
 	/** Én lys piksel rundt figuren og én mørk utenfor. Hull i figuren regnes med. */
 	void outline(const Sheet& s, int fi, double x, double y, double z, u32 c);
 	/** Om (X, Y) i spillbildet er på figuren. */
@@ -327,10 +341,12 @@ struct Canvas
 
 // ---------------------------------------------------------------- lyd (Audio.cpp)
 // Ting som knuses: Smash er krukker, Crate er kasser og tønner, Chest er kister.
+// The Endless Cells: Lever er spaken, Bars gitterporten, Cage buret som senkes, Friend og Fiend fangen som slippes ut, Alarm vaktrommet.
+// Sjefene: Seal når dørene låses, Ringer og Warden når de kommer, Herald når navnet vises, Fallen når sjefen er slått.
 // Evnene: Shield, Harvest, Reap, Slam, Lance, Freeze (Winter Grave), Vanish (Shadow Step) og Fan.
 // Echoes: Flame, Bones og Souls når en i familien velges, og ...All når alle tre er samlet. Curse er The Bargain.
-enum class Sfx { Swing, Heavy, Lunge, Hit, Crush, Stick, Block, Draw, Shot, Magic, Hex, Boom, Dash, Hurt, Bone, Collapse, Slump, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Smash, Freeze, Slam, Vanish, Shield, Harvest, Reap, Lance, Fan, Flame, Bones, Souls, FlameAll, BonesAll, SoulsAll, Curse, Crate, Chest };
-constexpr const char* SfxNames[] = {"swing", "heavy", "lunge", "hit", "crush", "stick", "block", "draw", "shot", "magic", "hex", "boom", "dash", "hurt", "bone", "collapse", "slump", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "smash", "freeze", "slam", "vanish", "shield", "harvest", "reap", "lance", "fan", "flame", "bones", "souls", "flameall", "bonesall", "soulsall", "curse", "crate", "chest"};
+enum class Sfx { Swing, Heavy, Lunge, Hit, Crush, Stick, Block, Draw, Shot, Magic, Hex, Boom, Dash, Hurt, Bone, Collapse, Slump, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Smash, Freeze, Slam, Vanish, Shield, Harvest, Reap, Lance, Fan, Flame, Bones, Souls, FlameAll, BonesAll, SoulsAll, Curse, Crate, Chest, Lever, Bars, Cage, Friend, Fiend, Alarm, Seal, Ringer, Warden, Herald, Fallen };
+constexpr const char* SfxNames[] = {"swing", "heavy", "lunge", "hit", "crush", "stick", "block", "draw", "shot", "magic", "hex", "boom", "dash", "hurt", "bone", "collapse", "slump", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "smash", "freeze", "slam", "vanish", "shield", "harvest", "reap", "lance", "fan", "flame", "bones", "souls", "flameall", "bonesall", "soulsall", "curse", "crate", "chest", "lever", "bars", "cage", "friend", "fiend", "alarm", "seal", "ringer", "warden", "herald", "fallen"};
 constexpr size_t SfxCount = std::size(SfxNames);
 /** Hvor sterkt en lyd høres, og fra hvilken side: -1 er venstre, 1 er høyre. */
 struct Spot { double volume = 1, pan = 0; Spot() = default; Spot(double v, double p = 0) : volume(v), pan(p) {} Spot operator*(double k) const { return {volume * k, pan}; } };
@@ -350,14 +366,14 @@ class Audio
 {
 public:
 	static constexpr int Rate = 32000;
-	enum Track { Silence = -1, Hearth = 0, Floors = 1, Boss = 2, Stair = 3 };
+	enum Track { Silence = -1, Hearth = 0, Floors = 1, Boss = 2, Stair = 3, Cells = 4 };
 	/** Leser sound.bin (tools/sound/build.py). */
 	bool load(const u8* data, size_t size);
 	/** Resten er trygt å kalle fra spilltråden mens lydtråden leser. */
 	void play(Sfx s, Spot at = {});
 	/** Bytter musikk med en myk overgang. Å be om den som alt spiller, gjør ingenting. */
 	void setMusic(int track) { std::lock_guard<std::mutex> g(lock); want = track; }
-	/** 0 er rolig, 1 er full kamp. Legger slag og celloer oppå musikken i etasjene. */
+	/** 0 er rolig, 1 er full kamp. Legger slag og celloer oppå Floors og Cells. */
 	void setTension(double v) { std::lock_guard<std::mutex> g(lock); tension = clampd(v, 0, 1); }
 	/** Hvor høyt i The Endless Stair vi er, fra 0 til 1. Legger lag på lag oppå Stair. */
 	void setClimb(double v) { std::lock_guard<std::mutex> g(lock); climb = clampd(v, 0, 1); }
@@ -377,7 +393,7 @@ private:
 	std::mutex lock; std::map<std::string, std::vector<Clip>> bank; std::array<const std::vector<Clip>*, SfxCount> clips{}; std::map<std::string, size_t> lastOf; std::array<size_t, SfxCount> last{};
 	/** Hvor mye hver lyd er brukt i det siste, og hvor lenge siden den startet. */
 	std::array<double, SfxCount> heat{}, since{};
-	std::vector<Voice> voices, phrases, fars; std::array<Loop, 8> music; std::array<Loop, 2> amb; Loop door; Spot doorAt{0, 0}; double doorL = 0, doorR = 0; Hall hall; int hallRate = 0;
+	std::vector<Voice> voices, phrases, fars; std::array<Loop, 9> music; std::array<Loop, 2> amb; Loop door; Spot doorAt{0, 0}; double doorL = 0, doorR = 0; Hall hall; int hallRate = 0;
 	double musicGain = 1, fxGain = 1, ambGain = 1, musicNow = 0, fxNow = 0, ambNow = 0, tension = 0, climb = 0, dense = 0, held = 0, nextPhrase = 5, nextFar = 6, nextDrip = 2; int want = Silence;
 	std::vector<std::array<float, 2>> ahead; size_t aheadAt = 0; double holdCut = 0; int holdFor = 0; Rng rng{77};
 };
@@ -412,7 +428,7 @@ struct Control { double x = 0, z = 0, dir = 0; bool attack = false, dash = false
 struct Player
 {
 	/** Plassen i trinnet før, for myk bevegelse mellom trinnene. */ double ox = 0, oy = 0, oz = 0;
-	Control ctl; /** Falt i denne etasjen. */ bool down = false;
+	Control ctl; /** Falt i denne etasjen. */ bool down = false; /** En fange som er satt fri. Den styrer seg selv og blir med ut etasjen. */ bool guest = false;
 	Cls cls = Cls::Warrior; double push = 0; double x = 0, y = 0, z = 0, cd = 0, dcd = 0, inv = 0, dash = 0, dir = Tau / 8, last = -9, hit = 0, mv = 0, lx = 0, lz = 0, fx = 0, fz = 0, tx = 0, tz = 0;
 	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
 	/** Slaget: hit går fra 1 til 0 over dur sekunder. land er sant til det treffer. want og wantDash husker trykk som kom litt for tidlig. */
@@ -427,7 +443,7 @@ struct Player
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false; /** Hvor lenge en falsk fange fortsatt forvandler seg. */ double show = 0;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; }; // kind 0 bein, 1 kule, 2 pil
@@ -437,6 +453,12 @@ struct Ring { double x, z, r; bool gone; };
 struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
 /** En evne i bruk, sett fra tegningen: der helten sto, målet, retningen og hvor lenge siden den startet. */
 struct Spell { Ability a; int by; double x, z, dir, tx, tz, t; };
+/** Noe en fange sier. bad er sant når det er en trussel. */
+struct Speech { std::string text; double x, y, z, t; bool bad; };
+/** t er tiden siden spaken ble dratt, og freed er sant når den i cellen er sluppet ut. */
+/** En fiende som slippes ut, står stille så lenge, i sekunder. Den falske fangen viser seg i den første delen av tiden. */
+constexpr double FoeWait = 1.3, ShowTime = .8;
+struct Latch { bool pulled = false, open = false, freed = false; double t = 0; };
 struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
 struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; /** Rørt av utviklerpanelet. */ bool dev = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
 
@@ -450,6 +472,7 @@ public:
 	std::array<Player, 5> party; int heroes = 1; Player& p = party[0];
 	Run run; std::deque<Actor> foes;
 	bool quit = false, saveDirty = false; /** Settes av laget rundt: om spillet dekker skjermen. flipFull ber om et bytte. */ bool full = false, flipFull = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
+	/** Dørene og portene i F.bars. */ std::vector<Latch> latches; /** Robotspilleren drar bare i spakene til portene, med mindre denne er sann. */ bool botOpens = false;
 	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
@@ -475,6 +498,7 @@ public:
 	Player& join(Cls c);
 	int who(const Player& h) const { return static_cast<int>(&h - party.data()); }
 	bool target(double& x, double& z);
+	bool goal(double& x, double& z);
 	void loadFloor(const FloorSpec& spec, bool realRun);
 	int spawn(Foe type, double x, double z, bool rise = false);
 	Cell* cellAt(double x, double z) { return F.cell(at(rnd(x), rnd(z))); }
@@ -501,13 +525,15 @@ private:
 	/** Knappen for å bruke noe, på det spilleren holder i. */
 	std::string useKey() const { return padUsed ? "Y" : "E"; }
 	/** Noe som kan brukes i The Hearth. i er døren eller helten, og lock er grunnen til at den er stengt. */
-	struct Thing { enum Kind { Door, Hero, Altar, Stone } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
+	struct Thing { enum Kind { Door, Hero, Altar, Stone, Lever } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
 	static constexpr int AskW = 372, AskH = 150, PauseW = 260, PauseH = 196;
 	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
 	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
 	/** Der skiltet og helten står i grensesnittet: x, y, bredde og høyde. */ std::array<int, 4> signBox{}, heroBox{};
 	std::vector<Thing> things() const;
 	void outlines();
+	/** Finner det helten står ved. */
+	void reachFor(const std::vector<Thing>& l);
 	void hearth();
 	void sign(const Thing& a, bool near_);
 	void ask();
@@ -554,6 +580,24 @@ private:
 	void bossPick(Actor& f, const Player& h);
 	void world(double dt);
 	void hub();
+	// The Endless Cells (Cells.cpp)
+	std::vector<Speech> speech;
+	/** Alarmen i vaktrommet har gått. */
+	bool alarmed = false;
+	void cells(double dt);
+	void pull(int bars);
+	void release(int cage);
+	void ally(Player& h);
+	void drawBars();
+	void drawInmates();
+	void murmurs();
+	std::string whisper(const Cage& c) const;
+	Cls guise(const Cage& c) const;
+	const Sheet& figure(const Player& h) const;
+	/** Et stengt gitter eller en port står mellom de to stedene. */
+	bool barred(double x0, double z0, double x1, double z1) const;
+	/** Ruten er i en celle som er stengt. */
+	bool caged(double x, double z) { const Cell* c = cellAt(x, z); return c && c->cage >= 0 && !latches[static_cast<size_t>(F.cages[static_cast<size_t>(c->cage)].bars)].open; }
 	void doorways(double dt);
 	/** Går inn i en dør. Rommet blir mørkt, og så skifter etasjen. */
 	void leave(int door);
@@ -567,7 +611,7 @@ private:
 	/** Fiender innenfor r, og foran helten hvis half er mindre enn Pi. */
 	std::vector<size_t> around(const Player& h, double r, double half = 9) const;
 	void extras(Player& h, bool third);
-	int stat(const Player& h, Stat s) const { return save.tree(h.cls).stat(s); }
+	int stat(const Player& h, Stat s) const { return h.guest ? 0 : save.tree(h.cls).stat(s); } // fangene har ingen talenter
 	bool skill(const Player& h, Stat s) const { return stat(h, s) > 0; }
 	bool chance(int percent) { return percent > 0 && rand() * 100 < percent; }
 	double reach(const Player& h) const { return 1 + stat(h, Stat::Reach) / 100.; }
