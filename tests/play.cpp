@@ -1150,7 +1150,7 @@ static void echoes()
 	{
 		// En gjenreist død og et skudd dreper en som gir en ny gjenreist død og nye splinter. Kjøres også med minnesjekk i kjor.sh
 		Play q; q.room(); for (const Echo e : {Echo::Splinter, Echo::Marrow, Echo::Choir}) give(q, e); q.g.thralls.push_back({q.g.p.x, q.g.p.z, 0, 14}); q.g.thralls.push_back({q.g.p.x - 1, q.g.p.z, 0, 14}); q.g.run.raised = 3; still(q, .6, 0, 1, Foe::Skalle);
-		q.wait(.5); expect(q.g.thralls.size() == 3 && !q.g.foes[0].alive(), "en gjenreist død kan reise en til");
+		q.wait(.5); expect(q.g.thralls.size() == 3 && (q.g.foes.empty() || !q.g.foes[0].alive()), "en gjenreist død kan reise en til");
 		Play a; a.room(Cls::Hunter); give(a, Echo::Splinter); for (int i = 0; i < 12; i++) still(a, 2 + i * .1, 0, 1); a.strike(a.g.foes[0]); a.wait(.6); expect(std::none_of(a.g.foes.begin(), a.g.foes.end(), [](const Actor& f) { return f.alive(); }), "splintene fra en pil feller resten");
 	}
 	for (const auto& s : {std::pair<int, int>{1280, 720}, {1280, 800}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {800, 600}})
