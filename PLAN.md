@@ -82,6 +82,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] The Bargain: hver tredje etasje kan du ta en forbannelse og få to Echoes for den.
 - [Bestemt] Den nye UI-en er godkjent, med 64 talenter der 8 gir evner.
 - [Bestemt] Hver helt får sitt eget talenttre, fordi heltene senere skal gå sammen i et party. Sjelene er felles.
+- [Bestemt] Nærkamp skal kunne balanseres med talenter og gear, ikke bare med tall på fiendene. Warrior får for eksempel lifesteal: treff gir litt liv tilbake.
 - Utkastet til treet er laget for ett felles tre og må gjøres om til ett per helt. Fremgangen fra tidligere utgaver skal overføres uten tap.
 - Den nye UI-en er ikke tegnet for 1280 x 720 ennå. Designteamet gjør det før den bygges ferdig.
 - [Forslag] Den evige modusen bruker etasjene som finnes. Nye biomer kommer inn etter hvert. Den må tåle svært mange fiender og effekter uten å hakke.
@@ -103,6 +104,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] The Forge: selg for gull, oppgrader med gull og materialer, og enchant med sjeler. Da byttes én egenskap ut, og du velger mellom tre nye.
 - [Bestemt] To utganger: dørene viser hva som venter, en trygg vei med sjeler eller en farlig med gear.
 - [Forslag] Først lager, bytte og salg. Så oppgradering og enchanting når det er nok gear å velge mellom.
+- [Bestemt] Gear kan også gi lifesteal og andre egenskaper som gjør nærkamp tryggere. [Forslag] Samlet lifesteal fra talenter og gear får en øvre grense, så ingen blir udødelig.
 - [Forslag] Få gjenstander som endrer hvordan du spiller, heller enn mange med litt høyere tall.
 - [Bestemt] Når du dør, mister du bare det du fant i den runden. Alt i basen er trygt.
 
@@ -181,7 +183,7 @@ Sjekket 26. desember 2026.
 | Next Fest | Med 0.9.0 | [14. til 21. juni 2027](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027): påmelding innen 25. april, demo til godkjenning innen 17. mai for å være med i pressevisningen. Neste er i oktober 2027. [Februar er avlyst](https://www.keengamer.com/articles/news/valve-cancels-the-february-2027-steam-next-fest/). |
 | Opplysning om AI | Med Steam-siden | Steam ber om at [grafikk, kode og lyd laget med AI-hjelp oppgis](https://partner.steamgames.com/doc/gettingstarted/contentsurvey). Det gjelder dette spillet. |
 | Unreal | Etter lansering | [5 % av omsetningen over 1 million dollar](https://www.gamingonlinux.com/2026/12/epic-games-get-more-generous-with-the-new-unreal-engine-5-9-eula/page=1/). |
-| Lisenser | Før 0.9.0 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene er CC0 ifølge pakkene de er hentet fra. Hver kildeside må sjekkes, og forfatteren til fem lyder fra Freesound (krukkene) mangler. |
+| Lisenser | Før 0.9.0 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene er CC0, og forfatter og kilde står i `tools/sound/src/CREDITS.md`. Alle kildesidene er ikke åpnet én for én ennå. |
 
 [Forslag] Velg juni eller oktober når 0.3.0 er spilt, og senest i midten av april. Er ikke 0.4.0 god da, tar vi oktober.
 
