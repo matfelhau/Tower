@@ -17,7 +17,7 @@ enum Id
 	Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, Back, Resume, ToMenu, Again, EnterDoor, Stay,
 	VolAll = 20, VolMusic, VolFx, VolAmb, ShakeBy, FullScreen, LargeText, Flashes, FadeBar, Numbers, Reset,
 	LearnIt = 32, Zoom, Forget, Shut,
-	FirstTab = 40, FirstSide = 50, FirstFoe = 60, FirstSkill = 100
+	FirstTab = 40, FirstSide = 50, FirstFoe = 60, FirstEcho = 90, FirstSkill = 100
 };
 constexpr int LineH = 14, RowH = 30, TabCount = 6;
 

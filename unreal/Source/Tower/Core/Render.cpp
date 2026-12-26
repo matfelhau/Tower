@@ -515,8 +515,10 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	const Frame& f = S.f[static_cast<size_t>(fi)];
 	int fx, fy;
 	project(x, y, z, fx, fy);
-	const int X0 = fx + f.ox, Y0 = fy + f.oy;
-	if (X0 + f.w < 0 || X0 >= VW || Y0 + f.h < 0 || Y0 >= VH) return;
+	const bool big = o.size > 1;
+	const int w = big ? rnd(f.w * o.size) : f.w, h = big ? rnd(f.h * o.size) : f.h;
+	const int X0 = fx + (big ? rnd(f.ox * o.size) : f.ox), Y0 = fy + (big ? rnd(f.oy * o.size) : f.oy);
+	if (X0 + w < 0 || X0 >= VW || Y0 + h < 0 || Y0 >= VH) return;
 	const double zf = depth(x, y, z) - .36;
 	const int keepRemap = REMAP;
 	REMAP = -1;
@@ -525,21 +527,21 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	const std::vector<u32>& pale = A->ramp("ghost");
 	// Er mye av helten skjult, for eksempel bak en søyle, lyser omrisset i heltens farge. Det synes også i mørket.
 	const bool lost = o.xray && covered(S, fi, x, y, z) > .35;
-	for (int b = std::max(0, -Y0); b < f.h && Y0 + b < VH; b++)
+	for (int b = std::max(0, -Y0); b < h && Y0 + b < VH; b++)
 	{
 		const int Y = Y0 + b;
 		const double zz = zf + lineDepth(Y - fy);
 		const int side = o.lean != 0 ? rnd(o.lean * clampd((fy - Y) / 48., 0, 1.3)) : 0;
-		for (int a = std::max(0, -X0 - side); a < f.w && X0 + side + a < VW; a++)
+		for (int a = std::max(0, -X0 - side); a < w && X0 + side + a < VW; a++)
 		{
-			const size_t q = static_cast<size_t>((f.y + b) * S.W + f.x + a);
+			const size_t q = static_cast<size_t>((f.y + (big ? b * f.h / h : b)) * S.W + f.x + (big ? a * f.w / w : a));
 			const int m = S.r[q];
 			if (m == 255) continue;
 			const int X = X0 + side + a, p = Y * VW + X;
 			const size_t P = static_cast<size_t>(p);
-			if (o.dissolve > 0 && dither(X >> 1, Y >> 1) + .5 < o.dissolve + (static_cast<double>(b) / f.h - .5) * .3) continue;
+			if (o.dissolve > 0 && dither(X >> 1, Y >> 1) + .5 < o.dissolve + (static_cast<double>(b) / h - .5) * .3) continue;
 			const bool odd = (X + Y) & 1, em = m < 64 && EMI[static_cast<size_t>(m)];
-			if (o.fade && b > f.h * .62 && odd) continue;
+			if (o.fade && b > h * .62 && odd) continue;
 			if (zz > ZB[P])
 			{
 				const bool edge = lost && m == 250;

@@ -137,6 +137,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 {
 	foes.clear(); shots.clear(); souls.clear(); pots.clear(); rings.clear(); bits.clear(); fx.clear(); spells.clear(); candles.clear();
 	laterT = 0; hits.clear(); floorNo++;
+	clearEchoes();
 	for (Player& h : party) h.rainT = h.shieldT = h.shield = 0; // evner blir igjen i etasjen de ble brukt
 	while (heroes > 1 && party[static_cast<size_t>(heroes - 1)].guest) party[static_cast<size_t>(--heroes)] = Player(); // fangene går sin egen vei
 	F = spec.hub ? buildHub() : buildFloor(spec);
@@ -309,13 +310,14 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 		return;
 	}
 	if (lit(f)) dmg *= 2;
+	if (!h.guest) dmg += run.grown / 2;
 	if (skill(h, Stat::Rage) && h.hp <= 2) dmg++;
 	if (skill(h, Stat::Giant) && (f.elite || f.type == Foe::Vokter || f.type == Foe::Klokkeren)) dmg++;
 	if (chance(stat(h, Stat::Crit) + (f.burn > 0 ? stat(h, Stat::Soulfire) : 0)))
 	{
 		dmg *= skill(h, Stat::CritDmg) ? 3 : 2;
 		burst(f.x, f.y + 1.1 * f.sz, f.z, Fire1, 10, 4);
-		if (skill(h, Stat::Leech) && ++h.crits % 10 == 0) heal(h, 1);
+		if (skill(h, Stat::Leech) && !quiet && ++h.crits % 10 == 0) heal(h, 1);
 	}
 	if (f.st == St::Pile) { f.hp = 0; kill(f, &h); return; }
 	if (skill(h, Stat::Knock)) knock *= 1.5;
@@ -328,8 +330,10 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	if (skill(h, Stat::Frost)) { f.cold = 2; f.chill = stat(h, Stat::Frost) > 1 ? .2 : .6; }
 	if (skill(h, Stat::Execute) && f.hp == 1 && f.max > 2) f.hp = 0;
 	// Liv av treff går langsomt med vilje. Dette er den eneste kilden til liv per treff, så taket er ett hjerte per femten
-	if (skill(h, Stat::Lifesteal) && ++h.strikes % 15 == 0) heal(h, 1);
-	kick(dmg > 1 ? .22 : .1, dmg > 1 ? .08 : .045);
+	if (skill(h, Stat::Lifesteal) && !quiet && ++h.strikes % 15 == 0) heal(h, 1);
+	if (!quiet) f.charred = false;
+	echoHit(f, h);
+	kick(quiet ? .04 : dmg > 1 ? .22 : .1, dmg > 1 ? .08 : .045);
 	if (f.type != Foe::Klokkeren) f.stun = (dmg > 1 ? .28 : .14) * (skill(h, Stat::Knock) ? 1.8 : 1);
 	wound(f, dmg);
 	if (f.st == St::Idle) { f.st = St::Chase; f.prey = who(h); }
@@ -358,6 +362,7 @@ void Game::kill(Actor& f, Player* h)
 	}
 	dropped(f);
 	Player& by = party[static_cast<size_t>(h ? who(*h) : f.burnBy)];
+	echoKill(f, by);
 	if (f.burn > 0 && skill(by, Stat::Contagion))
 	{
 		// Bålet kan tenne det neste. Hver fiende dør bare én gang, så det tar alltid slutt
@@ -520,7 +525,7 @@ void Game::release(Player& h)
 		}
 		smashAll(h.x, h.z, C.reach * reach(h) + .15, h.dir, h.heavy ? 1.7 : C.arc);
 		if (h.heavy) burst(h.x + dx * 1.2, h.y + .1, h.z + dz * 1.2, hexColor("#8b7467"), 10, 2.5);
-		extras(h, third);
+		extras(h, third); echoStrike(h);
 		return;
 	}
 	audio.play(h.cls == Cls::Wizard ? Sfx::Magic : Sfx::Shot, near(h.x, h.z));
@@ -529,7 +534,7 @@ void Game::release(Player& h)
 	const double out = hugged(h) ? 0 : .55;
 	shoot(h.x + dx * out, h.z + dz * out, h.dir, C.shot, s);
 	h.lx = -dx * 1.8; h.lz = -dz * 1.8;
-	extras(h, third);
+	extras(h, third); echoStrike(h);
 }
 
 /** Ferdighetene som følger med hvert tredje angrep, uansett helt. */
@@ -602,7 +607,7 @@ void Game::blast(Player& h, double r, int dmg)
 	burst(h.x, h.y + .4, h.z, classDef(h.cls).color, 22, 5);
 	audio.play(Sfx::Boom, .7);
 	smashAll(h.x, h.z, r);
-	for (size_t i = 0; i < foes.size(); i++) if (hyp(foes[i].x - h.x, foes[i].z - h.z) < r) hitFoe(foes[i], h, dmg, foes[i].x - h.x, foes[i].z - h.z, 6);
+	for (size_t i = 0; i < foes.size(); i++) if (hyp(foes[i].x - h.x, foes[i].z - h.z) < r) { hitFoe(foes[i], h, dmg, foes[i].x - h.x, foes[i].z - h.z, 6); if (level(Echo::Wildfire)) ignite(foes[i], h); }
 }
 
 std::vector<size_t> Game::around(const Player& h, double r, double half) const
@@ -757,6 +762,7 @@ void Game::dash(Player& h)
 	audio.play(Sfx::Dash, near(h.x, h.z));
 	if (!h.guest) tally("dashes");
 	h.dance = DashTime + 1;
+	echoDash(h);
 	if (skill(h, Stat::Wake)) for (const size_t i : around(h, 2.2)) { foes[i].cold = 2; foes[i].chill = std::min(foes[i].chill, .6); }
 	burst(h.x, h.y + .1, h.z, hexColor("#8b7467"), 9, 2.2);
 	for (int i = 0; i < 9; i++) { const double k = spark(), a = spark() - .5, b = spark() - .5; bits.push_back({h.x + (h.tx - h.x) * k * .8 + a * .5, h.y + .3 + spark() * .9, h.z + (h.tz - h.z) * k * .8 + b * .5, mx * 2, 0, mz * 2, .12 + k * .2, classDef(h.cls).color, .8, true}); }
@@ -850,6 +856,7 @@ void Game::foe(Actor& f, double dt)
 		if ((f.burn -= dt) <= 0 && f.alive() && f.st != St::Pile && f.st != St::Rise)
 		{
 			f.burn = 0; f.flash = .1; wound(f, f.fire);
+			if (f.embers > 0 && f.hp > f.fire) { f.embers--; f.burn = 1.4; }
 			burst(f.x, f.y + .8, f.z, Fire1, 9, 3);
 			if ((f.hp -= f.fire) <= 0) { f.burn = .01; kill(f); return; }
 		}
@@ -1052,14 +1059,23 @@ void Game::world(double dt)
 		tally(s.key ? "keys" : "souls");
 		if (s.key) { got++; continue; }
 		Player& to = h.guest ? p : h; // sjelene vennen plukker opp, er dine
+		echoSoul(to, s.x, s.z);
 		const int worth = 1 + chance(stat(to, Stat::Greed));
 		if (worth > 1) tally("souls");
 		if (!run.lab) run.souls += worth;
 		if (F.spec.goal == Goal::Sjeler && !s.loose) got++;
 		if (++to.soul >= (skill(to, Stat::Feast) ? 6 : 9) && to.hp < to.max) { to.soul = 0; to.hp++; }
 	}
-	for (Shot& s : shots)
+	for (size_t k = 0, all = shots.size(); k < all; k++) // de nye venter til neste trinn
 	{
+		Shot& s = shots[k];
+		if (s.kind == 5)
+		{
+			// Sjelen svinger mot den nærmeste fienden
+			const Actor* to = nullptr; double least = 9;
+			for (const Actor& f : foes) if (const double d = hyp(f.x - s.x, f.z - s.z); f.alive() && f.st != St::Rise && f.type != Foe::Dukke && d < least) { least = d; to = &f; }
+			if (to) { const double want = std::atan2(to->x - s.x, to->z - s.z); s.dir += clampd(wrapAngle(want - s.dir), -dt * 14, dt * 14); s.vx = std::sin(s.dir) * 9; s.vz = std::cos(s.dir) * 9; }
+		}
 		const double fromX = s.x, fromZ = s.z;
 		s.life -= dt; s.x += s.vx * dt; s.z += s.vz * dt;
 		bool end = s.life <= 0;
@@ -1088,7 +1104,7 @@ void Game::world(double dt)
 				const int id = static_cast<int>(i);
 				if (!f.alive() || std::count(s.struck.begin(), s.struck.end(), id) || past(f.x, f.z, fromX, fromZ, s.x, s.z) >= .5 * std::max(1., f.sz)) continue;
 				s.struck.push_back(id);
-				hitFoe(f, party[static_cast<size_t>(s.by)], s.dmg, s.vx, s.vz, s.knock);
+				quiet += s.echo; hitFoe(f, party[static_cast<size_t>(s.by)], s.dmg, s.vx, s.vz, s.knock); quiet -= s.echo;
 				if (s.pierce-- > 0) continue;
 				end = true;
 				break;
@@ -1099,7 +1115,7 @@ void Game::world(double dt)
 				fx.push_back({true, s.x, s.y, s.z, 0, 1, false, 0});
 				audio.play(Sfx::Boom);
 				smashAll(s.x, s.z, s.splash);
-				for (size_t i = 0; i < foes.size(); i++) if (!std::count(s.struck.begin(), s.struck.end(), static_cast<int>(i)) && hyp(foes[i].x - s.x, foes[i].z - s.z) < s.splash) hitFoe(foes[i], party[static_cast<size_t>(s.by)], 1, foes[i].x - s.x, foes[i].z - s.z, s.knock);
+				for (size_t i = 0; i < foes.size(); i++) if (!std::count(s.struck.begin(), s.struck.end(), static_cast<int>(i)) && hyp(foes[i].x - s.x, foes[i].z - s.z) < s.splash) { hitFoe(foes[i], party[static_cast<size_t>(s.by)], 1, foes[i].x - s.x, foes[i].z - s.z, s.knock); if (level(Echo::Wildfire)) ignite(foes[i], party[static_cast<size_t>(s.by)]); }
 			}
 		}
 		else for (Player* h : standing()) if (!end && hyp(h->x - s.x, h->z - s.z) < .42 && hurt(*h, s.dmg, s.why)) end = true;
@@ -1111,6 +1127,7 @@ void Game::world(double dt)
 		if (r.r > .6) for (Player* h : standing()) if (std::fabs(hyp(h->x - r.x, h->z - r.z) - r.r) < .3) hurt(*h, 1, foeDef(Foe::Klokkeren).name);
 		if (r.r > 14) r.gone = true;
 	}
+	echoes(dt);
 	auto gone = [](const auto& q) { return q.gone; };
 	pots.erase(std::remove_if(pots.begin(), pots.end(), gone), pots.end());
 	souls.erase(std::remove_if(souls.begin(), souls.end(), gone), souls.end());
@@ -1377,6 +1394,13 @@ void Game::finish(bool boss_)
 		endScreen(true);
 		return;
 	}
+	if (run.echoes) { offer(); return; }
+	climb();
+}
+
+/** Opp til neste etasje. */
+void Game::climb()
+{
 	run.i++;
 	for (int i = 0; i < heroes; i++) { Player& h = party[static_cast<size_t>(i)]; h.hp = std::min(h.max, h.hp + 2 + stat(h, Stat::FloorHeal)); }
 	enter();
@@ -1535,6 +1559,7 @@ void Game::draw(double dt)
 		spells.erase(std::remove_if(spells.begin(), spells.end(), [](const Spell& sp) { return sp.t >= AbilityFx::length(sp.a); }), spells.end());
 		AbilityFx floor_(R);
 		for (const Spell& sp : spells) floor_.under(cast_(sp), sp.t);
+		drawEchoFloor();
 		for (const Candle& l : candles)
 		{
 			if (l.on) continue;
@@ -1598,7 +1623,7 @@ void Game::draw(double dt)
 			const u32 cc = classDef(h.cls).color;
 			const int fi = heroFrame(h);
 			ActorStyle o;
-			o.half = cc;
+			o.half = cc; if (!h.guest) o.size = 1 + std::min(.35, run.grown * .04);
 			if (h.dash > 0) for (const double k : {.6, .3}) R.actor(s, fi, lerp(h.x, h.fx, k), h.y, lerp(h.z, h.fz, k), o);
 			const bool blink = h.blink && h.inv > 0 && h.inv < .9 && fl(t * 16) % 2;
 			if (!blink || h.inv >= .78) { o.half = 0; o.xray = leaving >= 0 ? 0 : cc; o.flash = blink && save.flash ? R.White : 0; }
@@ -1623,6 +1648,7 @@ void Game::draw(double dt)
 	for (const Shot& s : shots)
 	{
 		if (s.kind == 4) continue;
+		if (s.kind == 5) { R.glow(s.x, s.y, s.z, 8, hexColor("#3cc4ae")); R.flame(s.x, s.y - .1, s.z, .9, t + s.x, 2, "soul"); continue; }
 		if (s.kind == 1) { R.glow(s.x, s.y, s.z, 11, s.mine ? assets.ramp("arc")[2] : assets.ramp("ghost")[4]); R.orb(s.x, s.y, s.z, s.mine ? 4 : 3, s.mine ? "arc" : "ghost"); continue; }
 		const bool bone = s.kind == 0;
 		const double a = s.dir + (bone || s.kind == 3 ? t * 22 : 0), l = bone ? .2 : .36, z = Renderer::depth(s.x, s.y, s.z) - .3;
@@ -1640,6 +1666,7 @@ void Game::draw(double dt)
 		R.line(x0, y0 + 1, x1, y1 + 1, z, [&](double) { return R.Ink0; });
 		R.line(x0, y0, x1, y1, z, [&](double k) { return bone ? hexColor(k < .15 || k > .85 ? "#fbf3d6" : "#cdb388") : s.kind == 3 ? hexColor(k > .35 ? "#dfe6ea" : "#8a5a34") : hexColor(k > .8 ? "#fbf7e6" : k < .28 ? "#db5033" : "#c2955f"); });
 	}
+	if (!menu) drawEchoes();
 	AbilityFx magic(R);
 	for (const Spell& sp : spells) magic.over(cast_(sp), sp.t);
 	for (Effect& e : fx) drawEffect(e, dt);
