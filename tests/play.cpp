@@ -116,7 +116,7 @@ struct Play
 		}
 		return moved();
 	}
-	void fell(Actor& f) { f.hp = 1; f.st = St::Rest; f.t = 9; g.hitFoe(f, 99, 1, 0, 0); }
+	void fell(Actor& f) { f.hp = 1; f.st = St::Rest; f.t = 9; g.hitFoe(f, g.p, 99, 1, 0, 0); }
 };
 static std::string name(Foe f) { return foeDef(f).name; }
 static const Foe NewFoes[] = {Foe::Gast, Foe::Kaller, Foe::Vakt, Foe::Skalle};
@@ -163,10 +163,10 @@ static void fiender()
 	}
 	{
 		auto guard = [](Play& q, Cls c, double turn) -> Actor& { q.room(c); q.g.p.inv = 1e9; Actor& f = q.foe(Foe::Vakt, 1.3); f.st = St::Chase; f.t = 99; f.dir = std::atan2(q.g.p.x - f.x, q.g.p.z - f.z) + turn; return f; };
-		{ Play q; Actor& f = guard(q, Cls::Warrior, 0); q.g.hitFoe(f, 1, 1, 0, 0); expect(f.hp == f.max, "Tomb Guard: skjoldet stopper slag forfra"); }
-		{ Play q; Actor& f = guard(q, Cls::Warrior, Tau / 2); q.g.hitFoe(f, 1, 1, 0, 0); expect(f.hp == f.max - 1, "Tomb Guard: slag bakfra treffer"); }
-		{ Play q; Actor& f = guard(q, Cls::Warrior, 0); q.g.hitFoe(f, 2, 1, 0, 0); expect(f.st == St::Rest, "Tomb Guard: tungt slag slår skjoldet til side"); q.g.hitFoe(f, 1, 1, 0, 0); expect(f.hp == f.max - 1, "Tomb Guard: tar skade når skjoldet er nede"); }
-		{ Play q; Actor& f = guard(q, Cls::Hunter, 0); for (int i = 0; i < 3; i++) q.g.hitFoe(f, 1, 1, 0, 0); expect(f.st == St::Rest, "Tomb Guard: tre lette slag åpner skjoldet"); }
+		{ Play q; Actor& f = guard(q, Cls::Warrior, 0); q.g.hitFoe(f, q.g.p, 1, 1, 0, 0); expect(f.hp == f.max, "Tomb Guard: skjoldet stopper slag forfra"); }
+		{ Play q; Actor& f = guard(q, Cls::Warrior, Tau / 2); q.g.hitFoe(f, q.g.p, 1, 1, 0, 0); expect(f.hp == f.max - 1, "Tomb Guard: slag bakfra treffer"); }
+		{ Play q; Actor& f = guard(q, Cls::Warrior, 0); q.g.hitFoe(f, q.g.p, 2, 1, 0, 0); expect(f.st == St::Rest, "Tomb Guard: tungt slag slår skjoldet til side"); q.g.hitFoe(f, q.g.p, 1, 1, 0, 0); expect(f.hp == f.max - 1, "Tomb Guard: tar skade når skjoldet er nede"); }
+		{ Play q; Actor& f = guard(q, Cls::Hunter, 0); for (int i = 0; i < 3; i++) q.g.hitFoe(f, q.g.p, 1, 1, 0, 0); expect(f.st == St::Rest, "Tomb Guard: tre lette slag åpner skjoldet"); }
 	}
 	{
 		int floors = 0, lone = 0, early = 0;
@@ -196,7 +196,7 @@ static void fiender()
 				Actor& f = q.g.foes[static_cast<size_t>(q.g.spawn(t, m.cx, m.cz))]; f.hp = f.max = 999; f.st = St::Chase;
 				for (int i = 0; i < 60 * 10; i++)
 				{
-					if (i % 90 == 0) q.g.hitFoe(f, 1, f.x - q.g.p.x + .1, f.z - q.g.p.z, 10);
+					if (i % 90 == 0) q.g.hitFoe(f, q.g.p, 1, f.x - q.g.p.x + .1, f.z - q.g.p.z, 10);
 					q.g.step(1 / 60.);
 					lost += !q.g.cellAt(f.x, f.z);
 				}
@@ -252,7 +252,7 @@ static void utgang()
 		const Doorway d = q.g.F.doors[0]; q.g.p.x = d.fx ? d.x() + .5 : d.x(); q.g.p.z = d.fx ? d.z() : d.z() + .5; q.wait(.1);
 		expect(q.g.leaving == 0, "helten går inn når hen står i døren");
 		q.g.foes.push_back(Actor()); q.g.foes.clear(); q.g.p.inv = 9;
-		const int hp = q.g.p.hp; q.g.hurt(1, "test"); expect(q.g.p.hp == hp, "helten tar ikke skade på vei ut");
+		const int hp = q.g.p.hp; q.g.hurt(q.g.p, 1, "test"); expect(q.g.p.hp == hp, "helten tar ikke skade på vei ut");
 		q.key("P"); expect(q.g.mode == Mode::Pause, "pause på vei gjennom døren"); q.key("P"); q.wait(3);
 		expect(q.g.run.i == 1, "neste etasje kommer etter pausen");
 	}
@@ -305,7 +305,7 @@ static void sjefer()
 		expect(q.g.mode == Mode::End && q.g.won && q.g.save.done(doorDefs()[static_cast<size_t>(door)].id) && q.g.save.souls >= souls + (door ? 25 : 12), who + ", og runden, døren og sjelene lagres");
 	}
 	{
-		Play q; toBoss(q, 1); q.g.p.hp = 1; q.g.p.inv = 0; q.g.hurt(1, "The Bell Ringer");
+		Play q; toBoss(q, 1); q.g.p.hp = 1; q.g.p.inv = 0; q.g.hurt(q.g.p, 1, "The Bell Ringer");
 		q.fell(*q.g.boss()); q.wait(4);
 		expect(q.g.mode == Mode::End && !q.g.won && !q.g.save.done("bell") && q.g.save.stats.runs == 1, "dør begge samtidig, teller det som død, og bare én runde");
 	}
@@ -529,12 +529,85 @@ static void bilder(const std::string& dir)
 	q.foe(Foe::Gast, 2, -1); q.foe(Foe::Kaller, 4, 2); q.foe(Foe::Vakt, 2, 2); q.foe(Foe::Skalle, -2, 1); q.wait(1.2); ppm(q.g, 1280, 720, dir + "/fiender.ppm");
 }
 
+/** En enkel styring for en helt spillet styrer i testen: mot nærmeste fiende, og slå. */
+static void drive(Game& g, Player& h)
+{
+	h.ctl = Control();
+	const Actor* f = nullptr; double d = 1e9;
+	for (const Actor& e : g.foes) if (e.alive() && hyp(e.x - h.x, e.z - h.z) < d) { d = hyp(e.x - h.x, e.z - h.z); f = &e; }
+	if (!f || h.down) return;
+	h.ctl.aims = true; h.ctl.dir = std::atan2(f->x - h.x, f->z - h.z);
+	const double range = classDef(h.cls).melee ? 1.3 : 4;
+	if (d > range) { h.ctl.x = (f->x - h.x) / d; h.ctl.z = (f->z - h.z) / d; }
+	h.ctl.attack = d < range + .6;
+}
+
+static void helter()
+{
+	auto fight = [&](double frame, bool draws, int seconds)
+	{
+		// Samme frø og samme styring. Spilleren går rundt og slår etter en fast plan.
+		Play q; Run r; r.lab = true; r.cls = Cls::Warrior; FloorSpec s; s.goal = Goal::Sjeler; s.seed = 77; r.plan = {s}; q.g.begin(r);
+		q.g.join(Cls::Hunter); q.g.p.hp = q.g.p.max = 60; q.g.party[1].hp = q.g.party[1].max = 60;
+		for (int i = 0; i < 6; i++) q.g.spawn(i % 2 ? Foe::Bueskytter : Foe::Skjelett, q.g.p.x + (i % 3) - 1, q.g.p.z + 1.5, true);
+		if (!draws) q.g.sparks = Rng(4242);
+		std::ostringstream o; const int n = static_cast<int>(seconds / frame + .5);
+		for (int i = 0; i < n; i++)
+		{
+			Input in; const double at_ = i * frame; const int beat = static_cast<int>(at_ * 2);
+			in.moveX = beat % 4 == 0 ? 1 : beat % 4 == 2 ? -1 : 0; in.moveY = beat % 4 == 1 ? 1 : beat % 4 == 3 ? -1 : 0; in.attack = beat % 3 != 0;
+			drive(q.g, q.g.party[1]);
+			q.g.tick(frame, in);
+		}
+		for (int i = 0; i < q.g.heroes; i++) { const Player& h = q.g.party[static_cast<size_t>(i)]; o << h.x << " " << h.z << " " << h.hp << " "; }
+		for (const Actor& f : q.g.foes) o << f.x << " " << f.z << " " << f.hp << " " << static_cast<int>(f.st) << " ";
+		o << q.g.run.dealt;
+		return o.str();
+	};
+	const std::string a = fight(1 / 60., true, 20), b = fight(1 / 60., true, 20), c = fight(1 / 60., false, 20);
+	expect(a == b, "samme frø og styring gir samme kamp");
+	expect(a == c, "gnister og risting påvirker ikke kampen");
+	{
+		// Crushing Blow skyver fiendene lenger
+		double far[2]; for (int i = 0; i < 2; i++) { Play q; q.room(); if (i) q.g.save.skills = {skillDef(static_cast<int>(Skill::Knus)).id}; Actor& f = q.g.foes[static_cast<size_t>(q.g.spawn(Foe::Skjelett, q.g.p.x + 1, q.g.p.z))]; f.st = St::Chase; f.hp = 9; q.g.hitFoe(f, q.g.p, 1, 1, 0, 4); far[i] = f.kx; }
+		expect(std::fabs(far[1] / far[0] - 1.5) < 1e-6, "Crushing Blow skyver fiendene lenger");
+	}
+	{
+		// To helter mot en flokk, til den er ferdig
+		Play q; Run r; r.lab = true; r.cls = Cls::Wizard; FloorSpec s; s.goal = Goal::Sjeler; s.seed = 12; r.plan = {s}; q.g.begin(r); q.g.foes.clear();
+		Player& h = q.g.join(Cls::Warrior); expect(q.g.heroes == 2 && q.g.cellAt(h.x, h.z), "en helt til blir med, på gulvet");
+		q.g.p.hp = q.g.p.max = h.hp = h.max = 40;
+		for (int i = 0; i < 8; i++) { const Player& by = i % 2 ? q.g.p : h; const double a = std::atan2(h.x - q.g.p.x, h.z - q.g.p.z) + (i % 2 ? Tau / 2 : 0) + (i / 2 - 1.5) * .3; q.g.spawn(i % 3 ? Foe::Skjelett : Foe::Gast, by.x + std::sin(a) * 1.6, by.z + std::cos(a) * 1.6, true); }
+		int both[2] = {0, 0}, i = 0;
+		for (; i < 60 * 90 && std::any_of(q.g.foes.begin(), q.g.foes.end(), [](const Actor& f) { return f.alive(); }); i++)
+		{
+			drive(q.g, q.g.p); q.g.useBot = true; q.g.botX = q.g.p.ctl.x; q.g.botZ = q.g.p.ctl.z;
+			drive(q.g, h); q.g.tick(1 / 60., Input());
+			for (const Actor& f : q.g.foes) if (f.alive() && f.st != St::Rise) both[f.prey]++;
+		}
+		expect(i < 60 * 90, "to helter slåss til alle fiendene er felt"); expect(both[0] > 0 && both[1] > 0, "fiendene går etter begge heltene: " + std::to_string(both[0]) + " og " + std::to_string(both[1]));
+	}
+	{
+		// Styringen går videre når den ene faller, og runden tar slutt først når begge er nede
+		Play q; Run r; r.lab = true; r.cls = Cls::Wizard; FloorSpec s; s.goal = Goal::Sjeler; s.seed = 12; r.plan = {s}; q.g.begin(r); q.g.foes.clear();
+		q.g.join(Cls::Hunter); q.wait(2);
+		q.g.hurt(q.g.p, 99, "test"); q.wait(.1);
+		expect(q.g.p.cls == Cls::Hunter && !q.g.p.down && q.g.party[1].down && q.g.over <= 0 && q.g.mode == Mode::Play, "faller den ene, styrer spilleren den andre");
+		q.g.hurt(q.g.p, 99, "test"); q.wait(2); expect(q.g.mode == Mode::End, "runden er tapt når alle er nede");
+	}
+	{
+		// Et trykk går ikke tapt i et bilde som er kortere enn et trinn, og det gjelder bare én gang
+		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(1); q.g.p.x = q.g.F.cells[static_cast<size_t>(q.g.F.altar)].i + 1; q.g.p.z = q.g.F.cells[static_cast<size_t>(q.g.F.altar)].j; q.g.slack = 0;
+		Input in; in.use = true; q.g.tick(.001, in); for (int i = 0; i < 12; i++) q.g.tick(.001, Input());
+		expect(q.g.mode == Mode::Skills, "trykk telles også ved høy bildetakt");
+	}
+}
+
 int main(int c, char** v)
 {
 	const std::string only = c > 1 ? v[1] : "";
 	if (only == "bilder") { bilder(c > 2 ? v[2] : "."); return 0; }
-	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}};
-	if (only == "likt") { likt(); std::printf("%d feil\n", failed); return failed; } // ikke med i den faste kjøringen før sak 14 er inne
+	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"helter", helter}, {"likt", likt}};
 	int ran = 0;
 	for (const auto& q : groups) if (only.empty() || only == q.first) { std::printf("-- %s\n", q.first); q.second(); ran++; }
 	if (!ran) { std::printf("Ukjent gruppe: %s\n", only.c_str()); return 2; }

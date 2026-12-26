@@ -18,7 +18,7 @@ wait $a && wait $b && wait $c || { echo "Bygget feilet"; exit 1; }
 
 mkdir "$out/bilder"
 jobs=("core gen" "core audio" "core input $out/bilder" "dev")
-for g in fiender utgang sjefer dorer kontroll skjerm lagring; do jobs+=("play $g"); done
+for g in fiender utgang sjefer dorer kontroll skjerm lagring helter likt; do jobs+=("play $g"); done
 for d in 0 1 2; do for h in warrior wizard hunter; do jobs+=("core bot $h $d"); done; done
 
 one() {

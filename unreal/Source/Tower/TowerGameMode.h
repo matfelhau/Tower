@@ -1,6 +1,7 @@
 // Unreal-laget: gir styring og tid til spillkjernen i Core/, og viser bildet og spiller lyden den lager.
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "CoreMinimal.h"
@@ -10,7 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "TowerGameMode.generated.h"
 
-namespace tower { class Game; }
+namespace tower { class Dev; class Game; }
 class UTexture2D;
 
 using FTowerGamePtr = TSharedPtr<tower::Game, ESPMode::ThreadSafe>;
@@ -69,6 +70,7 @@ private:
 	bool AdoptOldSave() const;
 	/** Lagringen finnes, men kunne ikke leses. Da skrives det aldri til den i denne økten. */
 	bool bKeepSave = false;
+	std::shared_ptr<tower::Dev> DevPanel;
 	/** Når en mislykket lagring skal prøves igjen, i sekunder. 0 er aldri. */
 	double StoreAgain = 0;
 	void Store();

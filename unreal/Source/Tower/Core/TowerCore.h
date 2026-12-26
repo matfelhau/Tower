@@ -343,8 +343,12 @@ struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghos
 	int version = SaveVersion; std::vector<std::string> foreign;
 	std::string write() const; void read(const std::string& s); };
 
+/** Styringen til en helt spilleren ikke styrer selv: retning, slag og sikte. dash gjelder ett trykk. */
+struct Control { double x = 0, z = 0, dir = 0; bool attack = false, dash = false, aims = false; };
 struct Player
 {
+	/** Plassen i trinnet før, for myk bevegelse mellom trinnene. */ double ox = 0, oy = 0, oz = 0;
+	Control ctl; /** Falt i denne etasjen. */ bool down = false;
 	Cls cls = Cls::Warrior; double push = 0; double x = 0, y = 0, z = 0, cd = 0, dcd = 0, inv = 0, dash = 0, dir = Tau / 8, last = -9, hit = 0, mv = 0, lx = 0, lz = 0, fx = 0, fz = 0, tx = 0, tz = 0;
 	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
 	/** Slaget: hit går fra 1 til 0 over dur sekunder. land er sant til det treffer. want og wantDash husker trykk som kom litt for tidlig. */
@@ -353,10 +357,10 @@ struct Player
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
 	bool alive() const { return st != St::Dead; }
 };
-struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; }; // kind 0 bein, 1 kule, 2 pil
+struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; }; // kind 0 bein, 1 kule, 2 pil
 struct Soul { double x, z, t; bool key, gone; /** Fra noe som ble knust. Teller ikke mot målet. */ bool loose = false; };
 struct Candle { double x, z, h, v; bool on; };
 struct Ring { double x, z, r; bool gone; };
@@ -369,8 +373,11 @@ struct Button { int id, x, y, w, h; std::string label; int scale; double value =
 class Game
 {
 public:
-	Assets assets; Renderer R; Canvas U; Audio audio; Save save; Mode mode = Mode::Menu; Floor F; Player p; Run run; std::deque<Actor> foes;
-	bool quit = false, saveDirty = false; bool useBot = false; double botX = 0, botZ = 0; std::vector<int> dist;
+	Assets assets; Renderer R; Canvas U; Audio audio; Save save; Mode mode = Mode::Menu; Floor F;
+	/** Heltene i runden. Den første er alltid den spilleren styrer, og kamera og menyer følger den. */
+	std::array<Player, 5> party; int heroes = 1; Player& p = party[0];
+	Run run; std::deque<Actor> foes;
+	bool quit = false, saveDirty = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
 	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
@@ -387,8 +394,10 @@ public:
 	bool unlocked(int door) const { const char* n = doorDefs()[static_cast<size_t>(door)].needs; return !n || save.done(n); }
 	void begin(const Run& r);
 	void showMenu();
-	void attack();
-	void dash();
+	void attack() { attack(p); }
+	void dash() { dash(p); }
+	Player& join(Cls c);
+	int who(const Player& h) const { return static_cast<int>(&h - party.data()); }
 	bool target(double& x, double& z);
 	void loadFloor(const FloorSpec& spec, bool realRun);
 	int spawn(Foe type, double x, double z, bool rise = false);
@@ -402,7 +411,14 @@ private:
 	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
+	/** Et fast trinn i kampen, i sekunder. */
+	static constexpr double Beat = 1 / 120.;
+	double slack = 0; Input pressed; Rng sparks{5};
+	/** Tilfeldigheter som avgjør kampen. */
 	double rand() { return rng.next(); }
+	/** Tilfeldigheter som bare vises: gnister, støv og risting. */
+	double spark() { return sparks.next(); }
+	void passOn();
 	bool stand(double x, double z, double r = .26);
 	bool has(Rule r) const { return F.spec.has(r); }
 	double groundH(double x, double z) { const Cell* c = cellAt(x, z); return c ? c->h : 0; }
@@ -411,30 +427,36 @@ private:
 	void field();
 	void burst(double x, double y, double z, u32 c, int n = 10, double sp = 3.5);
 	void kick(double s, double h) { shake = std::max(shake, s); stop = std::max(stop, h); }
-	void hitFoe(Actor& f, int dmg, double dx, double dz, double knock);
-	void kill(Actor& f);
+	std::vector<Player*> standing();
+	Player& nearest(double x, double z);
+	Player& prey(Actor& f, double dt);
+	void place(Player& h);
+	void attack(Player& h);
+	void dash(Player& h);
+	void hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double knock);
+	void kill(Actor& f, Player* h = nullptr);
 	void dropped(Actor& f);
-	bool hurt(int n, const std::string& why);
-	double aim();
-	void release();
+	bool hurt(Player& h, int n, const std::string& why);
+	double aim(const Player& h);
+	void release(Player& h);
 	void tally(const char* what, int n = 1) { if (!run.lab) save.stats.count[what] += n; }
 	/** Hvordan noe på etasjen høres fra der helten står. Høyre på skjermen er +x og -z. */
 	Spot near(double x, double z) const { return {clampd(1.15 - hyp(x - p.x, z - p.z) / 11, 0, 1), clampd((x - p.x - z + p.z) / 14, -.75, .75)}; }
 	void score();
 	void shoot(double x, double z, double dir, double sp, Shot s);
-	void moveDir(double& x, double& z) const;
-	void player(double dt);
+	void moveDir(const Player& h, double& x, double& z) const;
+	void player(Player& h, double dt);
 	void foe(Actor& f, double dt);
-	void strike(Actor& f, double d, double face);
-	void bossPick(Actor& f);
+	void strike(Actor& f, Player& h, double d, double face);
+	void bossPick(Actor& f, const Player& h);
 	void world(double dt);
 	void hub();
 	void doorways(double dt);
 	/** Går inn i en dør. Rommet blir mørkt, og så skifter etasjen. */
 	void leave(int door);
 	bool atDoor(const Doorway& d) const;
-	void blast(double r, int dmg);
-	void extras(bool third);
+	void blast(Player& h, double r, int dmg);
+	void extras(Player& h, bool third);
 	bool skill(Skill s) const { return save.has(s); }
 	double reach() const { return skill(Skill::Rekke) ? 1.2 : 1; }
 	void learn(int i);
@@ -447,7 +469,7 @@ private:
 	void setHero(Cls c);
 	void say(const std::string& a, const std::string& b, const std::string& c = "") { cardA = a; cardB = b; cardC = c; cardT = b.empty() ? 1.5 : 3.6; }
 	int foeFrame(const Actor& f) const;
-	int heroFrame() const;
+	int heroFrame(const Player& h) const;
 	void smash(Pot& q, double dx, double dz, bool mine = true);
 	/** Knuser alt innenfor r. half er halve buen rundt dir. */
 	void smashAll(double x, double z, double r, double dir = 0, double half = 9);
