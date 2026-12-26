@@ -146,22 +146,17 @@ bool Talents::ready(Cls c, int i) const
 	return !has(i) && (need[0] < 0 || has(need[0]) || (need[1] >= 0 && has(need[1])));
 }
 
-bool Talents::add(Cls c, int i)
+bool Talents::add(Cls c, int i, int price)
 {
 	if (i < 0 || i >= TalentCount || has(i)) return false;
 	const TalentDef& d = talentDefs(c)[static_cast<size_t>(i)];
-	owned[static_cast<size_t>(i)] = true;
+	paid[static_cast<size_t>(i)] = price > 0 ? price : d.cost;
 	if (d.stat != Stat::Ability) { sum[static_cast<size_t>(d.stat)] += d.amount; return true; }
 	for (int& q : slots) if (q < 0) { q = d.amount; break; }
 	return true;
 }
 
-int Talents::spent(Cls c) const
-{
-	int n = 0;
-	for (int i = 0; i < TalentCount; i++) if (has(i)) n += talentDefs(c)[static_cast<size_t>(i)].cost;
-	return n;
-}
+int Talents::spent() const { return std::accumulate(paid.begin(), paid.end(), 0); }
 
 int oldSkillCost(const std::string& id)
 {
@@ -180,5 +175,5 @@ bool Save::learn(Cls c, int i)
 	return T.add(c, i);
 }
 
-void Save::forget(Cls c) { souls += tree(c).spent(c); tree(c) = Talents(); }
+void Save::forget(Cls c) { souls += tree(c).spent(); tree(c) = Talents(); }
 }

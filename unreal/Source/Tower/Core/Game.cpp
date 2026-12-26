@@ -120,6 +120,7 @@ bool Game::wallAt(double x, double z)
 void Game::loadFloor(const FloorSpec& spec, bool realRun)
 {
 	foes.clear(); shots.clear(); souls.clear(); pots.clear(); rings.clear(); bits.clear(); fx.clear(); spells.clear(); candles.clear();
+	for (Player& h : party) h.rainT = h.shieldT = h.shield = 0; // evner blir igjen i etasjen de ble brukt
 	laterT = 0;
 	F = spec.hub ? buildHub() : buildFloor(spec);
 	Rng r(spec.seed);

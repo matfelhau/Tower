@@ -353,8 +353,8 @@ static void kontroll()
 	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.mode == Mode::Play && q.g.F.spec.hub, "kontroller: A starter spillet"); q.wait(1);
 	q.g.save.souls = 100;
 	auto by = [&](int cell) { for (const int m : {cell + 1, cell + GridN, cell - 1, cell - GridN}) if (q.g.F.cells[static_cast<size_t>(m)].isFree()) return q.walk(m); return false; };
-	by(q.g.F.altar); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Skills && !q.g.save.tree(q.g.save.cls).spent(q.g.save.cls), "kontroller: Y åpner alteret uten å kjøpe noe");
-	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.save.tree(q.g.save.cls).spent(q.g.save.cls) > 0, "kontroller: A kjøper et talent");
+	by(q.g.F.altar); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Skills && !q.g.save.tree(q.g.save.cls).spent(), "kontroller: Y åpner alteret uten å kjøpe noe");
+	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.save.tree(q.g.save.cls).spent() > 0, "kontroller: A kjøper et talent");
 	q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play, "kontroller: B lukker alteret");
 	by(q.g.F.stone); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Records, "kontroller: Y leser steinen"); q.key("Gamepad_FaceButton_Right");
 	by(q.g.F.posts[0]); const Cls was = q.g.p.cls; q.key("Gamepad_FaceButton_Top"); expect(q.g.p.cls != was, "kontroller: Y bytter helt");
@@ -377,7 +377,7 @@ static void kontroll()
 		at_(n.g.F.altar); n.key(k);
 		const bool e = std::string(k) == "Enter"; // Enter åpner og velger i samme trykk
 		auto check = [&](bool ok, const std::string& what) { expect(ok, what); };
-		check(n.g.mode == Mode::Skills && !n.g.save.tree(n.g.save.cls).spent(n.g.save.cls), std::string(k) + " åpner alteret uten å kjøpe noe");
+		check(n.g.mode == Mode::Skills && !n.g.save.tree(n.g.save.cls).spent(), std::string(k) + " åpner alteret uten å kjøpe noe");
 		n.g.mode = Mode::Play; n.wait(.1);
 		at_(n.g.F.stone); n.key(k);
 		check(n.g.mode == Mode::Records, std::string(k) + " åpner steinen og lar den stå åpen");
@@ -517,6 +517,15 @@ static void evner()
 		}
 		expect(ok, "tilfeldige blandinger av talenter tåler kamp");
 	}
+	{
+		Play q; q.room(Cls::Hunter); give(q, {"rain"}); q.g.cast(q.g.p, 0); q.g.p.shield = 2; q.g.p.shieldT = 8; q.g.loadFloor(q.g.F.spec, false);
+		expect(q.g.p.rainT <= 0 && q.g.p.shield == 0, "evner som er i bruk, følger ikke med til neste etasje");
+	}
+	{
+		// Prisen som ble betalt, står i lagringen
+		Save s; s.read("version=6\nsouls=5\ntalent=7 warrior heart\n"); Save t; t.read(s.write()); const int kept = t.tree(Cls::Warrior).spent(); t.forget(Cls::Warrior);
+		expect(kept == 7 && t.souls == 12, "Forget all gir tilbake det som ble betalt, også når prisen er endret");
+	}
 }
 
 // ---------------------------------------------------------------- lagring
@@ -617,9 +626,9 @@ static void lagring()
 			{
 				const Cls c = static_cast<Cls>(q.range(0, 2)); const int i = q.range(0, TalentCount - 1), was = s.souls; const bool can = s.tree(c).ready(c, i) && was >= talentDefs(c)[static_cast<size_t>(i)].cost; const auto others = s.trees;
 				sums &= s.learn(c, i) == can && s.souls >= 0 && (can || s.souls == was);
-				for (int o = 0; o < 3; o++) if (o != static_cast<int>(c)) apart &= others[static_cast<size_t>(o)].spent(static_cast<Cls>(o)) == s.trees[static_cast<size_t>(o)].spent(static_cast<Cls>(o));
+				for (int o = 0; o < 3; o++) if (o != static_cast<int>(c)) apart &= others[static_cast<size_t>(o)].spent() == s.trees[static_cast<size_t>(o)].spent();
 			}
-			int used = 0; for (int o = 0; o < 3; o++) used += s.trees[static_cast<size_t>(o)].spent(static_cast<Cls>(o));
+			int used = 0; for (int o = 0; o < 3; o++) used += s.trees[static_cast<size_t>(o)].spent();
 			sums &= s.souls + used == all;
 			Save b; b.read(s.write()); kept &= b.write() == s.write() && b.trees[0].slots == s.trees[0].slots && b.trees[2].stat(Stat::Crit) == s.trees[2].stat(Stat::Crit);
 			for (int o = 0; o < 3; o++) s.forget(static_cast<Cls>(o)); sums &= s.souls == all;
