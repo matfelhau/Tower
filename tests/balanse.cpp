@@ -81,7 +81,7 @@ int main(int c, char** v)
 	Game g;
 	if (!g.init(d.data(), d.size(), 3) || door < 0 || door > 2 || runs < 1) return 1;
 	g.useBot = true;
-	int wins = 0, floors = 0, hits = 0, stuck = 0; double time = 0; std::map<std::string, int> cause;
+	int wins = 0, floors = 0, hits = 0, souls = 0, stuck = 0; double time = 0; std::map<std::string, int> cause;
 	for (int n = 0; n < runs; n++)
 	{
 		g.save = Save(); g.save.cls = hero == "wizard" ? Cls::Wizard : hero == "hunter" ? Cls::Hunter : Cls::Warrior;
@@ -91,7 +91,7 @@ int main(int c, char** v)
 		Bot b{g, Rng(static_cast<u32>(n) + 5), {}};
 		for (int t = 0; g.mode == Mode::Play && t < 900 * 30; t++) { b.act(); g.step(1 / 30.); }
 		wins += g.mode == Mode::End && g.won; stuck += g.mode != Mode::End;
-		floors += g.run.i + 1; time += g.run.time; hits += g.save.stats.count["hits taken"];
+		floors += g.run.i + 1; time += g.run.time; hits += g.save.stats.count["hits taken"]; souls += g.run.souls;
 		if (g.mode == Mode::End && !g.won) cause[g.cause]++;
 	}
 	std::vector<std::pair<int, std::string>> l;
@@ -99,6 +99,6 @@ int main(int c, char** v)
 	std::sort(l.begin(), l.end());
 	std::string why;
 	for (size_t i = 0; i < l.size() && i < 3; i++) why += (i ? ", " : "") + l[i].second + " " + std::to_string(-l[i].first);
-	std::printf("| %d | %s | %s | %d %% | %.1f av %d | %.1f | %d:%02d | %s |%s\n", door + 1, hero.c_str(), skills.c_str(), rnd(100. * wins / runs), static_cast<double>(floors) / runs, static_cast<int>(planDoor(doorDefs()[static_cast<size_t>(door)], 1).size()), static_cast<double>(hits) / runs, fl(time / runs) / 60, fl(time / runs) % 60, why.empty() ? "-" : why.c_str(), stuck ? (" boten kom ikke videre: " + std::to_string(stuck)).c_str() : "");
+	std::printf("| %d | %s | %s | %d %% | %.1f av %d | %.1f | %.1f | %d:%02d | %s |%s\n", door + 1, hero.c_str(), skills.c_str(), rnd(100. * wins / runs), static_cast<double>(floors) / runs, static_cast<int>(planDoor(doorDefs()[static_cast<size_t>(door)], 1).size()), static_cast<double>(hits) / runs, static_cast<double>(souls) / runs, fl(time / runs) / 60, fl(time / runs) % 60, why.empty() ? "-" : why.c_str(), stuck ? (" boten kom ikke videre: " + std::to_string(stuck)).c_str() : "");
 	return 0;
 }

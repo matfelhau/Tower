@@ -23,6 +23,13 @@ Regnes de 40 første bort, står Hunter igjen med omtrent 56 mot 49 %, og det er
 
 I noen få runder (høyst 4 av 200) kom boten ikke videre. De teller som tap. Én er sporet, og der vinglet boten mellom to like nære mål. Resten er ikke undersøkt.
 
+## Hvor mange sjeler gir en runde?
+Boten får omtrent 50 til 65 sjeler bak dør 1, 90 til 130 bak dør 2 og 85 til 155 bak dør 3. Den knuser bare det som står i veien, så noen som knuser alt, får mer.
+
+Alle tjue ferdighetene koster 668 sjeler til sammen. Det er omtrent fem til sju runder bak dør 2, og med alle ferdigheter vinner boten nesten hver runde. Derfor blir spillet trolig for lett etter få runder, men det må prøves av et menneske.
+
+Kistene i The Drowned Hall gjør lite i 0.0.6 (b5464fc): Knuser man alt bak dør 2 eller 3, gir de i snitt 3 sjeler per runde, og krukkene gir 1 færre enn før. Det er regnet ut fra 300 frø per dør. Tabellen for 0.0.6 er målt før kistene ble færre og fikk én sjel i stedet for to, og boten knuser få av dem.
+
 ## 0.0.4 (5f7aea3)
 | Dør | Helt | Ferdigheter | Seire | Etasje nådd | Hjerter mistet | Tid | Døde oftest av |
 |---|---|---|---|---|---|---|---|
@@ -68,3 +75,51 @@ I noen få runder (høyst 4 av 200) kom boten ikke videre. De teller som tap. É
 | 3 | wizard | ingen | 33 % | 4.9 av 5 | 10.2 | 4:58 | The Bell Ringer 22, Bone Archer 5 |
 
 I raden for dør 3, hunter, ingen ferdigheter kom boten ikke videre i 1 av rundene. Steglyden ble fjernet etter denne målingen.
+
+## 0.0.5 (7f8d435), med sjeler
+| Dør | Helt | Ferdigheter | Seire | Etasje nådd | Hjerter mistet | Sjeler | Tid | Døde oftest av |
+|---|---|---|---|---|---|---|---|---|
+| 1 | hunter | alle | 100 % | 4.0 av 4 | 0.2 | 63.4 | 1:10 | - |
+| 1 | hunter | ingen | 100 % | 4.0 av 4 | 0.6 | 61.1 | 1:27 | - |
+| 1 | warrior | alle | 100 % | 4.0 av 4 | 0.8 | 53.8 | 1:07 | - |
+| 1 | warrior | ingen | 100 % | 4.0 av 4 | 3.1 | 52.2 | 1:21 | - |
+| 1 | wizard | alle | 100 % | 4.0 av 4 | 0.2 | 62.8 | 1:21 | - |
+| 1 | wizard | ingen | 100 % | 4.0 av 4 | 0.4 | 61.3 | 1:33 | - |
+| 2 | hunter | alle | 100 % | 5.0 av 5 | 1.7 | 128.7 | 2:34 | - |
+| 2 | hunter | ingen | 38 % | 5.0 av 5 | 9.4 | 111.5 | 4:07 | The Bell Ringer 25 |
+| 2 | warrior | alle | 100 % | 5.0 av 5 | 3.7 | 99.3 | 2:19 | - |
+| 2 | warrior | ingen | 73 % | 5.0 av 5 | 10.7 | 89.8 | 3:08 | The Bell Ringer 8, Bone Archer 1, Ghoul 1 |
+| 2 | wizard | alle | 100 % | 5.0 av 5 | 1.3 | 127.4 | 3:01 | - |
+| 2 | wizard | ingen | 90 % | 5.0 av 5 | 5.6 | 125.0 | 4:06 | The Bell Ringer 4 |
+| 3 | hunter | alle | 100 % | 5.0 av 5 | 2.7 | 153.9 | 3:03 | - |
+| 3 | hunter | ingen | 5 % | 4.3 av 5 | 14.3 | 108.0 | 5:01 | The Bell Ringer 23, Wraith 4, Bone Archer 3 |
+| 3 | warrior | alle | 100 % | 5.0 av 5 | 5.8 | 120.1 | 2:36 | - |
+| 3 | warrior | ingen | 30 % | 4.7 av 5 | 17.2 | 93.0 | 3:31 | The Bell Ringer 20, Wraith 2, Bone Archer 1 |
+| 3 | wizard | alle | 100 % | 5.0 av 5 | 2.2 | 153.5 | 3:32 | - |
+| 3 | wizard | ingen | 33 % | 4.9 av 5 | 10.2 | 132.7 | 4:58 | The Bell Ringer 22, Bone Archer 5 |
+
+Bak dør 3 uten ferdigheter kom Hunter ikke videre i 1 av rundene.
+
+## 0.0.6 under arbeid (cd7ae6a), med sjeler
+| Dør | Helt | Ferdigheter | Seire | Etasje nådd | Hjerter mistet | Sjeler | Tid | Døde oftest av |
+|---|---|---|---|---|---|---|---|---|
+| 1 | hunter | alle | 100 % | 4.0 av 4 | 0.3 | 63.5 | 1:10 | - |
+| 1 | hunter | ingen | 98 % | 4.0 av 4 | 0.8 | 61.0 | 1:27 | Burning Skull 1 |
+| 1 | warrior | alle | 100 % | 4.0 av 4 | 0.8 | 53.8 | 1:07 | - |
+| 1 | warrior | ingen | 100 % | 4.0 av 4 | 3.0 | 52.8 | 1:22 | - |
+| 1 | wizard | alle | 100 % | 4.0 av 4 | 0.3 | 62.9 | 1:21 | - |
+| 1 | wizard | ingen | 100 % | 4.0 av 4 | 0.3 | 61.1 | 1:33 | - |
+| 2 | hunter | alle | 100 % | 5.0 av 5 | 1.7 | 130.3 | 2:33 | - |
+| 2 | hunter | ingen | 45 % | 5.0 av 5 | 9.2 | 115.5 | 4:08 | The Bell Ringer 18, Bone Archer 4 |
+| 2 | warrior | alle | 100 % | 5.0 av 5 | 3.4 | 96.8 | 2:17 | - |
+| 2 | warrior | ingen | 75 % | 5.0 av 5 | 10.7 | 91.5 | 3:08 | The Bell Ringer 6, Bone Archer 2, Ghoul 1 |
+| 2 | wizard | alle | 100 % | 5.0 av 5 | 1.2 | 129.8 | 3:00 | - |
+| 2 | wizard | ingen | 73 % | 5.0 av 5 | 6.0 | 119.8 | 4:04 | The Bell Ringer 10, Bone Archer 1 |
+| 3 | hunter | alle | 98 % | 5.0 av 5 | 2.8 | 154.6 | 3:18 | - |
+| 3 | hunter | ingen | 3 % | 4.3 av 5 | 14.2 | 112.2 | 5:05 | The Bell Ringer 22, Burning Skull 4, Ghoul 4 |
+| 3 | warrior | alle | 100 % | 5.0 av 5 | 5.8 | 118.2 | 2:36 | - |
+| 3 | warrior | ingen | 20 % | 4.5 av 5 | 16.6 | 85.2 | 3:18 | The Bell Ringer 18, Bone Archer 3, Burning Skull 3 |
+| 3 | wizard | alle | 100 % | 5.0 av 5 | 2.4 | 154.8 | 3:31 | - |
+| 3 | wizard | ingen | 33 % | 5.0 av 5 | 10.0 | 134.8 | 4:59 | The Bell Ringer 22, Bone Archer 4, Ghoul 1 |
+
+Bak dør 3 kom Hunter ikke videre i 1 av rundene, både med og uten ferdigheter.
