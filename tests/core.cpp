@@ -251,7 +251,7 @@ static void input(Game& g, const std::string& dir)
 	}
 	{ const Room& m = g.F.rooms[2]; to(at(m.cx + 1, m.cz + 2)); ppm(g, dir + "/oving.ppm"); }
 	{ const Room& m = g.F.rooms[1]; to(at(m.cx + 1, m.cz + 1)); ppm(g, dir + "/alter.ppm"); }
-	to(g.F.doors[0].front); ppm(g, dir + "/hubdor.ppm"); key(&Input::use); for (int i = 0; i < 12; i++) one(Input()); ppm(g, dir + "/inn.ppm"); through(); expect(g.mode == Mode::Play && g.run.door == 0 && g.run.plan.size() == 4, "går inn den første døren");
+	to(g.F.doors[0].front); ppm(g, dir + "/hubdor.ppm"); key(&Input::use); ppm(g, dir + "/spor.ppm"); key(&Input::use); for (int i = 0; i < 12; i++) one(Input()); ppm(g, dir + "/inn.ppm"); through(); expect(g.mode == Mode::Play && g.run.door == 0 && g.run.plan.size() == 4, "går inn den første døren");
 	const double x = g.p.x, z = g.p.z;
 	for (int i = 0; i < 20; i++) { Input in; in.moveX = 1; g.tick(1 / 60., in); }
 	expect(g.p.x > x + .3 && g.p.z < z - .3, "går mot høyre på skjermen");
@@ -300,6 +300,8 @@ static void input(Game& g, const std::string& dir)
 		}
 		int n = 0, bad = 0;
 		for (u32 seed = 1; seed <= 300; seed++) { Floor f = buildFloor(planRun(seed, 0)[seed % 4]); for (const Pot& q : f.pots) { n++; const Cell* c = f.cell(at(rnd(q.x), rnd(q.z))); bad += !c || !c->isFree() || c->keep; } }
+		int chests = 0; for (u32 seed = 1; seed <= 60; seed++) { FloorSpec e; e.theme = Theme::Druknet; e.seed = seed; for (const Pot& q : buildFloor(e).pots) chests += q.kind > 2; }
+		expect(chests > 30, "The Drowned Hall har kister som kan knuses");
 		expect(n > 1500 && !bad, "krukker står på gulvet og ikke i veien");
 	}
 	{

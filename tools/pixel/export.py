@@ -3,6 +3,7 @@ import base64,io,json,sys,time
 from multiprocessing import Pool
 from PIL import Image
 from cast import *
+from ranger import ranger
 EM={MI[k] for k in('eye','fire','soul','arc','slime')}
 import os;OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','assets')
 def raw(P,yaw,sc,W,H,ox,oy,rad=1.3,hgt=2.1,depth=False):
@@ -44,19 +45,17 @@ def en(f,blade_=False):
         return f(i*np.pi/2,0,0.)
     return g
 def hero(f,a,i):
+    if f is ranger:return f(a,i) # har sine egne bevegelser
     if a=='idle':return body(f(i*np.pi/3,0,None,np.sin(i*np.pi/3)),0,.012*np.sin(i*np.pi/3))
     if a=='walk':t=np.pi*i/6;return body(f(t,1.25),.13,.05*abs(np.cos(t))-.01,.15*np.sin(t),.985)
     if a=='roll':
         # kaster seg fram lavt over gulvet, glir og reiser seg
         return body(f([5.2,1.2,1.4,1.55,1.65,1.75,2.2,2.8][i],[.6,1.7,1.9,1.9,1.85,1.7,1.2,.7][i]),[.18,.38,.47,.48,.45,.38,.24,.10][i],0,[0,.2,.3,.3,.25,.2,.1,0][i],[.86,.84,.82,.82,.83,.85,.88,.95][i])
-    if f is hunter:
-        # henter pilen, legger den på strengen, trekker helt til kinnet, slipper og følger etter
-        return body(f(0,0,[.05,.13,.22,.31,.42,.52,.60,.63,.69,.77,.87,.96][i]),[-.02,-.04,-.03,-.02,-.05,-.08,-.09,.10,.07,.04,.02,0][i],0,[.05,.12,.10,.04,-.04,-.10,-.12,-.05,-.03,0,0,0][i],[1,1,1,.99,.98,.97,.97,.98,.99,1,1,1][i])
     m=int(a[3:] or 0);k=([.08,.2,.3,.38,.47,.56,.66,.78,.9,.97] if f is warrior else [.14,.28,.42,.5,.55,.62,.7,.8,.9,.97])[i];w=1. if f is warrior else .55;tw=0 if f is warrior else 1
     P=f(0,0,k,0,m) if f is warrior else f(0,0,k)
     return body(P,SWING['lean'][i]*w*(1.35 if m==2 else 1),(.06 if m==2 and i in(1,2) else 0),SWING['twist'][i]*tw*w,SWING['squash'][i])
 E8=dict(idle=(4,8),walk=(8,8),atk=(8,8));CR=dict(E8,die=(6,4));HERO=dict(idle=(6,8),walk=(12,8),atk=(10,8),roll=(8,8))
-CAST={'warrior':(warrior,dict(HERO,atk1=(10,8),atk2=(10,8)),1.),'wizard':(wizard,HERO,1.),'hunter':(hunter,dict(HERO,atk=(12,8)),1.),
+CAST={'warrior':(warrior,dict(HERO,atk1=(10,8),atk2=(10,8)),1.),'wizard':(wizard,HERO,1.),'hunter':(ranger,dict(HERO,atk=(12,8)),1.),
  'skjelett':(skeleton,CR,1.),'bueskytter':(archer,CR,1.),'druknet':(drowned,E8,1.),'gjenferd':(ghost,E8,1.),'gast':(ghoul,CR,1.),'kaller':(cultist,CR,1.05),'gravvakt':(guard,CR,1.08),'skalle':(skull,E8,1.),'dukke':(dummy,dict(idle=(1,8)),1.),
  'vokter':(warden,CR,1.4),'klokkeren':(boss,CR,1.75),
  'm_warrior':(minne('warrior'),CR,1.1),'m_wizard':(minne('wizard'),CR,1.1),'m_hunter':(minne('hunter'),CR,1.1)}
@@ -67,15 +66,15 @@ def job(a):
     else:P=hero(f,an,i) if nm in HER else en(f,nm in('skjelett','vokter','gravvakt','m_warrior'))(an,i)
     W_=int(170*sc);return raw(P,d*(np.pi/4 if A[an][1]==8 else np.pi/2),sc,W_,W_,W_//2,int(W_*.74),rad=1.75,hgt=2.75)
 def pj(a):
-    nm,i=a;f=CAST[nm][0];return raw(f(i*np.pi/3,0,None,np.sin(i*np.pi/3)),.62,2.6,300,300,150,230,rad=1.4,hgt=2.4)
+    nm,i=a;f=CAST[nm][0];return raw(f('idle',i) if f is ranger else f(i*np.pi/3,0,None,np.sin(i*np.pi/3)),.62,2.6,300,300,150,230,rad=1.4,hgt=2.4)
 if __name__=='__main__':
-    import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in sys.argv[1:] if a in CAST] or list(CAST)
+    import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in sys.argv[1:] if a in CAST] if len(sys.argv)>1 else list(CAST)
     with Pool(4) as p:
         for nm in names:
             A=CAST[nm][1];J=[(nm,an,d,i) for an,(n,k) in A.items() for d in range(k) for i in range(n)];F=p.map(job,J,chunksize=8);im,meta=pack(F);idx={};c=0
             for an,(n,k) in A.items():idx[an]=[c,n,k];c+=n*k
             print(nm,im.shape,write(nm,im,dict(a=idx,f=meta))//1024,'kB',round(time.time()-t),flush=True)
-        if len(sys.argv)<2:
+        if len(sys.argv)<2 or 'portrett' in sys.argv:
             F=p.map(pj,[(n,i) for n in HER for i in range(6)]);im,meta=pack(F);print('portrett',im.shape,write('portrett',im,dict(f=meta))//1024)
     json.dump
     open(f'{OUT}/palette.js','w').write('(self.ASSETS=self.ASSETS||{}).pal='+json.dumps({k:[int(c[0])|int(c[1])<<8|int(c[2])<<16 for c in v] for k,v in RAMPS.items()},separators=(',',':'))+';\n')
