@@ -576,6 +576,8 @@ private:
 	std::string whisper(const Cage& c) const;
 	Cls guise(const Cage& c) const;
 	/** Ruten er i en celle som er stengt. */
+	/** Et stengt gitter eller en port står mellom de to stedene. */
+	bool barred(double x0, double z0, double x1, double z1) const;
 	bool caged(double x, double z) { const Cell* c = cellAt(x, z); return c && c->cage >= 0 && !latches[static_cast<size_t>(F.cages[static_cast<size_t>(c->cage)].bars)].open; }
 	void doorways(double dt);
 	/** Går inn i en dør. Rommet blir mørkt, og så skifter etasjen. */

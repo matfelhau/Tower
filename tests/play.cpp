@@ -526,6 +526,41 @@ static void evner()
 		Save s; s.read("version=6\nsouls=5\ntalent=7 warrior heart\n"); Save t; t.read(s.write()); const int kept = t.tree(Cls::Warrior).spent(); t.forget(Cls::Warrior);
 		expect(kept == 7 && t.souls == 12, "Forget all gir tilbake det som ble betalt, også når prisen er endret");
 	}
+	{
+		// Gitter og porter stopper alt helten gjør, til de er åpnet
+		bool stops = true, still_ = true, opens = true; int tried = 0;
+		for (int c = 0; c < 3; c++) for (u32 seed = 1; seed <= 3; seed++)
+		{
+			Play q; Run r; FloorSpec e; e.theme = Theme::Celler; e.goal = Goal::Sjeler; e.seed = seed; e.depth = 1; r.cls = static_cast<Cls>(c); r.lab = true; r.plan = {e};
+			q.g.save = Save(); q.g.begin(r); q.g.foes.clear(); q.wait(.1); q.g.F.need = 1 << 20; q.g.useBot = true; q.g.botX = q.g.botZ = 0;
+			for (const char* id : c == 0 ? std::vector<const char*>{"reap", "slam"} : c == 1 ? std::vector<const char*>{"lance", "frostnova", "harvest"} : std::vector<const char*>{"fan", "step"}) q.g.save.tree(static_cast<Cls>(c)).add(static_cast<Cls>(c), talentIndex(static_cast<Cls>(c), id));
+			for (size_t k = 0; k < q.g.F.bars.size(); k++)
+			{
+				const Bars b = q.g.F.bars[k]; const double ux = b.fx ? 1 : 0, uz = b.fx ? 0 : 1;
+				if (!q.g.stand(b.x + ux * 1.1, b.z + uz * 1.1) || !q.g.stand(b.x - ux * 1.1, b.z - uz * 1.1)) continue;
+				for (const bool open : {false, true})
+				{
+					if (open) { q.g.latches[k].open = q.g.latches[k].pulled = q.g.latches[k].freed = true; for (const int n : b.tiles) q.g.F.cells[static_cast<size_t>(n)].solid = false; }
+					int hits = 0;
+					for (int a = -1; a < SlotCount; a++)
+					{
+						q.g.foes.clear(); q.g.shots.clear(); Player& h = q.g.p; h.x = h.ox = b.x + ux * 1.1; h.z = h.oz = b.z + uz * 1.1; h.inv = 1e9; h.cd = h.hit = h.dash = 0; h.cool = {}; h.dir = h.face = std::atan2(-ux, -uz); h.vx = h.vz = 0; h.lx = h.lz = 0;
+						Actor& f = q.g.foes[static_cast<size_t>(q.g.spawn(Foe::Skjelett, b.x - ux * 1.1, b.z - uz * 1.1))]; f.st = St::Rest; f.t = 99; f.hp = f.max = 40;
+						h.ctl = Control(); h.ctl.aims = true; h.ctl.dir = h.dir;
+						if (a < 0) q.g.attack(); else q.g.cast(h, a);
+						q.wait(.6); hits += f.hp < 40;
+						const double side = (h.x - b.x) * ux + (h.z - b.z) * uz; if (!open) { still_ &= side > 0; stops &= f.hp == 40; }
+					}
+					if (open) opens &= hits > 0; else tried++;
+				}
+			}
+		}
+		expect(tried > 9 && stops && still_, "gitter og porter stopper slag, skudd, evner og Shadow Step"); expect(opens, "og når de er åpne, treffer alt som før");
+	}
+	{
+		Play q; q.room(Cls::Wizard); q.g.save.tree(Cls::Warrior).add(Cls::Warrior, talentIndex(Cls::Warrior, "edge")); Player& h = q.g.join(Cls::Warrior); h.guest = true;
+		const int n = q.g.save.stats.count["abilities"]; expect(!q.g.stat(h, Stat::Third) && !q.g.stat(h, Stat::Hearts) && !q.g.cast(h, 0) && q.g.save.stats.count["abilities"] == n, "en venn får verken talentene eller evnene dine");
+	}
 }
 
 // ---------------------------------------------------------------- lagring

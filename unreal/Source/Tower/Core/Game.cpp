@@ -492,7 +492,7 @@ void Game::release(Player& h)
 		for (Actor& f : foes)
 		{
 			const double x = f.x - h.x, z = f.z - h.z, d = hyp(x, z);
-			if (d < C.reach * reach(h) + (f.sz - 1) * .5 + (h.heavy ? .3 : 0) && (d < .6 || std::fabs(wrapAngle(std::atan2(x, z) - h.dir)) < (h.heavy ? 1.7 : C.arc)))
+			if (d < C.reach * reach(h) + (f.sz - 1) * .5 + (h.heavy ? .3 : 0) && (d < .6 || std::fabs(wrapAngle(std::atan2(x, z) - h.dir)) < (h.heavy ? 1.7 : C.arc)) && !barred(h.x, h.z, f.x, f.z))
 			{
 				hitFoe(f, h, (h.heavy ? C.heavy : C.dmg) + (third ? stat(h, Stat::Third) : 0), x, z, h.heavy ? C.heavyKnock : C.knock);
 				// Den som står tett på, tar større sjanser. Derfor bryter sverdet angrepet til alle som ikke er tunge.
@@ -591,7 +591,7 @@ std::vector<size_t> Game::around(const Player& h, double r, double half) const
 	for (size_t i = 0; i < foes.size(); i++)
 	{
 		const double x = foes[i].x - h.x, z = foes[i].z - h.z, d = hyp(x, z);
-		if (foes[i].alive() && d < r + (foes[i].sz - 1) * .5 && (d < .6 || std::fabs(wrapAngle(std::atan2(x, z) - h.dir)) < half)) l.push_back(i);
+		if (foes[i].alive() && d < r + (foes[i].sz - 1) * .5 && (d < .6 || std::fabs(wrapAngle(std::atan2(x, z) - h.dir)) < half) && !barred(h.x, h.z, foes[i].x, foes[i].z)) l.push_back(i);
 	}
 	return l;
 }

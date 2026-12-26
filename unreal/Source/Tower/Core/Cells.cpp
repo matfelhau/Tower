@@ -24,6 +24,17 @@ const u32 Pale = hexColor("#d8c8a8"), Warm = hexColor("#a8e0a0"), Angry = hexCol
 /** Helten fangen er eller ligner på. Aldri den man spiller, så det er lett å se forskjell. */
 Cls Game::guise(const Cage& c) const { return static_cast<Cls>((static_cast<int>(p.cls) + 1 + c.line % 2) % 3); }
 
+bool Game::barred(double x0, double z0, double x1, double z1) const
+{
+	const int n = std::max(1, cei(hyp(x1 - x0, z1 - z0) / .2));
+	for (size_t i = 0; i < F.bars.size(); i++)
+	{
+		if (latches[i].open) continue;
+		for (int k = 0; k <= n; k++) { const int c = at(rnd(x0 + (x1 - x0) * k / n), rnd(z0 + (z1 - z0) * k / n)); if (std::find(F.bars[i].tiles.begin(), F.bars[i].tiles.end(), c) != F.bars[i].tiles.end()) return true; }
+	}
+	return false;
+}
+
 /** Det fangen sier bak gitteret. */
 std::string Game::whisper(const Cage& c) const
 {
