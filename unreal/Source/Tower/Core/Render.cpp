@@ -12,13 +12,14 @@ namespace
 constexpr int WallH = 84, Tile = 192;
 constexpr float Far = 1e9f;
 
-struct Look { const char* bg; double amb; double mul[3]; double add[3]; const char* flame; const char* stone; };
+/** figure er styrken på lyset figurene får i tillegg til fakler og lys. Mørke gulv trenger lyse figurer, og det lyse galleriet trenger mørke. */
+struct Look { const char* bg; double amb; double mul[3]; double add[3]; const char* flame; const char* stone; double figure; };
 const Look Looks[] = {
-	{"#09060f", .19, {1.16, 1, .80}, {10, 2, -4}, "fire", "stone"},
-	{"#041114", .22, {1.0, 1.10, .78}, {4, 8, -6}, "fg", "w_d"},
-	{"#06050f", .20, {1.26, 1.04, .66}, {14, 6, -8}, "fire", "w_c"},
-	{"#2a1022", .23, {.90, 1.08, 1.04}, {0, 6, 6}, "soul", "f_g"},
-	{"#0d0306", .20, {1.24, .88, .76}, {12, -2, -6}, "fr", "w_b"}};
+	{"#09060f", .19, {1.16, 1, .80}, {10, 2, -4}, "fire", "stone", 1.4},
+	{"#041114", .22, {1.0, 1.10, .78}, {4, 8, -6}, "fg", "w_d", 1.5},
+	{"#06050f", .20, {1.26, 1.04, .66}, {14, 6, -8}, "fire", "w_c", 1.7},
+	{"#2a1022", .23, {.90, 1.08, 1.04}, {0, 6, 6}, "soul", "f_g", .7},
+	{"#0d0306", .20, {1.24, .88, .76}, {12, -2, -6}, "fr", "w_b", 1.2}};
 const double SoulMul[3] = {.62, 1.10, 1.12}, SoulAdd[3] = {-6, 10, 10};
 
 struct Reader
@@ -497,7 +498,7 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	const double zf = depth(x, y, z) - .36;
 	const int keepRemap = REMAP;
 	REMAP = -1;
-	table(x, y + 1, z, 1);
+	table(x, y + 1, z, o.fade ? std::max(1.6, Looks[themeI].figure) : Looks[themeI].figure); // gjenferdet er gjennomsiktig og må alltid lyse
 	const std::vector<u32>& pale = A->ramp("ghost");
 	for (int b = std::max(0, -Y0); b < f.h && Y0 + b < VH; b++)
 	{
