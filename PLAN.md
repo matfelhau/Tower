@@ -30,7 +30,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | **0.1.2** (klar til å bygges) Oppslagsverket | Bestiary, Tower notes og Records, Living Light, The Horde og Killing Spree | 0.1.0 |
 | **0.1.3** (klar til å bygges) To nye sjefer | The Drowned Queen i The Drowned Hall og The Choirmaster i The Unlit Chapel | 0.1.0 |
 | **0.2.0** (klar til å bygges) Gear | Inventory, karakterpanel og The Vault | 0.1.0 |
-| **0.2.1** The Forge | Selg, oppgrader og enchant. To oppsett per helt | 0.2.0 |
+| **0.2.1** (klar til å bygges) The Forge | Selg, oppgrader og enchant. To oppsett per helt | 0.2.0 |
 | **0.2.2** Farlige veier | To utganger, The Named Dead og The Grave Robber | 0.2.0 |
 | **0.2.3** Weapon Types | Tre slags våpen til hver helt, som slår helt forskjellig | 0.2.0 |
 | **0.3.0** Quests | Korte oppdrag fra tre som sitter ved bålet, med tracker og journal | 0.2.0 |
