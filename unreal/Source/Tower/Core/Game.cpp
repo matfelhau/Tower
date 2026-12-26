@@ -65,7 +65,7 @@ void Game::tick(double dt, const Input& in)
 		for (Player& h : party) { h.ox = h.x; h.oy = h.y; h.oz = h.z; }
 		step(Beat);
 	}
-	in_.click = click && mode == before; in_.use = use;
+	in_.click = click && mode == before; in_.use = use && mode == before; in_.accept &= mode == before;
 	if (mode != Mode::Play) pressed = Input();
 	save.pending = run.lab || run.paid ? 0 : run.souls;
 
@@ -87,6 +87,16 @@ void Game::score()
 	const bool dead = p.hp <= 0 && (over > 0 || mode == Mode::End);
 	audio.setMusic(dead ? Audio::Silence : home ? Audio::Hearth : F.spec.goal == Goal::Boss && !open ? Audio::Boss : Audio::Floors);
 	audio.setTension(n / 2.5);
+	audio.setDoor(openDoor());
+}
+
+/** Hvor den nærmeste åpne døren høres fra. Stille når ingen er åpen. */
+Spot Game::openDoor() const
+{
+	Spot best{0, 0};
+	if (mode != Mode::Play && mode != Mode::Ask) return best;
+	for (size_t i = 0; i < F.doors.size(); i++) if (const Spot s = near(F.doors[i].x(), F.doors[i].z()) * swing[i]; s.volume > best.volume) best = s;
+	return best;
 }
 
 // ---------------------------------------------------------------- etasjen
@@ -116,7 +126,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	R.build(F);
 	pots = F.pots;
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
-	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; lastRoom = -9;
+	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; lastRoom = -9; roomT.fill(-99); close = hover = -1;
 	for (Player& h : party) h.drawn = spec.hub ? 0 : 1;
 	if (spec.hub)
 	{
@@ -459,13 +469,12 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 		const double a = spark() * Tau, s = spark() * 2.2, u = spark(), up = 1.2 + spark() * 2.6, l = .5 + spark() * .5;
 		bits.push_back({q.x + std::cos(a) * .15, .15 + u * .6, q.z + std::sin(a) * .15, std::cos(a) * s + dx * 1.6, up, std::sin(a) * s + dz * 1.6, l, hexColor(Shard[q.kind][i % 3 == 0]), 1 + spark(), false});
 	}
-	audio.play(Sfx::Smash, near(q.x, q.z));
+	audio.play(q.kind > 2 ? Sfx::Chest : q.kind ? Sfx::Crate : Sfx::Smash, near(q.x, q.z));
 	kick(.05, 0);
 	if (!mine) return;
 	tally("broken");
 	// En kiste har alltid noe i seg
-	const int n = run.lab ? 0 : q.kind > 2 ? 2 : rand() < .22;
-	for (int i = 0; i < n; i++) souls.push_back({q.x + i * .3, q.z, -i * .12, false, false, true});
+	if (!run.lab && (q.kind > 2 || rand() < .22)) souls.push_back({q.x, q.z, 0, false, false, true});
 }
 
 void Game::smashAll(double x, double z, double r, double dir, double half)
@@ -931,7 +940,7 @@ void Game::step(double dt)
 	uiT += dt;
 	if (cardT > 0) cardT -= dt;
 	fade = std::max(0., fade - dt * 2.6);
-	if (mode == Mode::Pause || mode == Mode::Skills || fromPause || fromHub) return;
+	if (mode == Mode::Pause || mode == Mode::Skills || mode == Mode::Ask || fromPause || fromHub) return;
 	if (stop > 0) { stop -= dt; return; }
 	t += dt;
 	if (mode != Mode::Play) return;
@@ -987,7 +996,7 @@ void Game::enterHub()
 {
 	run = Run(); run.lab = true;
 	setHero(save.cls);
-	over = 0; mode = Mode::Play; buttons.clear(); cardT = 0; laterT = 0; tip.clear();
+	over = 0; mode = Mode::Play; buttons.clear(); cardT = 0; laterT = 0; fromPause = fromHub = false;
 	FloorSpec s; s.hub = true;
 	loadFloor(s, false);
 }
@@ -1046,38 +1055,6 @@ void Game::doorways(double dt)
 	const int door = leaving;
 	leaving = -1; p.inv = 0;
 	if (F.spec.hub) startRun(door); else finish(false);
-}
-
-/** Det helten kan bruke akkurat nå: en dør, en annen helt, alteret eller steinen med rekorder. */
-void Game::hub()
-{
-	tip.clear(); tipB.clear();
-	auto dist_ = [&](int n) { const Cell& c = F.cells[static_cast<size_t>(n)]; return hyp(c.i - p.x, c.j - p.z); };
-	for (size_t i = 0; i < F.doors.size(); i++)
-	{
-		if (dist_(F.doors[i].front) > 1.7) continue;
-		const DoorDef& d = doorDefs()[i];
-		tip = d.name;
-		if (unlocked(static_cast<int>(i))) { tipB = useKey() + "enter. " + d.text; if (unlockT <= 0 && chains[i] <= 0 && in_.use) { leave(static_cast<int>(i)); return; } }
-		else { for (const DoorDef& e : doorDefs()) if (std::string(e.id) == d.needs) tipB = std::string("Locked. Finish ") + e.name + " first."; if (in_.use) audio.play(Sfx::Locked); }
-	}
-	for (size_t i = 0; i < F.posts.size(); i++)
-	{
-		if (dist_(F.posts[i]) > 1.6) continue;
-		const Cls c = static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3);
-		tip = classDef(c).name; tipB = useKey() + "play as this hero. " + classDef(c).text;
-		if (!in_.use) continue;
-		save.cls = c; saveDirty = true;
-		setHero(c);
-		audio.play(Sfx::Magic);
-		burst(p.x, p.y + .8, p.z, classDef(c).color, 26, 4);
-		return;
-	}
-	if (dist_(F.altar) < 2.1) { tip = "The Altar of Souls"; tipB = useKey() + "spend souls. You have " + std::to_string(save.souls) + "."; if (in_.use) { mode = Mode::Skills; focus = 0; in_.accept = in_.click = false; audio.play(Sfx::Click); } }
-	if (dist_(F.stone) < 1.9) { tip = "The Stone of Deeds"; tipB = useKey() + "read what you have done"; if (in_.use) { fromPause = false; fromHub = true; mode = Mode::Records; focus = 0; in_.accept = in_.click = false; audio.play(Sfx::Click); } }
-	const Cell* here = cellAt(p.x, p.z);
-	const int room = here ? here->room : -1;
-	if (room >= 0 && room != lastRoom) { if (lastRoom != -9) { static const char* Name[] = {"The Hearth", "The Altar Room", "The Training Room"}; say(Name[room], ""); } lastRoom = room; }
 }
 
 /** Kjøper ferdighet nummer i hvis den forrige i grenen er kjøpt og sjelene strekker til. */
@@ -1270,14 +1247,20 @@ void Game::draw(double dt)
 		});
 	}
 	for (size_t i = 0; i < F.doors.size(); i++) R.door(F.doors[i], t, swing[i], menu ? 0 : chains[i]);
+	if (!menu && F.spec.hub) outlines();
+	aimed = false;
 	if (!menu)
 	{
+		const Actor* under = nullptr;
+		if (mode == Mode::Play && hasMouse && mouseUsed && !peaceful()) for (const Actor& f : foes) if (f.alive() && f.st != St::Pile && R.touches(*f.sheet, foeFrame(f), f.x, f.y, f.z, pointerX, pointerY)) under = &f;
+		aimed = under;
 		for (const Actor& f : foes)
 		{
 			const bool floats = f.D->fly;
 			// Forvarselet er i kroppen: fienden tar sats bakover, skjelver litt, og kaster seg fram når slaget kommer
 			const double w = f.st == St::Wind ? 1 - f.t / f.wl : 0, sats = f.st == St::Wind ? -.20 * std::min(1., w * 1.8) * f.sz + (w > .6 ? std::sin(t * 60) * .025 : 0) : f.atk * .24;
 			const double bx = std::sin(f.dir) * sats, bz = std::cos(f.dir) * sats;
+			if (&f == under) R.outline(*f.sheet, foeFrame(f), f.x + bx, f.y + (floats ? .12 + std::sin(t * 3 + f.ph) * .05 : 0), f.z + bz, hexColor("#ff5038"));
 			R.actor(*f.sheet, foeFrame(f), f.x + bx, f.y + (floats ? .12 + std::sin(t * 3 + f.ph) * .05 : 0), f.z + bz, foeStyle(f));
 			if (f.type == Foe::Minne && f.alive() && spark() < dt * 9) { const double a = spark() - .5, b = spark() - .5; bits.push_back({f.x + a * .6, .3, f.z + b * .6, 0, .9, 0, .9, hexColor("#8df0cc"), 1, true}); }
 		}

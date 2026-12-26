@@ -521,6 +521,47 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	REMAP = keepRemap;
 }
 
+void Renderer::outline(const Sheet& S, int fi, double x, double y, double z, u32 c)
+{
+	const Frame& f = S.f[static_cast<size_t>(fi)];
+	int fx, fy;
+	project(x, y, z, fx, fy);
+	const int X0 = fx + f.ox - 3, Y0 = fy + f.oy - 3, w = f.w + 6, h = f.h + 6;
+	if (X0 + w < 0 || X0 >= VW || Y0 + h < 0 || Y0 >= VH) return;
+	// Utsiden fylles fra hjørnet: 0 er figuren og hullene i den, 1 er utsiden, 2 er den lyse kanten
+	std::vector<u8> m(static_cast<size_t>(w * h), 0); std::vector<int> todo{0};
+	auto solid = [&](int a, int b) { return a >= 3 && b >= 3 && a < w - 3 && b < h - 3 && S.r[static_cast<size_t>((f.y + b - 3) * S.W + f.x + a - 3)] != 255; };
+	m[0] = 1;
+	auto each = [&](int n, auto fn) { const int a = n % w; if (a > 0) fn(n - 1); if (a < w - 1) fn(n + 1); if (n >= w) fn(n - w); if (n < w * (h - 1)) fn(n + w); };
+	while (!todo.empty()) { const int n = todo.back(); todo.pop_back(); each(n, [&](int q) { if (!m[static_cast<size_t>(q)] && !solid(q % w, q / w)) { m[static_cast<size_t>(q)] = 1; todo.push_back(q); } }); }
+	const double zf = depth(x, y, z) - .36;
+	for (const int want : {0, 2})
+		for (int n = 0; n < w * h; n++)
+		{
+			if (m[static_cast<size_t>(n)] != 1) continue;
+			bool by = false;
+			each(n, [&](int q) { by |= m[static_cast<size_t>(q)] == want; });
+			if (!by) continue;
+			m[static_cast<size_t>(n)] = want ? 3 : 2;
+			const int X = X0 + n % w, Y = Y0 + n / w;
+			if (X >= 0 && Y >= 0 && X < VW && Y < VH && zf - .5 * std::max(0, fy - Y) / KY - 1.6 < ZB[static_cast<size_t>(Y * VW + X)]) FB[static_cast<size_t>(Y * VW + X)] = want ? Ink0 : c;
+		}
+}
+
+bool Renderer::touches(const Sheet& S, int fi, double x, double y, double z, double X, double Y) const
+{
+	const Frame& f = S.f[static_cast<size_t>(fi)];
+	int fx, fy;
+	project(x, y, z, fx, fy);
+	const int a = fl(X) - fx - f.ox, b = fl(Y) - fy - f.oy;
+	if (a < 0 || b < 0 || a >= f.w || b >= f.h) return false;
+	auto solid = [&](int q) { return S.r[static_cast<size_t>((f.y + b) * S.W + f.x + q)] != 255; };
+	bool left = false, right = false;
+	for (int q = 0; q <= a; q++) left |= solid(q);
+	for (int q = a; q < f.w; q++) right |= solid(q);
+	return left && right;
+}
+
 void Renderer::flame(double x, double y, double z, double s, double t, double i, const char* rn)
 {
 	int fx, fy;

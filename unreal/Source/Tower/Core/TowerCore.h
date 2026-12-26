@@ -52,7 +52,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.0.5";
+constexpr const char* GameVersion = "0.0.6";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 5;
@@ -214,6 +214,10 @@ public:
 	void shadow(double x, double z, double h, double r);
 	int frame(const Sheet& s, const char* anim, double dir, int i) const;
 	void actor(const Sheet& s, int fi, double x, double y, double z, const ActorStyle& o);
+	/** Én lys piksel rundt figuren og én mørk utenfor. Hull i figuren regnes med. */
+	void outline(const Sheet& s, int fi, double x, double y, double z, u32 c);
+	/** Om (X, Y) i spillbildet er på figuren. */
+	bool touches(const Sheet& s, int fi, double x, double y, double z, double X, double Y) const;
 	void flame(double x, double y, double z, double s, double t, double i, const char* ramp = nullptr);
 	/** Døråpningen med fløyer. open 0..1, chains 0..1 er lenkene som faller av. */
 	void door(const Doorway& d, double t, double open, double chains);
@@ -280,8 +284,11 @@ struct Canvas
 };
 
 // ---------------------------------------------------------------- lyd (Audio.cpp)
-enum class Sfx { Swing, Heavy, Lunge, Hit, Crush, Stick, Block, Draw, Shot, Magic, Hex, Boom, Dash, Hurt, Bone, Collapse, Slump, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Smash, Freeze, Slam, Vanish };
-constexpr const char* SfxNames[] = {"swing", "heavy", "lunge", "hit", "crush", "stick", "block", "draw", "shot", "magic", "hex", "boom", "dash", "hurt", "bone", "collapse", "slump", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "smash", "freeze", "slam", "vanish"};
+// Ting som knuses: Smash er krukker, Crate er kasser og tønner, Chest er kister.
+// Evnene: Shield, Harvest, Reap, Slam, Lance, Freeze (Winter Grave), Vanish (Shadow Step) og Fan.
+// Echoes: Flame, Bones og Souls når en i familien velges, og ...All når alle tre er samlet. Curse er The Bargain.
+enum class Sfx { Swing, Heavy, Lunge, Hit, Crush, Stick, Block, Draw, Shot, Magic, Hex, Boom, Dash, Hurt, Bone, Collapse, Slump, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Smash, Freeze, Slam, Vanish, Shield, Harvest, Reap, Lance, Fan, Flame, Bones, Souls, FlameAll, BonesAll, SoulsAll, Curse, Crate, Chest };
+constexpr const char* SfxNames[] = {"swing", "heavy", "lunge", "hit", "crush", "stick", "block", "draw", "shot", "magic", "hex", "boom", "dash", "hurt", "bone", "collapse", "slump", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "smash", "freeze", "slam", "vanish", "shield", "harvest", "reap", "lance", "fan", "flame", "bones", "souls", "flameall", "bonesall", "soulsall", "curse", "crate", "chest"};
 constexpr size_t SfxCount = std::size(SfxNames);
 /** Hvor sterkt en lyd høres, og fra hvilken side: -1 er venstre, 1 er høyre. */
 struct Spot { double volume = 1, pan = 0; Spot() = default; Spot(double v, double p = 0) : volume(v), pan(p) {} Spot operator*(double k) const { return {volume * k, pan}; } };
@@ -301,7 +308,7 @@ class Audio
 {
 public:
 	static constexpr int Rate = 32000;
-	enum Track { Silence = -1, Hearth = 0, Floors = 1, Boss = 2 };
+	enum Track { Silence = -1, Hearth = 0, Floors = 1, Boss = 2, Stair = 3 };
 	/** Leser sound.bin (tools/sound/build.py). */
 	bool load(const u8* data, size_t size);
 	/** Resten er trygt å kalle fra spilltråden mens lydtråden leser. */
@@ -310,6 +317,10 @@ public:
 	void setMusic(int track) { std::lock_guard<std::mutex> g(lock); want = track; }
 	/** 0 er rolig, 1 er full kamp. Legger slag og celloer oppå musikken i etasjene. */
 	void setTension(double v) { std::lock_guard<std::mutex> g(lock); tension = clampd(v, 0, 1); }
+	/** Hvor høyt i The Endless Stair vi er, fra 0 til 1. Legger lag på lag oppå Stair. */
+	void setClimb(double v) { std::lock_guard<std::mutex> g(lock); climb = clampd(v, 0, 1); }
+	/** Lyden av lyset i en åpen dør. Kalles hvert steg med stedet til den nærmeste åpne døren, eller {0, 0} når ingen er åpen. */
+	void setDoor(Spot at) { std::lock_guard<std::mutex> g(lock); doorAt = at; }
 	/** Alt, musikk, effekter og bakgrunn, alle fra 0 til 1. */
 	void setVolume(double all, double tunes, double effects, double ambience) { std::lock_guard<std::mutex> g(lock); all *= all; musicGain = all * tunes * tunes; fxGain = all * effects * effects; ambGain = all * ambience * ambience; }
 	void render(float* out, int frames, int channels, int rate);
@@ -324,8 +335,8 @@ private:
 	std::mutex lock; std::map<std::string, std::vector<Clip>> bank; std::array<const std::vector<Clip>*, SfxCount> clips{}; std::map<std::string, size_t> lastOf; std::array<size_t, SfxCount> last{};
 	/** Hvor mye hver lyd er brukt i det siste, og hvor lenge siden den startet. */
 	std::array<double, SfxCount> heat{}, since{};
-	std::vector<Voice> voices, phrases, fars; std::array<Loop, 4> music; std::array<Loop, 2> amb; Hall hall; int hallRate = 0;
-	double musicGain = 1, fxGain = 1, ambGain = 1, musicNow = 0, fxNow = 0, ambNow = 0, tension = 0, dense = 0, held = 0, nextPhrase = 5, nextFar = 6, nextDrip = 2; int want = Silence;
+	std::vector<Voice> voices, phrases, fars; std::array<Loop, 8> music; std::array<Loop, 2> amb; Loop door; Spot doorAt{0, 0}; double doorL = 0, doorR = 0; Hall hall; int hallRate = 0;
+	double musicGain = 1, fxGain = 1, ambGain = 1, musicNow = 0, fxNow = 0, ambNow = 0, tension = 0, climb = 0, dense = 0, held = 0, nextPhrase = 5, nextFar = 6, nextDrip = 2; int want = Silence;
 	std::vector<std::array<float, 2>> ahead; size_t aheadAt = 0; double holdCut = 0; int holdFor = 0; Rng rng{77};
 };
 
@@ -339,7 +350,7 @@ struct Input
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
 	bool map = false, use = false; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
-enum class Mode { Menu, Records, News, Settings, Controls, Skills, Play, Pause, End };
+enum class Mode { Menu, Records, News, Settings, Controls, Skills, Ask, Play, Pause, End };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
 struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
@@ -414,7 +425,7 @@ public:
 private:
 	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
 	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false, padUsed = false; double mouseX = .5, mouseY = .5;
-	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened;
+	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
 	/** Et fast trinn i kampen, i sekunder. */
@@ -428,7 +439,18 @@ private:
 	/** I The Hearth er våpenet hylstret, unntatt i øvingsrommet. */
 	bool peaceful() const { return F.spec.hub && lastRoom != 2; }
 	/** Knappen for å bruke noe, på det spilleren holder i. */
-	std::string useKey() const { return padUsed ? "Y: " : "E: "; }
+	std::string useKey() const { return padUsed ? "Y" : "E"; }
+	/** Noe som kan brukes i The Hearth. i er døren eller helten, og lock er grunnen til at den er stengt. */
+	struct Thing { enum Kind { Door, Hero, Altar, Stone } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
+	static constexpr int AskW = 372, AskH = 150;
+	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
+	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
+	std::vector<Thing> things() const;
+	void outlines();
+	void hearth();
+	void sign(const Thing& a, bool near_);
+	void ask();
+	int keycap(int x, int y, const std::string& s, bool show = true);
 	bool stand(double x, double z, double r = .26);
 	bool has(Rule r) const { return F.spec.has(r); }
 	double groundH(double x, double z) { const Cell* c = cellAt(x, z); return c ? c->h : 0; }
@@ -451,6 +473,7 @@ private:
 	void release(Player& h);
 	void tally(const char* what, int n = 1) { if (!run.lab) save.stats.count[what] += n; }
 	/** Hvordan noe på etasjen høres fra der helten står. Høyre på skjermen er +x og -z. */
+	Spot openDoor() const;
 	Spot near(double x, double z) const { return {clampd(1.15 - hyp(x - p.x, z - p.z) / 11, 0, 1), clampd((x - p.x - z + p.z) / 14, -.75, .75)}; }
 	void score();
 	void shoot(double x, double z, double dir, double sp, Shot s);

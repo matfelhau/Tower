@@ -84,9 +84,27 @@ def sfx():
     S['click'] = [mix(-37, rec(R + c, 0, p, cut=.12, hi=2400), top=3000) for c, p in (('bookPlace1', 1.3), ('bookPlace2', 1.3), ('bookPlace3', 1.2))]
     # Nye
     S['smash'] = [mix(-24, rec(f'{F}porcelain-{q}', -3, .72, 0, .3, a, hi=2600), grain(30 + i, [F + 'porcelain-1', I + 'impactGlass_light_000', *WOOD], 9, .5, -5, (.6, .95), 2600), rec(O + 'wood_chop-4', 0, .7, hi=1500), thump(85, .14, -4), top=3800) for i, (q, a) in enumerate(((2, .42), (3, .23), (4, .49), (5, 0)))]
+    S['crate'] = [mix(-24, rec(f'{O}wood_chop-{q}', 0, p, hi=2200), rec(f'{I}impactWood_heavy_00{i % 2}', -2, .8, .005, hi=1300), grain(60 + i, [*WOOD, R + 'chop', O + 'wood_chop-2'], 8, .4, -5, (.65, 1.), 2400), rec(R + 'creak3', -14, .9, .03, .3, hi=1600), thump(92, .14, -5), top=3600) for i, (q, p) in enumerate(((3, .85), (5, .8), (4, .72), (3, .74)))]
+    S['chest'] = [mix(-22, rec(O + 'wood_chop-3', 0, .62, hi=1700), rec(f'{I}impactWood_heavy_00{i}', 0, .6, .005, hi=1000), grain(66 + i, [*WOOD, R + 'chop'], 10, .55, -5, (.5, .8), 2000), rec(O + 'unlock-4', -12, .7, .06, hi=2200), rec(O + 'chain-3', -17, .55, .16, .6, hi=2400), thump(68, .22, -3), top=3200) for i in range(2)]
     S['freeze'] = [mix(-25, rec(f'{O}ice-{q}', 0, .72, 0, 1., a, hi=2600, down=.4), rec(I + 'impactGlass_light_002', -12, .6, .05, hi=2400), glow(1.498, -7, .02, 1.4, .02, i), air(.8, [900, 500, 260], -7, 0, 1., .1, i), top=3600) for i, (q, a) in enumerate(((2, .35), (4, .1)))]
     S['slam'] = [mix(-18, rec(f'{O}ground_slam-{q}', 0, .75, hi=1100), rec(K + 'impact-deep-hard', 0, .9, hi=700), grain(50 + i, [I + 'impactMining_000', I + 'impactMining_001'], 6, .5, -10, (.5, .7), 1500), thump(50, .4, 1), top=3000) for i, q in enumerate((4, 3))]
     S['vanish'] = [mix(-28, rec(K + 'reverse-whoosh-medium-soft', 0, 1.2, 0, hi=1600), air(.7, [700, 300, 150], -3, .5, 1., .05, i), glow(.75, -7, .4, 1., .05, i), top=2600) for i in range(2)]
+    # Evnene fra talenttreet. Freeze, slam og vanish over hører også til dem
+    S['shield'] = [mix(-26, *[rec(BONE[int(r.integers(8))], -1.2 * q, r.uniform(.7, .95), .05 * q + r.uniform(0, .015), cut=.12, lo=140, hi=2200) for q in range(9)], air(.8, [220, 620, 300], -3, 0, 1., .4, i + 80), glow(.668, -8, .3, 1.1, .1, i), thump(82, .2, -7, .46), top=3000) for i in range(2) for r in [np.random.default_rng(80 + i)]]
+    S['harvest'] = [mix(-24, air(1., f, 0, 0, .9, .6, i + 84), rec(F + 'wolf_howl-2', -8, .5 * p, 0, 1., .3, hi=800, up=.2, down=.5), rec(HARD[i], -3, .6, .5, hi=900), glow(p * .75, -6, .5, 1.3, .03, i), glow(p * 1.123, -9, .6, 1.2, .03, i + 4), top=2800) for i, (p, f) in enumerate(((1, [180, 420, 900, 300]), (.891, [160, 380, 820, 280])))]
+    S['reap'] = [mix(-22, air(.55, f, 0, 0, 1.1, .45, i + 88), rec(K + 'whoosh-medium-medium', -2, .62, 0, hi=2200), rec(R + 'knifeSlice2', -13, .55, .14, lo=500, hi=3200), thump(58, .3, -6, .18), top=3800) for i, f in enumerate(([130, 720, 180], [120, 640, 170], [140, 780, 200]))]
+    S['lance'] = [mix(-25, air(.5, f, 0, 0, .8, .18, i + 92), glow(p, -2, 0, 1.1, .015, i + 2), glow(p * 1.498, -7, .03, 1., .02, i + 3), rec(K + 'whoosh-fast-medium', -5, .75, 0, hi=2600), thump(78, .22, -5), top=3800) for i, (p, f) in enumerate(((1.335, [1700, 900, 300]), (1.189, [1500, 800, 280]), (1.498, [1850, 1000, 330])))]
+    S['fan'] = [mix(-26, *[rec(SWISH[q % 4], -abs(q - 2) * 1.5, r.uniform(.95, 1.25), .028 * q, hi=3200) for q in range(5)], rec(f'{R}drawKnife{i + 1}', -12, .8, 0, .35, lo=600, hi=3600), air(.35, [400, 1100, 420], -3, 0, 1., .35, i + 96), top=4600) for i in range(3) for r in [np.random.default_rng(96 + i)]]
+    # Echoes: samme lille motiv i tre farger, og hele akkorden når familien er samlet. Toner fra d-moll
+    FLAME = lambda i, g=0: [rec(O + 'campfire-2', g - 4, .9, 0, 1.1, .6 + i, hi=2600, up=.05, down=.5), air(.9, [240, 900, 380], g - 3, 0, 1., .25, i + 100)]
+    BONES = lambda i, g=0: [(grain(100 + i, BONE, 7, .5, g - 3, (.6, .9), 2200)[0], .02), thump(73.4, .4, g - 4)]
+    SOULS = lambda i, g=0: [rec(O + 'breath-3', g - 7, .62, 0, 1., 1.25, hi=1400, up=.2, down=.5), air(1.3, [300, 760, 320], g - 6, 0, .7, .5, i + 104)]
+    two = lambda p, q, d=1.6: [glow(p, 0, .04, d, .03, 1), glow(q, -2, .2, d, .03, 2)]
+    S['flame'] = [mix(-27, *two(.668, 1), *FLAME(0), top=3200)]; S['bones'] = [mix(-27, *two(.5, .668), *BONES(0), top=3000)]; S['souls'] = [mix(-28, *two(1, 1.335), *SOULS(0), top=2800)]
+    whole = lambda ps: [glow(p, -i, .11 * i, 2.6, .04, i) for i, p in enumerate(ps)] + [rec(I + 'impactBell_heavy_001', -9, .42, 0, hi=1200, down=.6), thump(55, .5, -9)]
+    S['flameall'] = [mix(-23, *whole((.5, .668, .794, 1)), *FLAME(1, -2), top=3400)]; S['bonesall'] = [mix(-23, *whole((.334, .5, .595, .668)), *BONES(1, -1), top=3000)]; S['soulsall'] = [mix(-23, *whole((.668, 1, 1.189, 1.335)), *SOULS(1, -2), top=3000)]
+    # The Bargain: en tone som gnisser mot naboen sin, og noe som lukker seg
+    S['curse'] = [mix(-24, glow(.668, 0, 0, 2., .12, 4), glow(.708, -3, .15, 1.9, .2, 5), glow(.334, -4, 0, 2., .12, 6), rec(I + 'impactBell_heavy_000', -5, .3, 0, hi=900, down=.8), rec(O + 'breath-3', -9, .5, .3, 1.1, .1, hi=1100, up=.3, down=.5), rec(O + 'chain-1', -13, .45, .25, 1., hi=1600), thump(49, .5, -9), top=2200)]
     return S
 
 def far():
@@ -105,20 +123,40 @@ def bed(n_, p, lo, hi, lufs, sec):
             y = fade(pitch(a, p * r.uniform(.96, 1.04)), 1.5, 1.5); i = max(0, -at); e = min(y.size, L.size - at); L[at + i:at + e] += y[i:e]; at += y.size - k
         o.append(L)
     return level(ring(band(np.array(o), lo, hi), int(sec * RATE)), lufs, 3)
+def door():
+    """Lyset i en åpen dør: et teppe av tre rolige toner som svever, og et svakt pust. Går i ring."""
+    n = 16; t = T(n + 3); r = np.random.default_rng(12); x = np.zeros(t.size)
+    for f, a, q in ((146.8, .5, 3), (220, 1, 2), (293.7, .7, 5), (440, .28, 4)):
+        for s in (-1, 1): x += a * np.sin(2 * np.pi * (f + s * .21) * t + r.uniform(0, 6)) * (.65 + .35 * np.sin(2 * np.pi * q * t / n + r.uniform(0, 6)))
+    b = band(r.normal(size=t.size), 260, 900) * (.6 + .4 * np.sin(2 * np.pi * 3 * t / n)); return level(ring(level(x, -20, 3) + level(b, -29, 3), int(n * RATE)), -37, 3)
 def ambience():
     wind = bed(O + 'wind-4', .6, 70, 480, -40, 30); return [bed(O + 'campfire-1', 1, 60, 2600, -38, 30) + .4 * wind, wind]
 
+ORDER, BLOCK, SHIFT = 16, 4096, 14
+def pack(a):
+    """Pakker 16-bits prøver uten tap. Hver prøve gjettes ut fra de 16 foran, og bare bommen lagres (Rice-koder), slik FLAC gjør det."""
+    head, codes = [], []; m = -(-a.shape[1] // BLOCK)
+    for x in a.astype(np.int64):
+        x = np.pad(x, (0, m * BLOCK - x.size)); X = x.reshape(m, BLOCK)
+        r = np.fft.irfft(abs(np.fft.rfft(X * np.hanning(BLOCK), 2 * BLOCK)) ** 2)[:, :ORDER + 1]; r[:, 0] = r[:, 0] * (1 + 1e-9) + 1
+        c = np.round(np.linalg.solve(r[:, abs(np.arange(ORDER)[:, None] - np.arange(ORDER))], r[:, 1:, None])[:, :, 0] * 2 ** SHIFT).astype(np.int64)
+        guess = sum(np.r_[np.zeros(i + 1, np.int64), x[:-i - 1]] * np.repeat(c[:, i], BLOCK) for i in range(ORDER))
+        e = (x - (guess + (1 << SHIFT - 1) >> SHIFT)).reshape(m, BLOCK); u = np.where(e < 0, -2 * e - 1, 2 * e)
+        k = np.argmin([(u >> q).sum(1) + q * BLOCK for q in range(20)], 0); head.append((k, c)); codes.append((u, np.repeat(k[:, None], BLOCK, 1)))
+    u, k = (np.array(q).transpose(1, 0, 2).reshape(-1) for q in zip(*codes)); top = u >> k; end = np.cumsum(top + 1 + k); bits = np.zeros(int(end[-1]), np.uint8); bits[end - k - 1] = 1
+    for q in range(int(k.max())): w = k > q; bits[end[w] - q - 1] = u[w] >> q & 1
+    return b''.join(struct.pack('<B16i', k[i], *c[i]) for i in range(m) for k, c in head) + np.packbits(bits).tobytes()
 def write(path, groups):
-    """sound.bin: TWS1, antall klipp, og for hvert klipp navn, kanaler, lengde og 16-bits prøver."""
+    """sound.bin: TWS2, antall klipp, og for hvert klipp navn, kanaler, lengde, antall byte og pakkede 16-bits prøver."""
     clips = [(n, a) for n, l in groups.items() for a in l]
     with open(path, 'wb') as f:
-        f.write(b'TWS1' + struct.pack('<H', len(clips)))
+        f.write(b'TWS2' + struct.pack('<H', len(clips)))
         for n, a in clips:
-            a = np.atleast_2d(a); assert abs(a).max() < 1, f'{n} klipper'; r = np.random.default_rng(1); q = np.round(a * 32767 + r.uniform(-.5, .5, a.shape) + r.uniform(-.5, .5, a.shape)).clip(-32767, 32767).astype('<i2')
-            f.write(struct.pack('<B', len(n)) + n.encode() + struct.pack('<BI', a.shape[0], a.shape[1]) + q.T.tobytes())
+            a = np.atleast_2d(a); assert abs(a).max() < 1, f'{n} klipper'; r = np.random.default_rng(1); q = np.round(a * 32767 + r.uniform(-.5, .5, a.shape) + r.uniform(-.5, .5, a.shape)).clip(-32767, 32767); z = pack(q)
+            f.write(struct.pack('<B', len(n)) + n.encode() + struct.pack('<BII', a.shape[0], a.shape[1], len(z)) + z)
     print(path, os.path.getsize(path) // 1024, 'kB,', len(clips), 'klipp')
 
 if __name__ == '__main__':
     import music
-    G = {**sfx(), 'far': far(), 'drip': drip(), 'ambience': ambience(), **music.tracks()}
+    G = {**sfx(), 'far': far(), 'drip': drip(), 'ambience': ambience(), 'door': [door()], **music.tracks()}
     write(os.path.join(HERE, '..', '..', 'unreal', 'Content', 'Tower', 'sound.bin'), G)

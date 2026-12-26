@@ -327,7 +327,7 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 			const Cell& c = F.cells[static_cast<size_t>(n)];
 			l.erase(std::remove(l.begin(), l.end(), n), l.end());
 			const int kind = br.range(0, 2);
-			if (F.spec.theme == Theme::Druknet && br.next() < .4)
+			if (F.spec.theme == Theme::Druknet && br.next() < .25)
 			{
 				// Kistene står rett inntil veggen, med lokket ut i rommet
 				const Cell* back = F.cell(at(c.i, c.j - 1));
