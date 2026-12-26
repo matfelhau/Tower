@@ -26,7 +26,7 @@ printf '%s\n' tests/play.cpp "${src[@]}" | xargs -P "$(nproc)" -I{} bash -c '"${
 
 mkdir "$out/bilder"
 jobs=("core gen" "core audio" "core input $out/bilder" "dev" "forbedring" "codex_souls 1 3" "codex_souls 4 6" "codex_souls 7 9" "codex_souls 10 12" "codex_lang" "codex_input" "minnesjekk echoes" "minnesjekk stair" "trapp warrior 50" "trapp wizard 50" "trapp hunter 50")
-for g in fiender utgang sjefer dorer kontroll skjerm vindu lagring helter likt kister opprydding evner echoes stair; do jobs+=("play $g"); done
+for g in fiender utgang sjefer dorer kontroll skjerm vindu journal lagring helter likt kister opprydding evner echoes stair; do jobs+=("play $g"); done
 for d in 0 1 2; do for h in warrior wizard hunter; do jobs+=("core bot $h $d"); done; done
 
 one() {

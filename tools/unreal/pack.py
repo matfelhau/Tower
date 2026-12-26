@@ -57,6 +57,12 @@ w('H', len(icons))
 for k, s, im in icons:
     name(k); w('B', s)
     for c in range(4): b = rle(im[..., c]); w('I', len(b)); out.write(b)
+# Bildene av stedene i journalen (steder.py): navn, bredde, høyde og tre plan
+im = np.asarray(Image.open(f'{ROOT}/assets/ui/steder.png').convert('RGB')); ids = json.load(open(f'{ROOT}/assets/ui/steder.json')); h = im.shape[0] // len(ids)
+w('H', len(ids))
+for i, k in enumerate(ids):
+    name(k); w('HH', im.shape[1], h)
+    for c in range(3): b = rle(im[i * h:(i + 1) * h, :, c]); w('I', len(b)); out.write(b)
 p = f'{ROOT}/unreal/Content/Tower/tower.bin'
 if '--check' in sys.argv: sys.exit(0 if open(p, 'rb').read() == out.getvalue() else 'tower.bin er eldre enn assets/. Kjør: python3 tools/unreal/pack.py')
 os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(out.getvalue()); print(len(out.getvalue()) // 1024, 'kB', len(G), 'tegn')

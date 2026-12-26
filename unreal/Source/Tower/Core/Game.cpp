@@ -409,7 +409,7 @@ void Game::meet(Actor& f)
 {
 	if (f.met) return;
 	f.met = true;
-	tallyFirst(std::string("first.foe.") + f.D->id);
+	tallyFirst(std::string("first.foe.") + f.D->id); tally(std::string("seen.") + f.D->id + "." + F.theme().id);
 	if (F.spec.goal == Goal::Boss && f.type == F.spec.boss) { fight = run.time; tally(std::string("fights.boss.") + f.D->id); }
 }
 
@@ -1410,6 +1410,7 @@ void Game::beaten()
 
 void Game::finish(bool boss_)
 {
+	tally(std::string("cleared.floor.") + F.theme().id);
 	if (run.endless && !run.lab) { if (boss_) beaten(); reward(); return; }
 	if (run.lab || boss_)
 	{
