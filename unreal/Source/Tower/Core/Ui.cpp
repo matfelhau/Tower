@@ -28,7 +28,7 @@ const std::vector<Release>& releases()
 std::string Save::write() const
 {
 	std::ostringstream o;
-	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nshake=" << rnd(shake * 100) << "\nflash=" << flash << "\nfadebar=" << fadeBar << "\nnumbers=" << numbers << "\nlarge=" << large << "\nsouls=" << souls + pending << "\n";
+	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nshake=" << rnd(shake * 100) << "\nflash=" << flash << "\nfadebar=" << fadeBar << "\nnumbers=" << numbers << "\nspree=" << spree << "\nlarge=" << large << "\nsouls=" << bounded(static_cast<long long>(souls) + pending) << "\n";
 	for (int c = 0; c < 3; c++)
 	{
 		const Talents& T = trees[static_cast<size_t>(c)];
@@ -76,9 +76,10 @@ void Save::read(const std::string& s)
 		else if (k == "shake") shake = clampi(n, 0, 100) / 100.;
 		else if (k == "flash") flash = n != 0;
 		else if (k == "fadebar") fadeBar = n != 0;
+		else if (k == "spree") spree = n != 0;
 		else if (k == "numbers") numbers = n != 0;
 		else if (k == "large") large = n != 0;
-		else if (k == "souls") souls = std::max(0, n);
+		else if (k == "souls") souls = bounded(n);
 		else if (k == "skill")
 		{
 			// Treet fra før 0.1.0 finnes ikke lenger. Sjelene gis tilbake, én gang per ferdighet
@@ -112,18 +113,19 @@ void Save::read(const std::string& s)
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 9999); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
 		else if (k == "ghostdoor") ghostDoor = n;
 		else if (k == "cleared") { if (!done(rest)) cleared.push_back(rest); }
-		else if (k == "runs") stats.runs = n;
-		else if (k == "wins") stats.wins = n;
-		else if (k == "best") stats.best = n;
-		else if (k == "time") stats.time = n;
-		else if (k == "kill") stats.kills[rest] = n;
-		else if (k == "slain") stats.deaths[rest] = n;
-		else if (k == "count") stats.count[rest] = n;
-		else if (k == "played") stats.byClass[rest] = n;
+		else if (k == "runs") stats.runs = bounded(n);
+		else if (k == "wins") stats.wins = bounded(n);
+		else if (k == "best") stats.best = bounded(n);
+		else if (k == "time") stats.time = bounded(n);
+		else if (k == "kill") stats.kills[rest] = bounded(n);
+		else if (k == "slain") stats.deaths[rest] = bounded(n);
+		else if (k == "count") stats.count[rest] = bounded(n);
+		else if (k == "played") stats.byClass[rest] = bounded(n);
 		else if (k == "log") { if (stats.log.size() < 100) stats.log.push_back(v); }
-		else if (foreign.size() < 5000) foreign.push_back(l);
+		else foreign.push_back(l);
 	}
-	souls += back; gear.finish();
+	souls = bounded(static_cast<long long>(souls) + back);
+	gear.finish();
 	for (const auto& q : worn) { std::istringstream w(q.second.substr(5)); int id; std::string rest; w >> id; std::getline(w >> std::ws, rest); if (!gear.read("wear", q.first, rest)) foreign.push_back(q.second); }
 	// Lagringer fra før dørene fantes: en seier teller som at tårnet er klart
 	if (stats.wins > 0 && cleared.empty()) cleared = {"steps", "bell"};
@@ -132,7 +134,7 @@ void Save::read(const std::string& s)
 /** Sjelene fra runden blir helten sine. */
 void Game::bank()
 {
-	save.souls += run.souls; run.paid = true; save.pending = 0;
+	save.souls = bounded(static_cast<long long>(save.souls) + run.souls); run.paid = true; save.pending = 0;
 }
 
 void Game::keep()
@@ -231,6 +233,7 @@ void Game::press(int id)
 	case FullScreen: flipFull = true; break;
 	case LargeText: save.large = !save.large; saveDirty = true; break; // laget rundt kaller resize() før neste bilde
 	case Flashes: save.flash = !save.flash; saveDirty = true; break;
+	case SpreeCount: save.spree = !save.spree; saveDirty = true; break;
 	case FadeBar: save.fadeBar = !save.fadeBar; saveDirty = true; break;
 	case Numbers: save.numbers = !save.numbers; saveDirty = true; break;
 	case Reset:
@@ -238,7 +241,7 @@ void Game::press(int id)
 		const Save fresh; const int sub = page[static_cast<size_t>(TabCount - 1)];
 		if (sub == 0) { save.volume = fresh.volume; save.music = fresh.music; save.effects = fresh.effects; save.ambience = fresh.ambience; volumes(); }
 		else if (sub == 1) { save.shake = fresh.shake; save.flash = fresh.flash; save.large = fresh.large; }
-		else { save.fadeBar = fresh.fadeBar; save.numbers = fresh.numbers; }
+		else { save.fadeBar = fresh.fadeBar; save.numbers = fresh.numbers; save.spree = fresh.spree; }
 		saveDirty = true; break;
 	}
 	case OpenFoe: reading = true; pick = FoeAfter; break;
@@ -369,7 +372,7 @@ void Game::hud()
 	U.rect(M, y + 25, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
 	abilities();
 	dropSigns();
-	hordeSign();
+	hordeSign(); spreeSign();
 	int sy = M, taken_ = 0; // hvor langt inn teksten øverst til venstre går
 	if (run.endless)
 	{

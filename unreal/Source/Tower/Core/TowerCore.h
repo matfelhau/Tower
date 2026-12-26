@@ -509,8 +509,11 @@ struct Input
 /** Character til og med Settings er faner i det samme vinduet. */
 enum class Mode { Menu, News, Character, Skills, Journal, Map, Records, Settings, Ask, Echoes, Play, Pause, End };
 
+/** Taket for sjeler og alle tellere. En skadet lagring kan ha hvilket som helst tall, og ingen sum skal gå rundt og bli negativ. */
+constexpr int MostCounted = 1000000000;
+inline int bounded(long long n) { return static_cast<int>(std::max(0ll, std::min(static_cast<long long>(MostCounted), n))); }
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
-struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8, shake = 1; /** Valg i Settings. */ bool flash = true, fadeBar = true, numbers = false, large = false; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
+struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8, shake = 1; /** Valg i Settings. */ bool flash = true, fadeBar = true, numbers = false, large = false, /** Telleren til Killing Spree. */ spree = true; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
 	/** Formatet filen kom med, 0 fra før det fantes. Linjer denne utgaven ikke kjenner, tas vare på og skrives tilbake, så en nyere utgave ikke mister noe. */
 	int version = SaveVersion; std::vector<std::string> foreign;
 	/** Ett tre per helt, felles sjeler. */
@@ -564,6 +567,8 @@ struct Speech { std::string text; double x, y, z, t; bool bad; };
 constexpr double FoeWait = 1.3, ShowTime = .8;
 /** The Horde. wave er 0 før man går inn, coming er hvor mange som skal reise seg ennå (-1 er ikke talt opp), still er tiden siden noen døde, og gate tiden siden portene rørte seg. */
 struct Horde { static constexpr int Waves = 3, Done = 4; int wave = 0, coming = -1, slain = 0; double wait = 0, time = 0, still = 0, gate = 9; bool shut = false; };
+/** Killing Spree. left er tiden igjen til neste drap, burn tiden til ilden svir, og pop, rise og gone er til telleren på skjermen. */
+struct Streak { int kills = 0, last = 0; double left = 0, burn = 0, pop = 0, rise = 0, gone = 0; };
 struct Latch { bool pulled = false, open = false, freed = false; double t = 0; };
 /** Det Echoes legger igjen på gulvet: en eksplosjon eller klokke som brer seg, og bakke som brenner. */
 struct Blast { double x, z, r, wait; int dmg; double t = 0; };
@@ -601,7 +606,7 @@ public:
 	Run run; std::deque<Actor> foes;
 	bool quit = false, saveDirty = false; /** Settes av laget rundt: om spillet dekker skjermen. flipFull ber om et bytte. */ bool full = false, flipFull = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
 	/** Dørene og portene i F.bars. */ std::vector<Latch> latches; /** Robotspilleren drar bare i spakene til portene, med mindre denne er sann. */ bool botOpens = false;
-	Horde horde;
+	Horde horde; Streak spree;
 	/** Et skudd kan sende nye mens listen gås gjennom, så plassene må stå fast. */ std::deque<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; std::vector<Drop> drops; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
@@ -729,6 +734,8 @@ private:
 	int tier() const { return run.endless ? 1 + run.i / 5 : std::max(0, run.door) + run.loop; }
 	/** The Endless Stair er lang, og alt man finner der beholdes. Derfor blir det færre funn jo flere man har. */ double scarce() const { const double k = 2. / (2 + run.found); return run.endless ? k * k : 1; }
 	void drop(double x, double z, Rarity least = Rarity::Common); void take(Item it); void loot(double dt); void drawDropFloor(); void drawDrops(); void dropSigns();
+	// Killing Spree (Spree.cpp)
+	int spreeTier() const; int spreeSpeed(const Player& h) const; int spreeSouls() const; int spreeDmg() const; void streak(); void spreeing(double dt); void drawSpree(); void spreeSign();
 	// The Horde (Horde.cpp)
 	void hordes(double dt); void bolt(bool shut); void thinned(const Actor& f); bool queued(const Actor& f) const; void drawHorde(); void drawGlow(); void hordeSign();
 	/** Sjefens entré (Entrance.cpp). arriveT er tiden i entréen: under 0 venter den, og ved slutten er den over. */
@@ -874,7 +881,7 @@ private:
 	void right(int x, int y, const std::string& s, u32 c, int scale = 1);
 	void middle(int x, int y, const std::string& s, u32 c, int scale = 1);
 	// Helten, det hen har på og sekken (Wardrobe.cpp)
-	void character(); /** Id-ene i sekken: det helten kan bruke først, og så det nyeste. */ std::vector<int> bag() const; void mark(int id); void equip(); void gearPress(int id);
+	void character(); /** Id-ene i sekken: det helten kan bruke først, og så det nyeste. */ std::vector<int> bag() const; void pickPiece(int id); void equip(); void gearPress(int id);
 	/** Linjene som blir bedre eller dårligere om it byttes mot old. */ static std::vector<std::pair<int, int>> compare(const Item& it, const Item* old);
 	void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge); void totals(int x, int y, int w, int step);
 	/** Gjenstanden som er valgt, plassen den byttes inn på, og siden i sekken. */ int gearId = 0, bagPage = 0; GearSpot into = GearSpot::Weapon;

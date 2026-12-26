@@ -146,7 +146,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	if (realRun) saveDirty = true; // sjelene fra etasjen før er trygge selv om spillet stopper
 	water = has(Rule::Tidevann) ? -1 : -9;
 	R.build(F);
-	horde = Horde(); latches.assign(F.bars.size(), Latch()); speech.clear(); alarmed = false;
+	horde = Horde(); spree = Streak(); latches.assign(F.bars.size(), Latch()); speech.clear(); alarmed = false;
 	pots = F.pots;
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
 	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; training = false; lastRoom = -9; roomT.fill(-99); close = hover = -1;
@@ -321,6 +321,7 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	}
 	if (lit(f)) dmg *= 2;
 	if (!h.guest) dmg += run.grown / 2;
+	if (!h.guest) dmg += spreeDmg();
 	if (skill(h, Stat::Rage) && h.hp <= 2) dmg++;
 	if (skill(h, Stat::Giant) && (f.elite || f.type == Foe::Vokter || f.type == Foe::Klokkeren)) dmg++;
 	if (chance(stat(h, Stat::Crit) + (f.burn > 0 ? stat(h, Stat::Soulfire) : 0)))
@@ -423,6 +424,7 @@ void Game::dropped(Actor& f)
 {
 	if (F.spec.goal == Goal::Boss && f.type == F.spec.boss) fight = run.time - fight;
 	run.kills[f.D->id]++;
+	if (!F.spec.hub) streak();
 	const Cell& c = F.cells[static_cast<size_t>(f.safe)];
 	const bool master = F.spec.goal == Goal::Boss && f.type == F.spec.boss;
 	if (f.type == Foe::Vokter && !master) souls.push_back({static_cast<double>(c.i), static_cast<double>(c.j), 0, true, false});
@@ -505,7 +507,7 @@ void Game::attack(Player& h)
 	h.chain = h.combo > 0 || (h.hit > 0 || t - h.last < C.cool * 1.3);
 	h.last = t;
 	h.heavy = C.melee && h.combo == 2;
-	h.cd = C.cool * (1 - stat(h, Stat::Haste) / 100.) * (h.heavy ? 1.45 : 1); h.dur = std::min(h.cd, h.heavy ? .48 : C.melee ? .34 : .4);
+	h.cd = C.cool * (1 - stat(h, Stat::Haste) / 100.) / (1 + spreeSpeed(h) / 100.) * (h.heavy ? 1.45 : 1); h.dur = std::min(h.cd, h.heavy ? .48 : C.melee ? .34 : .4);
 	if (h.cls == Cls::Hunter) h.dur = h.cd;
 	h.hit = 1; h.side = h.combo % 2 ? -1 : 1; h.land = true; h.want = 0;
 	if (!h.guest) tally(C.melee ? "swings" : h.cls == Cls::Wizard ? "bolts" : "arrows");
@@ -806,7 +808,7 @@ void Game::player(Player& h, double dt)
 	if (over > 0 || h.down) return;
 	double mx, mz;
 	moveDir(h, mx, mz);
-	const double mv = hyp(mx, mz), sp = C.speed * (1 + stat(h, Stat::Speed) / 100.) * (h.wet ? .55 : 1) * (h.hit > .3 ? .45 : 1);
+	const double mv = hyp(mx, mz), sp = C.speed * (1 + (stat(h, Stat::Speed) + spreeSpeed(h)) / 100.) * (h.wet ? .55 : 1) * (h.hit > .3 ? .45 : 1);
 	if (h.dash > 0)
 	{
 		h.dash -= dt;
@@ -1078,9 +1080,9 @@ void Game::world(double dt)
 		if (s.key) { got++; continue; }
 		Player& to = h.guest ? p : h; // sjelene vennen plukker opp, er dine
 		echoSoul(to, s.x, s.z);
-		const int worth = 1 + chance(stat(to, Stat::Greed));
-		if (worth > 1) tally("souls");
-		if (!run.lab) run.souls += worth;
+		const int many = 1 + chance(stat(to, Stat::Greed)) + chance(spreeSouls());
+		if (many > 1) tally("souls", many - 1);
+		if (!run.lab) run.souls += many;
 		if (F.spec.goal == Goal::Sjeler && !s.loose) got++;
 		if (++to.soul >= (skill(to, Stat::Feast) ? 6 : 9) && to.hp < to.max) { to.soul = 0; to.hp++; }
 	}
@@ -1164,6 +1166,7 @@ void Game::world(double dt)
 	if (!F.bars.empty()) cells(dt);
 	if (F.horde >= 0) hordes(dt);
 	loot(dt);
+	spreeing(dt);
 	if (!open && got >= F.need && !F.theme().boss)
 	{
 		open = true;
@@ -1627,6 +1630,7 @@ void Game::draw(double dt)
 	for (size_t i = 0; i < F.doors.size(); i++) if (F.doors[i].stair) R.stair(F.doors[i], t); else R.door(F.doors[i], t, swing[i], menu ? 0 : chains[i]);
 	if (!menu && !F.bars.empty()) drawBars();
 	if (!menu && F.horde >= 0) drawHorde();
+	if (!menu) drawSpree();
 	if (!menu && (F.spec.hub || !F.bars.empty())) outlines();
 	aimed = false;
 	if (!menu && !F.cages.empty()) drawInmates();

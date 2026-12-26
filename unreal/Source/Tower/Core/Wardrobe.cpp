@@ -54,7 +54,7 @@ void Game::itemCell(int x, int y, int side_, const Item* it, u32 edge)
 }
 
 /** Velger det pilene står på. */
-void Game::mark(int id)
+void Game::pickPiece(int id)
 {
 	const std::vector<int> l = bag(); const int i = bagPage * PerPage + id - FirstBag;
 	if (id < FirstBag || id >= FirstBag + PerPage || i >= static_cast<int>(l.size())) return;
@@ -93,7 +93,7 @@ void Game::gearPress(int id)
 		gearId = on; into = s;
 		return;
 	}
-	const int was = gearId; mark(id);
+	const int was = gearId; pickPiece(id);
 	if (gearId && gearId == was) equip();
 }
 

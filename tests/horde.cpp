@@ -34,7 +34,7 @@ static double clear(Game& g, double wait)
 	for (; s < 400 && !wide(g); s += 1 / 60., since += 1 / 60.)
 	{
 		if (since > wait) for (size_t i = 0; i < g.foes.size(); i++) if (g.foes[i].horde && g.foes[i].alive() && g.foes[i].st != St::Rise) { g.kill(g.foes[i], &g.p); since = 0; break; }
-		g.step(1 / 60.);
+		g.spree.kills = 0; g.step(1 / 60.); // uten ilden fra Killing Spree
 	}
 	return s;
 }

@@ -1524,7 +1524,7 @@ static void gear()
 		const int a = G.add(make("ring", Rarity::Common, {{"crit", 3}})), b = G.add(make("signet", Rarity::Rare, {{"haste", 5}, {"greed", 6}})), c = G.add(make("ring", Rarity::Epic, {{"crit", 6}, {"haste", 6}, {"mend", 1}})); G.add(make("bow", Rarity::Rare, {{"crit", 4}, {"reach", 6}}));
 		G.wear(Cls::Warrior, GearSpot::Ring1, a); G.wear(Cls::Warrior, GearSpot::Ring2, b); q.key("C"); q.g.pick = -60; q.key("Enter"); expect(q.g.gearId == c && q.g.into == GearSpot::Ring1, "den dårligste ringen er foreslått");
 		q.key("Enter"); expect(G.on(Cls::Warrior, GearSpot::Ring1) == c && G.on(Cls::Warrior, GearSpot::Ring2) == b, "et trykk til bytter");
-		q.g.pick = -60; q.g.mark(-60); q.g.press(-30 + 13); q.g.equip(); expect(G.on(Cls::Warrior, GearSpot::Ring1) == a && G.on(Cls::Warrior, GearSpot::Ring2) == b, "man velger selv hvilken ring som byttes");
+		q.g.pick = -60; q.g.pickPiece(-60); q.g.press(-30 + 13); q.g.equip(); expect(G.on(Cls::Warrior, GearSpot::Ring1) == a && G.on(Cls::Warrior, GearSpot::Ring2) == b, "man velger selv hvilken ring som byttes");
 		const std::vector<int> l = q.g.bag(); q.g.gearId = l.back(); q.g.into = GearSpot::Weapon; q.g.equip(); expect(!G.on(Cls::Warrior, GearSpot::Weapon) && G.items.size() == 4, "Warrior kan ikke bruke en bue, og den ligger sist i sekken");
 		q.g.gearId = a; q.g.equip(); expect(!G.on(Cls::Warrior, GearSpot::Ring1), "det man har på, kan tas av");
 		std::set<int> found{-60}; std::vector<int> next{-60};
