@@ -211,7 +211,7 @@ void Game::raising()
 	if (to && save.gear.wearer(it.id, c, at_))
 	{
 		// Har helten alt nådd taket fra andre ting, står det her og ikke etterpå
-		bool gains_ = false; for (size_t i = 0; i < now.size(); i++) if (then[i] != now[i] && save.gear.stat(c, power(now[i]).stat) < power(now[i]).cap) gains_ = true;
+		bool gains_ = false; for (size_t i = 0; i < now.size(); i++) if (then[i] != now[i] && !save.gear.full(c, power(now[i]).stat, save.gear.stat(c, power(now[i]).stat))) gains_ = true;
 		if (!gains_) para(x, y, w, std::string("The ") + classDef(c).name + " is at the limit already, and gains nothing yet.", hexColor("#ff9a6a"), 15);
 	}
 	const int foot = pane.Y + pane.H - 26;
@@ -261,7 +261,7 @@ void Game::turnCards()
 		middle(cx, y + (s ? 14 : 26), d.before, hot ? Bright : col, 2);
 		pic(Sign[static_cast<size_t>(q.first)], cx - (s ? 12 : 24), y + (s ? 38 : 58), s ? 1 : 2); int v = y + (s ? 68 : 118); for (const std::string& l : U.wrap(powerText(d, q.second), w - 20)) { middle(cx, v, l, Text); v += 17; }
 		// Hva det blir for den som har den på
-		if (worn) { const int have = save.gear.stat(c, d.stat) - (d.stat == power(old).stat ? old.second : 0); if (have >= d.cap) { middle(cx, v + 4, std::string("The ") + classDef(c).name, Dim); middle(cx, v + 20, "is at the limit", Dim); } }
+		if (worn) { const int have = save.gear.stat(c, d.stat) - (d.stat == power(old).stat ? old.second : 0); if (save.gear.full(c, d.stat, have)) { middle(cx, v + 4, std::string("The ") + classDef(c).name, Dim); middle(cx, v + 20, "is at the limit", Dim); } }
 		const std::string key = std::to_string(i + 1); if (!padUsed) keycap(cx - U.textWidth(key) / 2 - 4, y + h - 26, key);
 	}
 	y += h + (s ? 14 : 26); const int bw = s ? 220 : 300; bigButton(ForgeKeep, mid - bw / 2, y, bw, "Keep the old one", true);
