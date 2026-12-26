@@ -9,7 +9,7 @@ namespace
 {
 const u32 Text = hexColor("#f3e6c8"), Dim = hexColor("#a4937f"), Gold = hexColor("#ffd36a"), Bright = hexColor("#fff3d2"), Line = hexColor("#0b0610");
 const u32 Teal = hexColor("#6af0d0"), Foe_ = hexColor("#f0503a");
-enum Id { Start = 1, OpenRecords, OpenSettings, Quit, Prev, Next, VolAll, VolFx, VolAmb, OpenControls, Back, Resume, ToMenu, Again, Forget, FirstSkill = 100 };
+enum Id { Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, VolAll, VolFx, VolAmb, OpenControls, Back, Resume, ToMenu, Again, Forget, FirstSkill = 100 };
 constexpr int LineH = 14, RowH = 30;
 
 std::string mmss(double t)
@@ -27,11 +27,22 @@ std::string top(const std::map<std::string, int>& m)
 }
 }
 
+const std::vector<Release>& releases()
+{
+	static const std::vector<Release> l = {
+		{"0.05", {"New sound effects, and music in every part of the tower.", "The Hunter draws the bow before the arrow flies.", "Pots, crates and barrels can be smashed. Some of them hide a soul.", "Enemies no longer mark their attacks on the floor. Watch how they move.", "Doors and the light behind them are easier to tell apart.", "The view stays still at the Altar of Souls.", "The Stone of Deeds stands against the wall, and the training room is tidier.", "Your progress now follows you from version to version."}},
+		{"0.04", {"The Altar of Souls: spend souls on twenty skills.", "A larger Hearth with a training room.", "Ghouls, grave callers, grave guards and burning skulls.", "The way out of a floor is a chained door."}},
+		{"0.03", {"The Hearth, a safe floor with three doors.", "The First Steps, a short tower for learning."}},
+		{"0.02", {"Map, statistics and a simpler screen."}},
+		{"0.01", {"The first version of the tower."}}};
+	return l;
+}
+
 // ---------------------------------------------------------------- lagring: én linje per verdi
 std::string Save::write() const
 {
 	std::ostringstream o;
-	o << "class=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls << "\n";
+	o << "version=" << SaveVersion << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls << "\n";
 	for (const std::string& d : skills) o << "skill=1 " << d << "\n";
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
 	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
@@ -122,7 +133,7 @@ void Game::layout()
 	if (mode == Mode::Menu)
 	{
 		y = cy - 10;
-		add(Start, "Enter the tower"); add(OpenRecords, "Records"); add(OpenSettings, "Settings"); add(Quit, "Quit");
+		add(Start, "Enter the tower"); add(OpenRecords, "Records"); add(OpenNews, "What's New"); add(OpenSettings, "Settings"); add(Quit, "Quit");
 		const int X = U.W * 73 / 100, Y = cy + 126;
 		buttons.push_back({Prev, X - 88, Y, 16, 20, "", 2});
 		buttons.push_back({Next, X + 72, Y, 16, 20, "", 2});
@@ -138,7 +149,7 @@ void Game::layout()
 		y += 8;
 		add(OpenControls, "Controls"); add(Back, "Back");
 	}
-	else if (mode == Mode::Records || mode == Mode::Controls) { y = U.H - 40; add(Back, "Back"); }
+	else if (mode == Mode::Records || mode == Mode::News || mode == Mode::Controls) { y = U.H - 40; add(Back, "Back"); }
 	else if (mode == Mode::Skills)
 	{
 		// Rotfestet nederst: første ferdighet står nederst i hver gren
@@ -163,6 +174,7 @@ void Game::press(int id, int)
 	case Prev: case Next: save.cls = static_cast<Cls>((static_cast<int>(save.cls) + (id == Next ? 1 : 2)) % 3); setHero(save.cls); saveDirty = true; break;
 	case Start: enterHub(); break;
 	case OpenRecords: go(Mode::Records); break;
+	case OpenNews: go(Mode::News); break;
 	case OpenSettings: fromPause = mode == Mode::Pause; go(Mode::Settings); break;
 	case OpenControls: go(Mode::Controls); break;
 	case Forget: for (int i = 0; i < SkillCount; i++) if (save.has(static_cast<Skill>(i))) save.souls += skillDef(i).cost; save.skills.clear(); saveDirty = true; setHero(save.cls); focus = 0; break;
@@ -213,7 +225,7 @@ void Game::navigate()
 	}
 	if (in_.click) { if (over_ >= 0) press(buttons[static_cast<size_t>(over_)].id); return; }
 	if (in_.accept) { press(buttons[static_cast<size_t>(focus)].id); return; }
-	if (in_.back) { if (mode == Mode::Records || mode == Mode::Settings || mode == Mode::Controls || mode == Mode::Skills) press(Back); else if (mode == Mode::Pause) press(Resume); return; }
+	if (in_.back) { if (mode == Mode::Records || mode == Mode::News || mode == Mode::Settings || mode == Mode::Controls || mode == Mode::Skills) press(Back); else if (mode == Mode::Pause) press(Resume); return; }
 	if (mode == Mode::Menu && (in_.left || in_.right)) { press(in_.right ? Next : Prev); return; }
 	const int d = in_.down - in_.up;
 	if (d) { focus = (focus + d + list) % list; audio.play(Sfx::Click); }
@@ -329,7 +341,7 @@ void Game::hud()
 	{
 		if (!run.moved) line = "WASD to move";
 		else if (run.i == 0 && !run.struck) line = "Left mouse button to strike";
-		else if (run.i == 1 && !run.dashed) line = "Right mouse button or Shift to dash out of the red";
+		else if (run.i == 1 && !run.dashed) line = "Right mouse button or Shift to dash away from a blow";
 	}
 	const int ty = U.H - 74;
 	if (!head.empty()) U.text((U.W - U.textWidth(head, 2)) / 2, ty, head, Bright, 2, true);
@@ -412,7 +424,7 @@ void Game::records()
 	const std::string de = top(s.deaths);
 	const std::pair<const char*, std::string> list[2][5] = {
 		{{"Sword swings", std::to_string(n("swings"))}, {"Arrows shot", std::to_string(n("arrows"))}, {"Bolts cast", std::to_string(n("bolts"))}, {"Damage dealt", std::to_string(n("damage"))}, {"Hits taken", std::to_string(n("hits taken"))}},
-		{{"Souls gathered", std::to_string(n("souls"))}, {"Candles lit", std::to_string(n("candles"))}, {"Dashes", std::to_string(n("dashes"))}, {"Steps taken", std::to_string(n("steps"))}, {"Slain most by", de.empty() ? "-" : de}}};
+		{{"Souls gathered", std::to_string(n("souls"))}, {"Candles lit", std::to_string(n("candles"))}, {"Things broken", std::to_string(n("broken"))}, {"Steps taken", std::to_string(n("steps"))}, {"Slain most by", de.empty() ? "-" : de}}};
 	for (int c = 0; c < 2; c++)
 		for (int i = 0; i < 5; i++)
 		{
@@ -505,12 +517,26 @@ void Game::ui(double dt)
 
 	if (mode == Mode::Menu)
 	{
-		U.text(L, cy - 150, "The Waking", Bright, 4, true, true);
-		U.text(L, cy - 98, "Tower", Bright, 4, true, true);
+		U.text(L, cy - 150, GameTitle[0], Bright, 4, true, true);
+		U.text(L, cy - 98, GameTitle[1], Bright, 4, true, true);
+		U.text(L, U.H - 24, std::string("Version ") + GameVersion, Dim, 1, true);
 		const ClassDef& C = classDef(save.cls);
 		const int X = U.W * 73 / 100;
 		center(X, cy + 126, C.name, Bright, 2);
 		center(X, cy + 152, C.text, Text);
+	}
+	else if (mode == Mode::News)
+	{
+		U.text(L, cy - 150, "What's New", Bright, 3, true, true);
+		int y = cy - 104;
+		for (const Release& r : releases())
+		{
+			if (y + 24 + static_cast<int>(r.news.size()) * 14 > U.H - 48) break;
+			U.text(L, y, std::string("Version ") + r.version, r.version == releases()[0].version ? Gold : Dim, 2, true);
+			y += 24;
+			for (const char* q : r.news) { U.text(L, y, std::string("- ") + q, Text, 1, true); y += 14; }
+			y += 10;
+		}
 	}
 	else if (mode == Mode::Settings || mode == Mode::Controls)
 	{

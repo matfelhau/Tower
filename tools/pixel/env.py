@@ -178,6 +178,13 @@ def bell_(c,s,g=20,tilt=np.eye(3)):
 def props():
     J={}
     def add(n,P,F=[],yaw=0.):J[n]=(P,F,yaw)
+    def big(P,q):
+        # Samme form, q ganger så stor
+        def one(f,m,o):
+            o=dict(o)
+            if 'tex' in o:t=o['tex'];o['tex']=lambda p,n:t(p/q,n)
+            return (lambda p:f(p/q)*q),m,o
+        return [one(*e) for e in P]
     ar=[(box((-.72,.10,0),(.24,.10,.24),.02),'stone',dict(g=0,tex=cr)),(box((.72,.10,0),(.24,.10,.24),.02),'stone',dict(g=1,tex=cr))]+[(box((s*.72,.80,0),(.15,.62,.16),.02),'stone',dict(g=2+(s>0),tex=lambda p,n:cr(p,n)-np.where((p[:,1]*3.6)%1<.09,.4,0))) for s in(-1,1)]
     def ring(p):r=np.hypot(p[:,0],p[:,1]-1.38);return np.maximum(np.maximum(abs(r-.72)-.15,abs(p[:,2])-.17),1.38-p[:,1])
     ar+=[(ring,'stone',dict(g=5,tex=lambda p,n:cr(p,n)-np.where(((np.arctan2(p[:,1]-1.38,p[:,0])/np.pi*7)%1)<.1,.4,0)))]+skull_(0,2.17,.16,0,1.25,40);add('port',ar,yaw=.785)
@@ -199,7 +206,7 @@ def props():
     for nm,yw in(('brX',np.pi/2),('brZ',0.)):add(nm,[(box((0,1.45,.03),(.06,.12,.03)),'iron',dict(g=0)),(cap((0,1.38,.05),(0,1.52,.2),.022),'iron',dict(g=1)),(cap((0,1.45,.2),(0,1.72,.24),.032,.045),'wood',dict(g=2)),(tor((0,1.71,.24),.055,.022),'iron',dict(g=3,sp=.6))],[[0,1.84,.24,1.]],yw)
     for nm,yw in(('niX',np.pi/2),('niZ',0.)):add(nm,skull_(-.15,.94,.02,-.2,.95,10)+skull_(.15,.94,.02,.25,.95,14)+skull_(0,1.13,.0,.1,.95,18),yaw=yw)
     hv=[(box((0,.80,0),(.36,.80,.20),.03),'stone',dict(g=0,tex=lambda p,n:cr(p,n)+np.where(abs(abs(p[:,0])-.29)<.015,-.3,0))),(ell((0,1.33,.18),(.13,.16,.09)),'stone',dict(g=1)),(ell((0,.95,.16),(.24,.30,.10)),'stone',dict(g=2,tex=lambda p,n:np.where(abs(p[:,0]+p[:,1]*.5-.5)<.02,-.3,0)+np.where(abs(-p[:,0]+p[:,1]*.5-.5)<.02,-.3,0))),(ell((0,.45,.16),(.18,.38,.09)),'stone',dict(g=3)),(box((0,.05,0),(.42,.06,.30),.02),'stone',dict(g=4)),(cap((0,.35,.27),(0,1.05,.27),.022),'steel',dict(g=5)),(cap((-.1,.88,.27),(.1,.88,.27),.022),'gold',dict(g=6))]
-    add('krypt_s0',pillar(2.0,1.));add('krypt_s1',pillar(1.05,1.6));add('krypt_s2',hv,yaw=.785)
+    add('krypt_s0',pillar(2.0,1.));add('krypt_s1',pillar(1.05,1.6));add('krypt_s2',hv,yaw=.785);add('steinZ',hv,yaw=0.)
     add('krypt_d0',bones(7,.17)+skull_(.18,.10,.18,.6,.95));add('krypt_d1',bones(4,.18));P,F=cands([(-.12,0,.24),(.06,.08,.14),(-.02,-.14,.10)]);add('krypt_d2',P,F);add('krypt_d3',skull_(0,.10,0,.5)+skull_(.22,.10,-.14,1.2)+skull_(.08,.30,-.05,.3))
     rope=[(tor((0,.70+.05*i,0),.31,.03),'wood',dict(g=20+i,tex=lambda p,n:np.where((np.arctan2(p[:,0],p[:,2])*9)%1<.4,-.25,.1))) for i in range(4)];barn=[(ell((np.sin(a)*.29,y,np.cos(a)*.29),(.055,.05,.055)),'bone',dict(g=30+i,tex=lambda p,n:.2*np.sin(p[:,1]*90))) for i,(a,y) in enumerate(((.5,.36),(.7,.44),(1.0,.35),(2,.4),(.2,1.3),(.35,1.38)))];wd=[(cap((np.sin(a)*.32,1.62,np.cos(a)*.32),(np.sin(a)*.34,y,np.cos(a)*.34),.045,.012),'alge',dict(g=40+i)) for i,(a,y) in enumerate(((.1,1.0),(.6,.75),(1.2,1.1),(1.7,.6),(-.4,1.2)))]
     add('druknet_s0',pillar(1.75,.5,extra=rope+barn+wd));add('druknet_s1',pillar(.8,1.7,extra=barn[:4]+wd[1:2]))
@@ -210,7 +217,7 @@ def props():
         for i in range(5):v=np.array([np.sin(a+(i-2)*.45),1.2,np.cos(a+(i-2)*.45)*.6]);v/=np.linalg.norm(v);c_=np.array(c,float);P+=[(cap(c_,c_+v*(.22+.05*(i%2)),.028,.018),col,dict(g=g)),(ell(c_+v*(.25+.05*(i%2)),(.028,)*3),col,dict(g=g))]
         return P
     add('druknet_d0',fan((0,0,0),0,'rose',0)+fan((.2,0,.12),1,'gold',2));add('druknet_d1',[(cap((.1*np.sin(i*2.1),0,.1*np.cos(i*2.1)),(.17*np.sin(i*2.1+.4),.28+.1*(i%3),.17*np.cos(i*2.1)),.035,.012),'alge',dict(g=i)) for i in range(6)])
-    add('druknet_d2',[(box((0,.13,0),(.24,.13,.16),.02),'wood',dict(g=0,tex=lambda p,n:np.where((p[:,1]*13)%1<.15,-.3,0))),(lambda p:np.maximum(np.hypot((p[:,1]-.27)*1.1,p[:,2])-.16,np.maximum(abs(p[:,0])-.24,.27-p[:,1])),'wood',dict(g=1,tex=lambda p,n:np.where((p[:,2]*13)%1<.15,-.3,0))),(box((0,.25,.165),(.04,.05,.015)),'gold',dict(g=2,sp=1)),(box((-.17,.2,0),(.025,.24,.17),.01),'gold',dict(g=3,sp=.6)),(box((.17,.2,0),(.025,.24,.17),.01),'gold',dict(g=3,sp=.6))],yaw=.6);add('druknet_d3',bones(3,.14)+skull_(0,.1,0,.8)+wd[:0]+[(cap((-.1,.2,.05),(.12,.02,.2),.03,.01),'alge',dict(g=50))])
+    add('druknet_d2',big([(box((0,.13,0),(.24,.13,.16),.02),'wood',dict(g=0,tex=lambda p,n:np.where((p[:,1]*13)%1<.15,-.3,0))),(lambda p:np.maximum(np.hypot((p[:,1]-.27)*1.1,p[:,2])-.16,np.maximum(abs(p[:,0])-.24,.27-p[:,1])),'wood',dict(g=1,tex=lambda p,n:np.where((p[:,2]*13)%1<.15,-.3,0))),(box((0,.25,.165),(.04,.05,.015)),'gold',dict(g=2,sp=1)),(box((-.17,.2,0),(.025,.24,.17),.01),'gold',dict(g=3,sp=.6)),(box((.17,.2,0),(.025,.24,.17),.01),'gold',dict(g=3,sp=.6))],1.6),yaw=.6);add('druknet_d3',bones(3,.14)+skull_(0,.1,0,.8)+wd[:0]+[(cap((-.1,.2,.05),(.12,.02,.2),.03,.01),'alge',dict(g=50))])
     cl=[(box((0,.12,0),(.42,.12,.42),.02),'stone',dict(g=0))]+[(lambda p,x=x,z=z,r=r:np.maximum(np.hypot(p[:,0]-x,p[:,2]-z)-r,np.maximum(p[:,1]-2.2,.2-p[:,1])),'stone',dict(g=1+i,tex=lambda p,n:np.where(abs(p[:,1]-1.1)<.025,.25,0)-np.where(abs(p[:,1]-1.15)<.015,.3,0))) for i,(x,z,r) in enumerate(((0,0,.2),(.2,.2,.11),(-.2,.2,.11),(.2,-.2,.11),(-.2,-.2,.11)))]+[(box((0,2.28,0),(.38,.09,.38),.03),'gold',dict(g=8,sp=.5))]
     add('kapell_s0',cl)
     arms=[(cap((0,.05,0),(0,1.35,0),.03),'gold',dict(g=0,sp=.8)),(tor((0,.05,0),.18,.05),'gold',dict(g=1,sp=.8)),(ell((0,.7,0),(.06,.06,.06)),'gold',dict(g=2,sp=.8))]+[(cap((0,1.0,0),(x,1.2,z),.022),'gold',dict(g=3)) for x,z in((.3,0),(-.3,0),(0,.3),(0,-.3))];P,F=cands([(.3,0,.17),(-.3,0,.17),(0,.3,.17),(0,-.3,.17)],1.2);P2,F2=cands([(0,0,.2)],1.35);add('kapell_s1',arms+P+[(a,b,dict(c,g=70)) for a,b,c in P2],F+F2,.4)
@@ -228,6 +235,12 @@ def props():
     add('galleri_d2',ro);add('galleri_d3',[(box((0,.05,0),(.27,.035,.2),.01,ry(.2)),'gold',dict(g=0,tex=lambda p,n:np.where((p[:,0]*20+p[:,2]*20)%1<.3,.2,0))),(box((0,.075,0),(.2,.02,.13),0,ry(.2)),'crim',dict(g=1,tex=lambda p,n:.2*np.sin(p[:,0]*30)))])
     fr=[(cap((s*.36,0,.0),(s*.30,1.9,0),.055),'wood',dict(g=0+(s>0),tex=lambda p,n:.15*np.sin(p[:,1]*30))) for s in(-1,1)]+[(cap((-.42,1.9,0),(.42,1.9,0),.06),'wood',dict(g=2)),(box((0,.05,0),(.44,.05,.22),.02),'iron',dict(g=3)),(cap((0,1.75,0),(0,1.88,0),.03),'iron',dict(g=4))];b=fr+bell_((0,.82,0),1.35)
     add('klokke_s0',b,yaw=.785);add('klokke_s1',b,yaw=.785);add('klokke_s2',b,yaw=.785);add('klokke_d0',bell_((-.05,.17,0),.75,20,rz(1.35)));add('klokke_d1',bones(6,.17)+skull_(.1,.1,.15,.6));add('klokke_d2',[(lambda p,c=(-.36+.12*i,.03+.02*(i%2),.12*np.sin(i*1.1)),q=i%2:(np.hypot(np.hypot((p[:,0]-c[0])*.8,(p[:,2] if not q else p[:,1]*1.)-(c[2] if not q else c[1]))-.05,(p[:,1]-c[1]) if not q else (p[:,2]-c[2]))-.018),'iron',dict(g=i,tex=lambda p,n:.2)) for i in range(7)]);P,F=cands([(-.12,0,.24),(.06,.08,.14)]);add('klokke_d3',P,F)
+    # Ting som kan knuses
+    add('krukke',[(cone(.02,.30,.11,.24),'leather',dict(g=0,tex=lambda p,n:np.where(abs(p[:,1]-.25)<.018,-.35,0))),(cone(.29,.46,.24,.11),'leather',dict(g=1,tex=lambda p,n:np.where(abs(p[:,1]-.36)<.02,.3,0))),(cone(.45,.56,.10,.15),'leather',dict(g=2,tex=lambda p,n:.12+0*p[:,1])),(ell((0,.57,0),(.11,.02,.11)),'dark',dict(g=3))])
+    plank=lambda p,n:np.where((p[:,1]*8.5)%1<.12,-.35,0)+.08*np.sin(p[:,0]*31+p[:,2]*27+np.floor(p[:,1]*8.5)*4)
+    add('kasse',[(box((0,.27,0),(.24,.25,.24),.01),'wood',dict(g=0,tex=plank))]+[(box((x,.27,z),(.04,.27,.04),.01),'wood',dict(g=1,tex=lambda p,n:.16+0*p[:,0])) for x in(-.23,.23) for z in(-.23,.23)]+[(box((0,y,0),(.265,.035,.265),.01),'wood',dict(g=2+i,tex=lambda p,n:.10+.1*np.sin(p[:,0]*40))) for i,y in enumerate((.04,.50))],yaw=.35)
+    stav=lambda p,n:np.where((np.arctan2(p[:,0],p[:,2])*2.4)%1<.13,-.35,.03)
+    add('tonne',[(lambda p:np.maximum(np.hypot(p[:,0],p[:,2])-.25+.6*(p[:,1]-.34)**2,abs(p[:,1]-.34)-.33)*.85,'wood',dict(g=0,tex=stav))]+[(tor((0,y,0),.245,.025),'iron',dict(g=1+i,sp=.6)) for i,y in enumerate((.16,.52))]+[(box((0,.665,0),(.18,.012,.18)),'wood',dict(g=4,tex=lambda p,n:np.where((p[:,0]*9)%1<.14,-.3,.1)))])
     return J
 _J=None
 def prj(n):

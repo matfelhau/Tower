@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.9",
 	"Category": "",
-	"Description": "Det våkne tårnet: isometrisk roguelite i pixel art",
+	"Description": "Hollow Spire: isometrisk roguelite i pixel art",
 	"Modules": [
 		{ "Name": "Tower", "Type": "Runtime", "LoadingPhase": "Default" }
 	],

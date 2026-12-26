@@ -14,10 +14,10 @@ def curve(pts,r,mat,g,**k):return [(cap(a,b,r(i/len(pts)) if callable(r) else r)
 def bow(h,aim,pull,g=50,mat='wood',big=1.,roll=0.):
     """Bue med tykke, buede lemmer og synlig streng. roll legger buen på skrå, så formen synes også forfra."""
     aim=np.array(aim,float);aim/=np.linalg.norm(aim);u=np.array([0,1.,0]);u-=aim*(aim@u);u/=np.linalg.norm(u);u=u*np.cos(roll)+np.cross(aim,u)*np.sin(roll);P=[];pts=[]
-    for a in np.linspace(-1,1,15):pts.append(h+big*(u*(a*(.58-.04*pull))+aim*(.03-(.27+.10*pull)*a*a+.42*max(0,abs(a)-.72))))
+    for a in np.linspace(-1,1,15):pts.append(h+big*(u*(a*(.58-.08*pull))+aim*(.03-(.27+.20*pull)*a*a+.42*max(0,abs(a)-.72))))
     P+=curve(pts,lambda k:.040*big*(1-.55*abs(2*k-1)),mat,g,sp=.3,tex=lambda p,n:.16+.10*np.sin(p[:,1]*34));P.append((cap(h-u*.11,h+u*.11,.047*big),'leather',dict(g=g+1,tex=lambda p,n:np.where((p[:,1]*28)%1<.3,-.25,.1))))
     for q,e in((3,1),(11,-1)):P.append((cap(pts[q],pts[q+e],.040*big),'gold',dict(g=g+4,sp=.7)))
-    m=h-aim*(.21+pull*.32);e0,e1=pts[1],pts[-2];P+=[(cap(e0,m,.011),'hair',dict(g=g+2,tex=lambda p,n:.3+0*p[:,0])),(cap(m,e1,.011),'hair',dict(g=g+2,tex=lambda p,n:.3+0*p[:,0]))]
+    m=h-aim*(.21+pull*.40);e0,e1=pts[1],pts[-2];P+=[(cap(e0,m,.011),'hair',dict(g=g+2,tex=lambda p,n:.3+0*p[:,0])),(cap(m,e1,.011),'hair',dict(g=g+2,tex=lambda p,n:.3+0*p[:,0]))]
     if pull>.05:P+=[(cap(m,h+aim*.30,.015),'hair',dict(g=g+3)),(cap(h+aim*.30,h+aim*.40,.036,.004),'steel',dict(g=g+3,sp=1))]
     return P,m
 def wizard(t=0,walk=0,at=None,breath=0):
@@ -51,7 +51,7 @@ def wizard(t=0,walk=0,at=None,breath=0):
     for q_ in(-1,1):P+=curve([top,top+sd*q_*.085+dr*.05,top+sd*q_*.105+dr*.14,top+sd*q_*.05+dr*.225],lambda u:.022-.008*u,'wood',51)
     c=top+dr*.135;P.append((lambda p:(abs((p-c)@sd)/.8+abs((p-c)@dr)/1.35+abs((p-c)@np.cross(sd,dr))/.8-.068*(1+.18*a))*.55,'arc',dict(em=.62+.3*a,g=53)));return P
 def hunter(t=0,walk=0,at=None,breath=0):
-    s=np.sin(t);b=breath*.012;a=0 if at is None else np.interp(at,[0,.2,.45,.5,.85,1],[0,.8,1,1,.8,0]);pull=0 if at is None else np.interp(at,[0,.15,.42,.5,.53,1],[0,.2,1,1,0,0]);P=[];up=lambda x,y,z:np.array([x,y+b,z+.09*(y-.8)])
+    s=np.sin(t);b=breath*.012;f=lambda x,y:0. if at is None else np.interp(at,x,y);a=f([0,.16,.80,1],[.35,1,1,.1]);pull=f([0,.30,.32,.56,.615,.625,1],[0,0,.08,1,1,0,0]);quiv=f([0,.06,.16,.30],[.3,.8,1,0]);loose=f([0,.615,.63,.75,1],[0,0,1,.8,0]);P=[];up=lambda x,y,z:np.array([x,y+b,z+.09*(y-.8)])
     legs(P,t,walk,.83,'leather','rust',wide=.095)
     P+=[(ell(up(0,1.15,0),(.195,.21,.145)),'leather',dict(g=20,tex=lambda p,n:np.where((abs(p[:,0])<.012),-.35,0)+np.where((abs(abs(p[:,0])-.03)<.012)&((p[:,1]*22)%1<.35),.3,0)+np.where(p[:,1]%.09<.012,-.2,0))),(cone(.62,.98,.245,.165,sq=.85,fold=.02,n=7,ph=1+s*walk*.6),'green',dict(g=21,tex=lambda p,n:(.14*np.sin(np.arctan2(p[:,0],p[:,2])*8),p[:,1]<.65,'leather'))),(tor(up(0,.93,0),.17,.03,(1,1,.85)),'rust',dict(g=22,sp=.3)),(box(up(0,.93,.15),(.036,.032,.02),.01),'gold',dict(g=23,sp=.8)),(ell(up(.16,.87,.08),(.05,.07,.05)),'rust',dict(g=24)),(ell(up(-.15,.87,.1),(.045,.06,.045)),'rust',dict(g=24)),(cap(up(-.17,1.33,.07),up(.16,1.0,.12),.021),'rust',dict(g=25))]
     capeP(P,'green',1.36+b,.17,.80,t,walk)
@@ -63,10 +63,10 @@ def hunter(t=0,walk=0,at=None,breath=0):
         v=q(p);o=ell((0,.02,-.025),(.158,.172,.168))(v);o=np.minimum(o,cap((0,.12,-.10),(0,.10,-.22),.07,.02)(v));return np.maximum(o,-ell((0,-.015,.12),(.102,.125,.13))(v))
     P+=[(hood,'green',dict(g=40,tex=lambda p,n:.13*np.sin(q(p)[:,1]*32+q(p)[:,2]*24)+np.where(q(p)[:,2]>.075,.2,0))),(lambda p:ell((0,0,.0),(.10,.125,.112))(q(p)),'skin',dict(g=41,tex=lambda p,n:(-.12-np.where(q(p)[:,1]>.055,.25,0),q(p)[:,1]<-.022,'red')))]
     for x in(-.04,.04):P.append((ell(hc+HM@np.array([x,.018,.102]),(.019,.013,.016)),'slime',dict(em=.75,g=42)))
-    tw=a*.5;aim=np.array([.0,0,1.]);hL=up(.43,1.0,.16+s*.10*walk)*(1-a)+up(.10,1.36,.52)*a
+    tw=a*.5;aim=np.array([.0,0,1.]);hL=up(.43,1.0,.16+s*.10*walk)*(1-a)+up(.08,1.38,.50+.06*loose)*a
     shR=up(-.215,1.27,0);shL=up(.215,1.27,0);el,hL=two(shL,hL,.28,.28,(.8,-.5,-.4));P+=[(cap(shL,el,.062,.052),'leather',dict(g=61)),(cap(el,hL,.055,.045),'rust',dict(g=62,tex=lambda p,n:np.where((p[:,1]*22+p[:,2]*22)%1<.25,.25,0))),(ell(hL,(.05,)*3),'leather',dict(g=63))]
     bd=np.array([.95,-.10,.45])*(1-a)+np.array([-.02,.0,1])*a;BP,m=bow(hL,bd,pull,big=1.16,roll=.42*a+.12);P+=BP
-    hR=(up(-.27,.92-.0,.10-s*.2*walk)*(1-a)+(m if pull>.05 else up(-.18,1.36,.06))*a);el,hR=two(shR,hR,.28,.28,(-.9,.1,-.7));P+=[(cap(shR,el,.062,.052),'leather',dict(g=64)),(cap(el,hR,.055,.045),'rust',dict(g=65)),(ell(hR,(.05,)*3),'leather',dict(g=66)),(ell(shL+[.02,.03,0],(.10,.07,.10)),'rust',dict(g=67,sp=.3,tex=lambda p,n:np.where(p[:,1]%.05<.012,.2,0)))];return P
+    hR=up(-.27,.92,.10-s*.2*walk)*(1-a)+m*a;hR=hR*(1-quiv)+up(-.12,1.60,-.14)*quiv;hR=hR*(1-loose)+up(-.34,1.42,-.20)*loose;el,hR=two(shR,hR,.28,.28,(-.9,.1,-.7));P+=[(cap(shR,el,.062,.052),'leather',dict(g=64)),(cap(el,hR,.055,.045),'rust',dict(g=65)),(ell(hR,(.05,)*3),'leather',dict(g=66)),(ell(shL+[.02,.03,0],(.10,.07,.10)),'rust',dict(g=67,sp=.3,tex=lambda p,n:np.where(p[:,1]%.05<.012,.2,0)))];return P
 def drop(P,sw_g=(50,51,52,53)):return [p for p in P if p[2].get('g',0) not in sw_g]
 def archer(t=0,walk=0,at=0.):
     P=drop([p for p in skeleton(t,walk,0) if not(59<=p[2]['g']<=70)]);s=np.sin(t);lean=.14;up=lambda x,y,z:np.array([x,y,z+lean*(y-.8)]);a=min(1,at*2) if at<=.6 else max(0,1-(at-.6)*2.2);pull=min(1,at/.55) if at<=.6 else 0

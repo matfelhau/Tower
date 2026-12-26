@@ -4,6 +4,8 @@
 #include "Core/TowerCore.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -54,9 +56,49 @@ static bool IsTestRun()
 	return FParse::Param(FCommandLine::Get(), TEXT("TowerTest"));
 }
 
+/** Lagringen ligger i en fast mappe hos brukeren, så den er felles for alle utgaver. Mappenavnet skal ikke endres selv om spillet bytter navn. */
 FString ATowerController::SavePath() const
 {
-	return FPaths::ProjectSavedDir() / (IsTestRun() ? TEXT("tower-save-test.txt") : TEXT("tower-save.txt"));
+	return FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("HollowSpire"), IsTestRun() ? TEXT("tower-save-test.txt") : TEXT("tower-save.txt"));
+}
+
+/** Utgavene til og med 0.04 lagret i sin egen mappe. Første gang kopieres den nyeste av dem hit. Den gamle filen røres ikke. */
+void ATowerController::AdoptOldSave() const
+{
+	IFileManager& Files = IFileManager::Get();
+	const FString Target = SavePath();
+	if (Files.FileExists(*Target))
+	{
+		return;
+	}
+	const FString Name = FPaths::GetCleanFilename(Target);
+	TArray<FString> Found;
+	Found.Add(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / Name));
+	Found.Add(FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("Tower/Saved"), Name));
+	// Bygg/<utgave>/Windows/Tower: se etter naboutgaver
+	const FString Builds = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../../.."));
+	TArray<FString> Folders;
+	Files.FindFiles(Folders, *(Builds / TEXT("*")), false, true);
+	for (const FString& Folder : Folders)
+	{
+		Found.Add(Builds / Folder / TEXT("Windows/Tower/Saved") / Name);
+	}
+	FString Best;
+	FDateTime Newest = FDateTime::MinValue();
+	for (const FString& File : Found)
+	{
+		if (Files.FileExists(*File) && Files.GetTimeStamp(*File) > Newest)
+		{
+			Newest = Files.GetTimeStamp(*File);
+			Best = File;
+		}
+	}
+	if (!Best.IsEmpty())
+	{
+		Files.MakeDirectory(*FPaths::GetPath(Target), true);
+		const bool bCopied = Files.Copy(*Target, *Best, false) == COPY_OK;
+		UE_LOG(LogTower, Display, TEXT("Lagring kopiert fra %s: %s"), *Best, bCopied ? TEXT("ja") : TEXT("nei"));
+	}
 }
 
 void ATowerController::BeginPlay()
@@ -77,6 +119,7 @@ void ATowerController::BeginPlay()
 	}
 
 	FTowerGamePtr NewGame = MakeShared<tower::Game, ESPMode::ThreadSafe>();
+	AdoptOldSave();
 	FString Saved;
 	if (FFileHelper::LoadFileToString(Saved, *SavePath()))
 	{
@@ -111,7 +154,12 @@ void ATowerController::Store()
 	if (Game.IsValid())
 	{
 		Game->saveDirty = false;
-		FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Game->save.write().c_str())), *SavePath(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		// Skriv ved siden av og bytt til slutt, så et avbrudd aldri ødelegger lagringen
+		const FString Path = SavePath(), Fresh = Path + TEXT(".new");
+		if (FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Game->save.write().c_str())), *Fresh, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+		{
+			IFileManager::Get().Move(*Path, *Fresh, true);
+		}
 	}
 }
 

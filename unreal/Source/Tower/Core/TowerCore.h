@@ -1,4 +1,4 @@
-// Spillkjernen til Det våkne tårnet. Ren C++17 uten avhengighet til Unreal, så den kan testes for seg.
+// Spillkjernen til Hollow Spire. Ren C++17 uten avhengighet til Unreal, så den kan testes for seg.
 // Unreal-laget (TowerGameMode.cpp) gir inn styring og tid, og viser bildet og lyden som kommer ut.
 #pragma once
 #include <algorithm>
@@ -49,6 +49,14 @@ struct Rng
 };
 
 // ---------------------------------------------------------------- tallverdier (Data.cpp)
+/** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
+constexpr const char* GameTitle[] = {"Hollow", "Spire"};
+/** Små utgaver øker med 0.01, store med 0.10. Legg alltid en ny liste øverst i releases(). */
+constexpr const char* GameVersion = "0.05";
+struct Release { const char* version; std::vector<const char*> news; };
+const std::vector<Release>& releases();
+constexpr int SaveVersion = 5;
+
 enum class Cls { Warrior, Wizard, Hunter };
 enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Dukke };
 enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke };
@@ -106,6 +114,8 @@ struct Cell
 	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false, bare = false; int room = -1;
 	bool isFree() const { return used && !solid; }
 };
+/** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne. */
+struct Pot { double x, z; int kind; bool gone = false; };
 struct Room { int id = 0; RoomType type = RoomType::Hall; int cx = 0, cz = 0; bool low = false; std::vector<int> links; };
 struct Wall { int i = 0, j = 0; bool fx = false, fz = false; double h = 0; int dc = -1; };
 struct FoeSpawn { Foe type; int cell; };
@@ -121,7 +131,7 @@ struct Doorway { int i = 0, j = 0; bool fx = false; int front = -1; double x() c
 struct Floor
 {
 	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1;
-	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures;
+	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures;
 	const char* name() const { return spec.title ? spec.title : theme().name; }
 	const ThemeDef& theme() const { return themeDef(spec.theme); }
 	Cell* cell(int n) { return n < 0 || !cells[static_cast<size_t>(n)].used ? nullptr : &cells[static_cast<size_t>(n)]; }
@@ -325,7 +335,7 @@ struct Input
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
 	bool map = false, use = false; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
-enum class Mode { Menu, Records, Settings, Controls, Skills, Play, Pause, End };
+enum class Mode { Menu, Records, News, Settings, Controls, Skills, Play, Pause, End };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
 struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats; std::string write() const; void read(const std::string& s); };
@@ -340,11 +350,11 @@ struct Player
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; }; // kind 0 bein, 1 kule, 2 pil
-struct Soul { double x, z, t; bool key, gone; };
+struct Soul { double x, z, t; bool key, gone; /** Fra noe som ble knust. Teller ikke mot målet. */ bool loose = false; };
 struct Candle { double x, z, h, v; bool on; };
 struct Ring { double x, z, r; bool gone; };
 struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
@@ -358,7 +368,7 @@ class Game
 public:
 	Assets assets; Renderer R; Canvas U; Audio audio; Save save; Mode mode = Mode::Menu; Floor F; Player p; Run run; std::deque<Actor> foes;
 	bool quit = false, saveDirty = false; bool useBot = false; double botX = 0, botZ = 0; std::vector<int> dist;
-	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::string cause; bool won = false, open = false; double over = 0;
+	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
 	void resize(int screenW, int screenH);
@@ -384,8 +394,8 @@ public:
 	void pause(bool on);
 
 private:
-	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Soul> souls; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
-	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int got = 0, tideN = 0; bool mouseUsed = false; double mouseX = .5, mouseY = .5;
+	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
+	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false; double mouseX = .5, mouseY = .5;
 	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
@@ -435,7 +445,11 @@ private:
 	void say(const std::string& a, const std::string& b, const std::string& c = "") { cardA = a; cardB = b; cardC = c; cardT = b.empty() ? 1.5 : 3.6; }
 	int foeFrame(const Actor& f) const;
 	int heroFrame() const;
-	void telegraph(const Actor& f);
+	void smash(Pot& q, double dx, double dz, bool mine = true);
+	/** Knuser alt innenfor r. half er halve buen rundt dir. */
+	void smashAll(double x, double z, double r, double dir = 0, double half = 9);
+	/** Skyver noen utenom det som står på gulvet. Svarer med det som var i veien. */
+	Pot* aside(double& x, double& z, double r);
 	void drawEffect(Effect& e, double dt);
 	void drawMotes(double dt);
 	// grensesnitt

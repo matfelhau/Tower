@@ -566,6 +566,7 @@ void Renderer::door(const Doorway& d, double t, double open, double chains)
 	const int X0 = rnd((wx - wz) * 24) - cxp;
 	if (X0 < -60 || X0 > VW + 60) return;
 	// Åpningen: gangen innover, sett gjennom veggen
+	std::vector<std::pair<int, u32>> lights_;
 	for (int X = std::max(0, X0 - 15); X < std::min(VW, X0 + 15); X++)
 	{
 		const double q = (X + .5 + cxp) / 24, u = d.fx ? wx - q - side : q + wz - side;
@@ -581,9 +582,11 @@ void Renderer::door(const Doorway& d, double t, double open, double chains)
 			const bool floor_ = a < b;
 			const double line = floor_ ? std::fabs(std::fmod(in * 3.2, 1.) - .5) : std::fabs(std::fmod((y - k * .5) * 4 + 8, 1.) - .5);
 			const double v = .10 + in * .62 + (floor_ ? .10 : 0) + .09 * std::sin(in * 9 - t * 2.4 + u * 5) + .05 * std::sin(y * 11 + t * 1.7) - (line > .42 ? .12 : 0) + dither(X + cxp, Y + cyp) * .10;
-			const double lit_ = v * (.25 + .75 * open);
+			// Mørkt nærmest karmen, der fløyene står åpne. Lyset ligger som en egen flate innerst.
+			const double side_ = std::min(u + W, W - u), edge = std::min(side_ - .17, h - y - .16);
+			const double lit_ = (edge < 0 ? .04 : edge < .045 ? .62 : v) * (.25 + .75 * open);
 			FB[P] = lit_ < .1 ? Ink0 : S[static_cast<size_t>(clampi(fl(lit_ * 6.4), 0, 5))];
-			if (lit_ > .5) glowing.push_back({static_cast<int>(P), FB[P]});
+			if (lit_ > .5) lights_.push_back({static_cast<int>(P), FB[P]});
 		}
 	}
 	// Fløyene svinger innover
@@ -606,14 +609,18 @@ void Renderer::door(const Doorway& d, double t, double open, double chains)
 			{
 				const bool band = std::fabs(y - .32) < .065 || std::fabs(y - 1.2) < .065, stud = band && std::fabs(std::fmod(r, .19) - .095) < .022;
 				const double plank = std::fmod(r, .19);
-				int n = 3 + (std::sin(r * 91) > .4) - (plank < .02) * 2 - dark_ - (h - y < .05) - (s > .5);
+				int n = 3 + (std::sin(r * 91) > .4) - (plank < .02) * 2 - dark_ - (h - y < .05);
 				if (std::sin(y * 23 + std::floor(r / .19) * 7) > .82) n--;
 				u32 col = Wood[static_cast<size_t>(clampi(n, 0, static_cast<int>(Wood.size()) - 1))];
 				if (band) col = stud ? Iron[6] : Iron[static_cast<size_t>(3 - dark_ + (std::fmod(y + .015, .13) > .11))];
 				if (std::fabs(hyp(r - W + .11, y - .80) - .055) < .017) col = Gold[4];
+				// Kanten av en åpen fløy er lys, med en mørk strek utenfor, så den skiller seg fra lyset bak
+				if (s > .3 && r > W - .05) col = r > W - .02 ? Ink0 : Wood[5];
 				dot(sd * (W - r * c), .05 + r * s, y, col);
 			}
 		}
+	// Bare det av lyset som ikke er dekket av fløyene, skal gløde. Ellers skinner det gjennom døren.
+	for (const auto& q : lights_) if (FB[static_cast<size_t>(q.first)] == q.second) glowing.push_back(q);
 	if (chains <= 0) return;
 	// To lenker i kryss og en hengelås. Når de løsner, faller de ned.
 	const double drop = (1 - chains) * (1 - chains) * 2.2;
