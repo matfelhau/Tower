@@ -165,7 +165,8 @@ struct Light { double x, y, z, i, r; bool soul; };
 struct Prop { int frame; double x, y, z; int cell; };
 struct Flame { double x, y, z, s; int cell; };
 struct Ink { u32 c = 0; int mode = 0; }; // 0 ingenting, 1 halv, 2 hel, 3 mørk
-struct ActorStyle { u32 flash = 0, half = 0, xray = 0, rim = 0; double dissolve = 0; bool fade = false, ghost = false; };
+/** flash er fargen figuren lyser opp mot, og lean er hvor mange piksler hodet kastes til siden. */
+struct ActorStyle { u32 flash = 0, half = 0, xray = 0, rim = 0; double dissolve = 0, lean = 0; bool fade = false, ghost = false; };
 
 inline u32 mix(u32 a, u32 b) { return (((a & 0xfefefe) >> 1) + ((b & 0xfefefe) >> 1)) | 0xff000000u; }
 
@@ -238,10 +239,13 @@ private:
 	bool lifting = false; std::vector<std::pair<size_t, u32>> under;
 	Floor* F = nullptr; std::vector<Light> lights, close; std::vector<Prop> props;
 	int WX = 0, WY = 0, WW = 0, WHt = 0, c0 = 0, c1 = 0, r0 = 0, r1 = 0, cxp = 0, cyp = 0; double AMB = 0; int REMAP = -1, themeI = 0, flameRamp = 0, stoneMat = 0; u32 BG = 0;
-	std::vector<u32> WC, LUT; std::vector<float> WZ; std::vector<u8> WL; std::vector<std::pair<int, u32>> glowing; std::array<u8, 256> EMI{}; std::vector<int> RL;
+	std::vector<u32> WC, LUT; /** WZ er dybden i etasjen, WB er dybden uten pynt. */ std::vector<float> WZ, WB; std::vector<u8> WL; std::vector<std::pair<int, u32>> glowing; std::array<u8, 256> EMI{}; std::vector<int> RL;
 	struct Dia { int x, y, u, v; double a, b; }; std::vector<Dia> dia; std::array<double, 256> NX{}, NY{}, NZ{}, TV{}; std::array<u8, 256> TW{}; std::array<int, 256> sinT{};
 	const Sheet *tex = nullptr, *propSheet = nullptr;
 
+	/** Lyset som legges til akkurat nå. Tomt når hele etasjen tegnes. */
+	const Light* fresh = nullptr;
+	bool reaches(double x, double y, double z) const { const double a = fresh->x - x, b = fresh->y - y, c = fresh->z - z; return a * a + b * b + c * c < fresh->r * fresh->r; }
 	void theme(Theme t);
 	void pickLights(double x, double z, double r);
 	void put(int X, int Y, double z, int mt, int tn, double x, double y, double zz, double nx, double ny, double nz, double mul, double fade);
@@ -357,7 +361,7 @@ struct Player
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; }; // kind 0 bein, 1 kule, 2 pil
@@ -473,6 +477,7 @@ private:
 	void setHero(Cls c);
 	void say(const std::string& a, const std::string& b, const std::string& c = "") { cardA = a; cardB = b; cardC = c; cardT = b.empty() ? 1.5 : 3.6; }
 	int foeFrame(const Actor& f) const;
+	ActorStyle foeStyle(const Actor& f) const;
 	int heroFrame(const Player& h) const;
 	void smash(Pot& q, double dx, double dz, bool mine = true);
 	/** Knuser alt innenfor r. half er halve buen rundt dir. */
