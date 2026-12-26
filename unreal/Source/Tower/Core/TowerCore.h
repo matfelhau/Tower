@@ -52,7 +52,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.1.0";
+constexpr const char* GameVersion = "0.1.1";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
@@ -487,7 +487,7 @@ enum class Trick { None, Shield, Burst, Pack };
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; /** Hvor mange ganger til ilden biter. */ int embers = 0; /** Trikset den har lært i The Endless Stair, og hvor mange slag beinskjoldet tåler. */ Trick trick = Trick::None; int ward = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false; /** Hvor lenge en falsk fange fortsatt forvandler seg. */ double show = 0;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; /** Hvor mange ganger til ilden biter. */ int embers = 0; /** Har brent siden helten sist traff den. Da kan ikke ilden hoppe hit igjen, ellers ville to fiender tent hverandre for alltid. */ bool charred = false; /** Trikset den har lært i The Endless Stair, og hvor mange slag beinskjoldet tåler. */ Trick trick = Trick::None; int ward = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false; /** Hvor lenge en falsk fange fortsatt forvandler seg. */ double show = 0;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; /** Sendt av en Echo og ikke av helten selv. */ bool echo = false; }; // kind 0 bein, 1 kule, 2 pil

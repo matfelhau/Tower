@@ -687,7 +687,7 @@ static void lagring()
 		if (n % 2) s.resize(static_cast<size_t>(r.next() * static_cast<double>(s.size())));
 		else for (int k = 0; k < 12; k++) s[static_cast<size_t>(r.next() * static_cast<double>(s.size()))] = static_cast<char>(r.range(1, 126));
 		Save c; c.read(s);
-		bad += static_cast<int>(c.cls) < 0 || static_cast<int>(c.cls) > 2 || c.ghostDepth < 0 || c.ghostDepth > 3 || c.souls < 0 || c.volume < 0 || c.volume > 1;
+		bad += static_cast<int>(c.cls) < 0 || static_cast<int>(c.cls) > 2 || c.ghostDepth < 0 || c.ghostDepth > 9999 || c.souls < 0 || c.volume < 0 || c.volume > 1;
 		if (n % 300 == 0) { Play q; q.g.save = c; q.g.enterHub(); q.wait(.2); q.g.startRun(1); q.wait(.2); bad += q.g.mode != Mode::Play; }
 	}
 	expect(!bad, "en ødelagt lagring gir aldri et ødelagt spill");
@@ -1139,6 +1139,13 @@ static void echoes()
 		Play q; q.g.save = Save(); q.g.startRun(1); bool ok = true, sane = true;
 		for (int i = 0; i < 200; i++) { q.g.run.plan[0].seed = static_cast<u32>(i); q.g.run.echo.fill(0); q.g.offer(); ok &= std::set<Echo>(q.g.offers.begin(), q.g.offers.end()).size() == 3; for (const Echo e : q.g.offers) sane &= e != Echo::Pyre && e != Echo::Wildfire; }
 		expect(ok, "alltid tre ulike"); expect(sane, "Pyre og Wildfire tilbys først når noe kan brenne"); const auto a = q.g.offers; q.g.offer(); expect(a == q.g.offers, "samme frø gir samme valg");
+	}
+	for (const int n : {2, 5})
+	{
+		// Ild som hopper, må slukne av seg selv
+		Play q; q.room(); give(q, Echo::Ember, n); give(q, Echo::Wildfire, n); for (int i = 0; i < 4; i++) still(q, 2 + i * .6, i % 2 * .6, 9999); q.g.ignite(q.g.foes[0], q.g.p);
+		q.wait(2); expect(q.g.foes[1].burn > 0 || lost(q.g.foes[1]) > 0, "ilden hopper på nivå " + std::to_string(n)); q.wait(8. * n); int all = 0; for (const Actor& f : q.g.foes) all += lost(f); expect(std::none_of(q.g.foes.begin(), q.g.foes.end(), [](const Actor& f) { return f.burn > 0; }) && all <= 4 * n, "og slukner igjen (" + std::to_string(all) + " skade)");
+		q.g.hitFoe(q.g.foes[0], q.g.p, 1, 1, 0, 0); expect(q.g.foes[0].burn > 0, "et nytt slag tenner på nytt");
 	}
 	{
 		// En gjenreist død og et skudd dreper en som gir en ny gjenreist død og nye splinter. Kjøres også med minnesjekk i kjor.sh

@@ -50,8 +50,8 @@ void Game::reachFor(const std::vector<Thing>& l)
 	close = -1; double best = 1e9;
 	for (size_t i = 0; i < l.size(); i++)
 	{
-		const Cell& c = F.cells[static_cast<size_t>(l[i].cell)]; const double d = hyp(c.i - p.x, c.j - p.z);
-		if (d < l[i].reach && d < best) { best = d; close = static_cast<int>(i); }
+		const Cell& c = F.cells[static_cast<size_t>(l[i].cell)]; const double d = hyp(l[i].x - p.x, l[i].z - p.z); // steinen står mellom to dører, så det nærmeste er tingen selv, ikke ruten foran den
+		if (hyp(c.i - p.x, c.j - p.z) < l[i].reach && d < best) { best = d; close = static_cast<int>(i); }
 	}
 }
 
