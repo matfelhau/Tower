@@ -50,6 +50,12 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Overlay;
 
+	UPROPERTY()
+	TObjectPtr<UTexture2D> HeroPicture;
+
+	static constexpr int32 HeroSize = 256;
+	std::vector<uint32> HeroPixels;
+
 private:
 	UPROPERTY()
 	TObjectPtr<UTowerSynth> Synth;

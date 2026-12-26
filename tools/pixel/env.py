@@ -181,6 +181,20 @@ def props():
     ar=[(box((-.72,.10,0),(.24,.10,.24),.02),'stone',dict(g=0,tex=cr)),(box((.72,.10,0),(.24,.10,.24),.02),'stone',dict(g=1,tex=cr))]+[(box((s*.72,.80,0),(.15,.62,.16),.02),'stone',dict(g=2+(s>0),tex=lambda p,n:cr(p,n)-np.where((p[:,1]*3.6)%1<.09,.4,0))) for s in(-1,1)]
     def ring(p):r=np.hypot(p[:,0],p[:,1]-1.38);return np.maximum(np.maximum(abs(r-.72)-.15,abs(p[:,2])-.17),1.38-p[:,1])
     ar+=[(ring,'stone',dict(g=5,tex=lambda p,n:cr(p,n)-np.where(((np.arctan2(p[:,1]-1.38,p[:,0])/np.pi*7)%1)<.1,.4,0)))]+skull_(0,2.17,.16,0,1.25,40);add('port',ar,yaw=.785)
+    for nm,yw in(('porX',np.pi/2),('porZ',0.)):add(nm,ar+[(box((0,.035,.30),(.80,.035,.20),.01),'stone',dict(g=60,tex=cr))],yaw=yw)
+    pl=lambda p,n:np.where((p[:,1]*11)%1<.12,-.3,0)+.07*np.sin(p[:,0]*37+np.floor(p[:,1]*11)*5)
+    add('benk',[(box((0,.36,.02),(.92,.04,.21),.01),'wood',dict(g=0,tex=lambda p,n:np.where((p[:,2]*13)%1<.13,-.28,.04))),(box((0,.68,-.19),(.92,.36,.035),.01),'wood',dict(g=1,tex=pl)),(box((0,1.05,-.19),(.95,.035,.06),.015),'wood',dict(g=2,tex=lambda p,n:.18+0*p[:,0])),(box((0,.17,-.16),(.88,.16,.03)),'wood',dict(g=3,tex=lambda p,n:-.2+0*p[:,0]))]
+        +[(lambda p,s=s:np.maximum(box((s*.93,.50,-.01),(.045,.50,.25),.02)(p),(p[:,1]-.72)+(p[:,2]+.12)*1.1),'wood',dict(g=4+s,tex=lambda p,n:np.where(np.hypot(p[:,1]-.5,p[:,2])<.09,.3,0))) for s in(-1,1)])
+    soul=[(lambda p:np.maximum(np.maximum(np.hypot(p[:,0],p[:,2])-.52-.03*np.sin(np.arctan2(p[:,0],p[:,2])*8),abs(p[:,1]-.09)-.09),-9),'stone',dict(g=0,tex=cr)),(cone(.16,.78,.30,.20,fold=.03,n=8),'stone',dict(g=1,tex=fl)),(cone(.74,1.0,.24,.47,wall=None),'stone',dict(g=2,tex=lambda p,n:cr(p,n)+np.where(abs(p[:,1]-.93)<.02,.3,0)+np.where(np.sin(np.arctan2(p[:,0],p[:,2])*10)>.8,-.3,0))),(ell((0,1.0,0),(.40,.05,.40)),'soul',dict(g=3,em=.6))]
+    for i,a in enumerate((.4,1.97,3.54,5.11)):soul+=skull_(np.sin(a)*.47,.86,np.cos(a)*.47,a,.8,10+i*4)
+    add('alter',soul,[[0,1.02,0,2.2]])
+    rk=[(cap((s*.62,0,-.1),(s*.62,1.35,-.1),.05),'wood',dict(g=1+s)) for s in(-1,1)]+[(box((0,y,-.1),(.66,.05,.06)),'wood',dict(g=3+i)) for i,y in enumerate((.35,1.15))]+[(cap((x,.12,.08),(x*1.02,1.5,-.02),.022),'wood',dict(g=6+i)) for i,x in enumerate((-.42,.0))]+[(cap((-.42,1.45,-.02),(-.43,1.80,-.03),.055,.006),'steel',dict(g=9,sp=1)),(box((.11,1.40,-.02),(.10,.13,.02),.02),'steel',dict(g=10,sp=.8)),(box((.40,.85,.03),(.05,.50,.015),.01),'steel',dict(g=11,sp=1)),(box((.40,1.36,.03),(.13,.025,.03)),'gold',dict(g=12)),(cap((.40,1.36,.03),(.40,1.52,.03),.025),'leather',dict(g=13))]
+    add('stativ',rk,yaw=0.)
+    r=np.random.default_rng(3);bk_=[(box((0,1.0,0),(.72,1.0,.20),.02),'wood',dict(g=0,tex=lambda p,n:-.12+.1*np.sin(p[:,1]*40)))]
+    for j in range(4):
+        bk_.append((box((0,.32+.46*j,.06),(.64,.19,.16)),'dark',dict(g=1)));x=-.60
+        while x<.55:w=r.uniform(.035,.07);h=r.uniform(.11,.17);c=['crim','blue','leather','green','purple'][r.integers(5)];bk_.append((box((x+w,.13+.46*j+h,.17),(w*.9,h,.10),.01),c,dict(g=2+len(bk_),tex=lambda p,n,y=.13+.46*j+h:np.where(abs(p[:,1]-y-.05)<.012,.35,0))));x+=2*w+r.uniform(0,.03)*(r.random()<.3)*8
+    add('hylle',bk_)
     add('lys',[(box((0,.08,0),(.34,.08,.34),.02),'stone',dict(g=0,tex=cr)),(cone(.14,.62,.24,.12),'stone',dict(g=1,tex=fl)),(cone(.60,.86,.14,.30),'bronze',dict(g=2,sp=.7,tex=lambda p,n:np.where(p[:,1]>.80,.25,0)+np.where(np.sin(np.arctan2(p[:,0],p[:,2])*8)>.7,-.3,0))),(ell((0,.86,0),(.24,.05,.24)),'dark',dict(g=3))]+[(cap((s*.27,.80,c*.27),(s*.33,.98,c*.33),.03,.012),'bronze',dict(g=4)) for s,c in((1,0),(-1,0),(0,1),(0,-1))])
     for nm,yw in(('brX',np.pi/2),('brZ',0.)):add(nm,[(box((0,1.45,.03),(.06,.12,.03)),'iron',dict(g=0)),(cap((0,1.38,.05),(0,1.52,.2),.022),'iron',dict(g=1)),(cap((0,1.45,.2),(0,1.72,.24),.032,.045),'wood',dict(g=2)),(tor((0,1.71,.24),.055,.022),'iron',dict(g=3,sp=.6))],[[0,1.84,.24,1.]],yw)
     for nm,yw in(('niX',np.pi/2),('niZ',0.)):add(nm,skull_(-.15,.94,.02,-.2,.95,10)+skull_(.15,.94,.02,.25,.95,14)+skull_(0,1.13,.0,.1,.95,18),yaw=yw)

@@ -17,7 +17,7 @@ bool Game::init(const u8* data, size_t size, u32 seed)
 	for (int i = 0; i < 46; i++) { const double a = rand(), b = rand(); motes.push_back({a, b, .3 + rand()}); }
 	resize(1280, 720);
 	audio.load(assets.sounds);
-	audio.setMute(save.mute);
+	volumes();
 	showMenu();
 	return true;
 }
@@ -26,7 +26,9 @@ bool Game::init(const u8* data, size_t size, u32 seed)
 void Game::resize(int screenW, int screenH)
 {
 	pixelScale = std::max(1, rnd(std::min(screenW / 500., screenH / 280.) + .1));
-	const int w = std::max(320, (screenW + pixelScale - 1) / pixelScale), h = std::max(200, (screenH + pixelScale - 1) / pixelScale);
+	viewW = std::max(1., static_cast<double>(screenW) / pixelScale); viewH = std::max(1., static_cast<double>(screenH) / pixelScale);
+	// Én ekstra kolonne og rad, for bildet vises forskjøvet med en brøkdel av en piksel
+	const int w = std::max(320, cei(viewW)) + 1, h = std::max(200, cei(viewH)) + 1;
 	if (w != R.VW || h != R.VH) R.size(w, h);
 	textScale = std::max(1, rnd(std::min(screenW / 800., screenH / 480.)));
 	const int uw = std::max(560, (screenW + textScale - 1) / textScale), uh = std::max(340, (screenH + textScale - 1) / textScale);
@@ -40,6 +42,7 @@ void Game::tick(double dt, const Input& in)
 	if (in.mouseMoved || in.click || in.attackByMouse) mouseUsed = true;
 	if (in.usesPad || (in.attack && !in.attackByMouse)) mouseUsed = false;
 	mouseX = in.mouseX; mouseY = in.mouseY; hasMouse = in.hasMouse;
+	pointerX = mouseX * viewW + R.subX; pointerY = mouseY * viewH + R.subY;
 	if ((in.pause || in.map) && (mode == Mode::Play || mode == Mode::Pause)) { pause(mode == Mode::Play); in_.back = false; }
 	else if (mode == Mode::Play && in.dash) dash();
 	step(dt);
@@ -71,10 +74,31 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	water = has(Rule::Tidevann) ? -1 : -9;
 	R.build(F);
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
-	if (spec.hub) for (Candle& l : candles) { l.on = true; l.v = 1; R.addLight({l.x, 2, l.z, 1.2, 8, false}); }
+	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; lastRoom = -9;
+	if (spec.hub)
+	{
+		for (Candle& l : candles) { l.on = true; l.v = 1; R.addLight({l.x, 2, l.z, 1.2, 8, false}); }
+		const Cell& a = F.cells[static_cast<size_t>(F.altar)];
+		R.addLight({static_cast<double>(a.i), 1.9, static_cast<double>(a.j), 1., 7, true});
+		for (size_t i = 0; i < F.doors.size(); i++)
+		{
+			// En dør som nettopp ble vunnet, mister lenkene mens helten ser på
+			const bool fresh = !opened.empty() && opened == doorDefs()[i].name;
+			chains[i] = unlocked(static_cast<int>(i)) && !fresh ? 0 : 1;
+			if (fresh) unlockT = 1.3;
+			if (chains[i] <= 0) R.addLight({F.doors[i].x() + (F.doors[i].fx ? .8 : 0), 1.2, F.doors[i].z() + (F.doors[i].fx ? 0 : .8), .6, 3.2, true});
+		}
+		for (const std::array<int, 2>& q : {std::array<int, 2>{-1, 0}, {2, 1}}) spawn(Foe::Dukke, F.rooms[2].cx + q[0], F.rooms[2].cz + q[1]);
+		for (const int q : F.posts) F.cells[static_cast<size_t>(q)].solid = F.cells[static_cast<size_t>(q)].bare = true;
+	}
 	const Cell& s = F.start_();
 	p.x = s.i; p.z = s.j; p.y = s.h; p.safe = F.start; p.dash = 0; p.inv = 1.5; p.blink = p.wet = false;
-	for (const FoeSpawn& f : F.foes) spawn(f.type, F.cells[static_cast<size_t>(f.cell)].i, F.cells[static_cast<size_t>(f.cell)].j);
+	for (const FoeSpawn& f : F.foes)
+	{
+		Actor& e = foes[static_cast<size_t>(spawn(f.type, F.cells[static_cast<size_t>(f.cell)].i, F.cells[static_cast<size_t>(f.cell)].j))];
+		// Mestere: gullkant, mer liv, raskere, og tre sjeler
+		if (f.type != Foe::Skalle && f.type != Foe::Vokter && f.type != F.spec.boss && r.next() < (spec.grade ? .09 + .03 * spec.grade : spec.depth > 1 ? .06 : 0)) { e.elite = true; e.hp = e.max = e.max * 2 + 1; }
+	}
 	if (save.hasGhost && realRun && save.ghostDoor == run.door && save.ghostDepth == spec.depth && !F.theme().boss)
 	{
 		std::vector<int> l;
@@ -82,7 +106,6 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 		if (!l.empty()) { const Cell& c = F.cells[static_cast<size_t>(r.pick(l))]; spawn(Foe::Minne, c.i, c.j); }
 	}
 	lookX = p.x; lookZ = p.z; lookY = 0;
-	if (spec.hub) lookX = lookZ = 19.6;
 	seen.assign(F.cells.size(), 0); look();
 	field();
 }
@@ -100,7 +123,7 @@ int Game::spawn(Foe type, double x, double z, bool rise)
 	f.hp = f.max = D.hp + run.loop * (type == Foe::Minne || type == Foe::Klokkeren ? 8 : 1);
 	f.st = rise ? St::Rise : St::Idle; f.t = rise ? .7 : rand() * 2;
 	f.dir = rand() * Tau; f.ph = rand() * 9; f.safe = std::max(0, at(rnd(x), rnd(z)));
-	f.reach = ranged ? 6.5 : D.reach; f.shot = D.shot; f.sz = D.size; f.wl = 1; f.clear = true;
+	f.voice = 2 + rand() * 8; f.reach = ranged ? 6.5 : D.reach; f.shot = D.shot; f.sz = D.size; f.wl = 1; f.clear = true;
 	if (type == Foe::Vokter && F.spec.goal == Goal::Boss) f.hp = f.max = 16;
 	foes.push_back(f);
 	return static_cast<int>(foes.size()) - 1;
@@ -135,15 +158,31 @@ void Game::hitFoe(Actor& f, int dmg, double dx, double dz, double knock)
 {
 	if (!f.alive() || f.st == St::Rise) return;
 	const double l = std::max(hyp(dx, dz), 1e-6);
+	const Sfx sound = dmg > 1 ? Sfx::Crush : p.cls == Cls::Warrior ? Sfx::Hit : Sfx::Stick;
+	if (f.type == Foe::Dukke) { f.flash = .1; audio.play(Sfx::Stick); burst(f.x, 1, f.z, Fire1, 7, 2.5); kick(.06, .03); return; }
+	if (f.type == Foe::Vakt && f.st == St::Chase && -(dx * std::sin(f.dir) + dz * std::cos(f.dir)) / l > .3)
+	{
+		// Skjoldet tar slag forfra. Tunge slag slår det til side.
+		audio.play(Sfx::Block);
+		burst(f.x + std::sin(f.dir) * .4, .9, f.z + std::cos(f.dir) * .4, Fire1, 8, 3);
+		kick(.08, .03);
+		f.kx = dx / l * knock * .3; f.kz = dz / l * knock * .3;
+		// Tredje slag på rad slår skjoldet til side, så bue og stav også kommer gjennom
+		if (dmg > 1 || ++f.blocks >= 3) { f.blocks = 0; f.st = St::Rest; f.t = 1.1; }
+		return;
+	}
 	if (lit(f)) dmg *= 2;
 	if (f.st == St::Pile) { f.hp = 0; kill(f); return; }
 	f.hp -= dmg; f.flash = .12;
 	const double w = f.type == Foe::Klokkeren ? .08 : f.sz > 1.3 ? .35 : f.type == Foe::Druknet ? .6 : 1;
 	f.kx = dx / l * knock * w; f.kz = dz / l * knock * w;
 	burst(f.x, f.y + .8 * f.sz, f.z, f.type == Foe::Druknet ? hexColor("#8fe0b0") : f.type == Foe::Gjenferd ? hexColor("#c4ceff") : BoneCol, dmg > 1 ? 14 : 8);
-	audio.play(dmg > 1 ? Sfx::Crush : Sfx::Hit);
+	audio.play(sound);
+	if (skill(Skill::Knus)) knock *= 1.5;
+	if (skill(Skill::Ild) && f.burn <= 0) f.burn = 1.4;
+	if (skill(Skill::Frost)) f.cold = 2;
 	kick(dmg > 1 ? .22 : .1, dmg > 1 ? .08 : .045);
-	if (f.type != Foe::Klokkeren) f.stun = dmg > 1 ? .28 : .14;
+	if (f.type != Foe::Klokkeren) f.stun = (dmg > 1 ? .28 : .14) * (skill(Skill::Knus) ? 1.8 : 1);
 	run.dealt += dmg; tally("damage", dmg);
 	if (f.st == St::Idle) f.st = St::Chase;
 	if (f.st == St::Wind && dmg > 1 && f.type != Foe::Klokkeren && f.type != Foe::Vokter) { f.st = St::Rest; f.t = .5; }
@@ -151,7 +190,7 @@ void Game::hitFoe(Actor& f, int dmg, double dx, double dz, double knock)
 	if (has(Rule::Gjenreis) && (f.type == Foe::Skjelett || f.type == Foe::Bueskytter))
 	{
 		f.st = St::Pile; f.t = 4.5; f.pileT = 0;
-		audio.play(Sfx::Collapse);
+		audio.play(Sfx::Bone);
 		burst(f.x, f.y + .5, f.z, BoneCol, 16);
 	}
 	else kill(f);
@@ -162,7 +201,8 @@ void Game::kill(Actor& f)
 	f.st = St::Dead;
 	f.t = f.type == Foe::Klokkeren ? 1.5 : .5;
 	if (f.type != Foe::Klokkeren) burst(f.x, f.y + .6, f.z, BoneCol, 22, 5);
-	audio.play(Sfx::Collapse);
+	audio.play(F.spec.goal == Goal::Boss && f.type == F.spec.boss ? Sfx::Roar : f.D->fly ? Sfx::Fade : Sfx::Collapse, near(f.x, f.z));
+	if (skill(Skill::Blod) && ++run.blood % 12 == 0 && p.hp < p.max) { p.hp++; burst(p.x, p.y + 1, p.z, hexColor("#ff5038"), 18, 3); }
 	dropped(f);
 }
 
@@ -186,8 +226,9 @@ void Game::dropped(Actor& f)
 		for (Actor& e : foes) if (e.alive() && &e != &f) kill(e);
 		burst(f.x, 1.4, f.z, hexColor("#ffb14d"), 70, 9);
 		win = 1.9;
+		run.souls += f.type == Foe::Klokkeren ? 25 : 12;
 	}
-	else { const double a = rand(), b = rand(); souls.push_back({c.i + (a - .5) * .3, c.j + (b - .5) * .3, 0, false, false}); }
+	else { const double a = rand(), b = rand(); for (int i = 0; i < (f.elite ? 3 : 1); i++) souls.push_back({c.i + (a - .5) * .3 + i * .25, c.j + (b - .5) * .3, -i * .12, false, false}); }
 }
 
 bool Game::hurt(int n, const std::string& why)
@@ -197,6 +238,7 @@ bool Game::hurt(int n, const std::string& why)
 	audio.play(Sfx::Hurt);
 	kick(.35, .09);
 	burst(p.x, p.y + .8, p.z, hexColor("#ff5038"), 14);
+	if (p.hp <= 0 && skill(Skill::Siste) && !run.saved && !run.lab) { run.saved = true; p.hp = 1; p.inv = 1.6; say("Last Breath", ""); blast(3, 1); }
 	if (p.hp <= 0) { over = 1.1; cause = why; burst(p.x, p.y + .7, p.z, BoneCol, 50, 6); audio.play(Sfx::Death); }
 	return true;
 }
@@ -205,7 +247,7 @@ bool Game::hurt(int n, const std::string& why)
 double Game::aim()
 {
 	const ClassDef& C = classDef(p.cls);
-	if (mouseUsed && !useBot) { double x, z; R.toWorld(mouseX * R.VW, mouseY * R.VH, p.y + .6, x, z); return std::atan2(x - p.x, z - p.z); }
+	if (mouseUsed && !useBot) { double x, z; R.toWorld(pointerX, pointerY, p.y + .6, x, z); return std::atan2(x - p.x, z - p.z); }
 	const double range = C.melee ? 3 : C.range;
 	double best = 1e9, dir = p.dir;
 	for (const Actor& f : foes)
@@ -227,7 +269,7 @@ void Game::attack()
 	p.combo = t - p.last < .95 ? (p.combo + 1) % 3 : 0;
 	p.last = t;
 	p.heavy = C.melee && p.combo == 2;
-	p.cd = C.cool * (p.heavy ? 1.45 : 1); p.dur = std::min(p.cd, p.heavy ? .48 : C.melee ? .34 : .4);
+	p.cd = C.cool * (skill(Skill::Hender) ? .85 : 1) * (p.heavy ? 1.45 : 1); p.dur = std::min(p.cd, p.heavy ? .48 : C.melee ? .34 : .4);
 	p.hit = 1; p.side = p.combo % 2 ? -1 : 1; p.land = true; p.want = 0;
 	tally(C.melee ? "swings" : p.cls == Cls::Wizard ? "bolts" : "arrows");
 	if (C.melee) audio.play(p.heavy ? Sfx::Heavy : Sfx::Swing);
@@ -236,7 +278,8 @@ void Game::attack()
 void Game::release()
 {
 	const ClassDef& C = classDef(p.cls);
-	p.land = false;
+	p.land = false; p.face = p.dir;
+	const bool third = p.combo == 2;
 	if (!C.melee && mouseUsed) p.dir = aim();
 	const double dx = std::sin(p.dir), dz = std::cos(p.dir);
 	if (C.melee)
@@ -246,17 +289,50 @@ void Game::release()
 		for (Actor& f : foes)
 		{
 			const double x = f.x - p.x, z = f.z - p.z, d = hyp(x, z);
-			if (d < C.reach + (f.sz - 1) * .5 + (p.heavy ? .3 : 0) && (d < .6 || std::fabs(wrapAngle(std::atan2(x, z) - p.dir)) < (p.heavy ? 1.7 : C.arc)))
-				hitFoe(f, p.heavy ? C.heavy : C.dmg, x, z, p.heavy ? C.heavyKnock : C.knock);
+			if (d < C.reach * reach() + (f.sz - 1) * .5 + (p.heavy ? .3 : 0) && (d < .6 || std::fabs(wrapAngle(std::atan2(x, z) - p.dir)) < (p.heavy ? 1.7 : C.arc)))
+				hitFoe(f, (p.heavy ? C.heavy : C.dmg) + (third && skill(Skill::Egg)), x, z, p.heavy ? C.heavyKnock : C.knock);
 		}
 		if (p.heavy) burst(p.x + dx * 1.2, p.y + .1, p.z + dz * 1.2, hexColor("#8b7467"), 10, 2.5);
+		extras(third);
 		return;
 	}
 	audio.play(p.cls == Cls::Wizard ? Sfx::Magic : Sfx::Shot);
 	Shot s{};
-	s.mine = true; s.dmg = C.dmg; s.pierce = C.pierce; s.splash = C.splash; s.knock = C.knock; s.life = C.range / C.shot; s.kind = p.cls == Cls::Wizard ? 1 : 2;
+	s.mine = true; s.dmg = C.dmg + (third && skill(Skill::Egg)); s.pierce = C.pierce; s.splash = C.splash * (skill(Skill::Sprett) ? 1.35 : 1); s.knock = C.knock; s.life = C.range / C.shot * reach(); s.kind = p.cls == Cls::Wizard ? 1 : 2;
 	shoot(p.x + dx * .55, p.z + dz * .55, p.dir, C.shot, s);
 	p.lx = -dx * 1.8; p.lz = -dz * 1.8;
+	extras(third);
+}
+
+/** Ferdighetene som følger med hvert tredje angrep, uansett helt. */
+void Game::extras(bool third)
+{
+	if (!third) return;
+	const double dx = std::sin(p.dir), dz = std::cos(p.dir);
+	if (skill(Skill::Kule))
+	{
+		Shot s{};
+		s.mine = true; s.dmg = 1; s.splash = skill(Skill::Sprett) ? 1.6 : 1.2; s.knock = 4; s.life = 1; s.kind = 1;
+		shoot(p.x + dx * .5, p.z + dz * .5, p.dir, 9, s);
+		audio.play(Sfx::Magic, .7);
+	}
+	if (skill(Skill::Kast))
+		for (int i = skill(Skill::Salve) ? -1 : 0; i <= (skill(Skill::Salve) ? 1 : 0); i++)
+		{
+			Shot s{};
+			s.mine = true; s.dmg = 1; s.pierce = 1; s.knock = 4; s.life = .6 * reach(); s.kind = 3;
+			shoot(p.x + dx * .5, p.z + dz * .5, p.dir + (skill(Skill::Salve) ? i * .3 : .12), 14, s);
+		}
+	if (skill(Skill::Virvel)) blast(2.1, 1);
+}
+
+/** Et støt rundt helten. */
+void Game::blast(double r, int dmg)
+{
+	fx.push_back({true, p.x, p.y, p.z, 0, 1, false, 0});
+	burst(p.x, p.y + .4, p.z, classDef(p.cls).color, 22, 5);
+	audio.play(Sfx::Boom, .7);
+	for (size_t i = 0; i < foes.size(); i++) if (hyp(foes[i].x - p.x, foes[i].z - p.z) < r) hitFoe(foes[i], dmg, foes[i].x - p.x, foes[i].z - p.z, 6);
 }
 
 void Game::shoot(double x, double z, double dir, double sp, Shot s)
@@ -268,7 +344,7 @@ void Game::shoot(double x, double z, double dir, double sp, Shot s)
 
 void Game::dash()
 {
-	if (over > 0 || mode != Mode::Play) return;
+	if (over > 0 || mode != Mode::Play || leaving >= 0) return;
 	if (p.dcd > 0 || p.dash > 0) { p.wantDash = .18; return; }
 	p.wantDash = 0; p.hit = 0; p.land = false; p.lx = p.lz = 0;
 	double mx, mz;
@@ -281,7 +357,7 @@ void Game::dash()
 		if (wallAt(x, z)) break;
 		if (stand(x, z)) best = s;
 	}
-	p.dash = DashTime; p.dcd = DashCool; p.fx = p.x; p.fz = p.z; p.tx = p.x + mx * best; p.tz = p.z + mz * best; p.dir = std::atan2(mx, mz);
+	p.dash = DashTime; p.dcd = DashCool * (skill(Skill::Skygge) ? .62 : 1); p.fx = p.x; p.fz = p.z; p.tx = p.x + mx * best; p.tz = p.z + mz * best; p.dir = p.face = std::atan2(mx, mz);
 	audio.play(Sfx::Dash);
 	tally("dashes");
 	burst(p.x, p.y + .1, p.z, hexColor("#8b7467"), 9, 2.2);
@@ -304,7 +380,7 @@ void Game::player(double dt)
 	if (over > 0) return;
 	double mx, mz;
 	moveDir(mx, mz);
-	const double mv = hyp(mx, mz), sp = C.speed * (p.wet ? .55 : 1) * (p.hit > .3 ? .45 : 1);
+	const double mv = hyp(mx, mz), sp = C.speed * (skill(Skill::Fot) ? 1.1 : 1) * (p.wet ? .55 : 1) * (p.hit > .3 ? .45 : 1);
 	if (p.dash > 0)
 	{
 		p.dash -= dt;
@@ -312,7 +388,7 @@ void Game::player(double dt)
 		const double e = 1 - (1 - k) * (1 - k); // fort ut, mykt inn
 		p.x = lerp(p.fx, p.tx, e); p.z = lerp(p.fz, p.tz, e);
 		p.vx = p.vz = 0;
-		if (p.dash <= 0) { burst(p.x, p.y + .1, p.z, hexColor("#8b7467"), 6, 1.6); audio.play(Sfx::Step, 1); }
+		if (p.dash <= 0) { burst(p.x, p.y + .1, p.z, hexColor("#8b7467"), 6, 1.6); if (skill(Skill::Nova)) blast(1.9, 1); }
 	}
 	else
 	{
@@ -320,12 +396,14 @@ void Game::player(double dt)
 		const double g = 1 - std::exp(-dt * (mv > .01 ? 20 : 15));
 		p.vx = lerp(p.vx, mx * sp, g); p.vz = lerp(p.vz, mz * sp, g);
 		const double vx = p.vx + p.lx, vz = p.vz + p.lz, q = std::exp(-dt * 12), was = p.stride;
-		p.stride = mv > .01 ? p.stride + hyp(p.vx, p.vz) * dt / 1.9 : 0;
+		p.stride = mv > .01 ? p.stride + hyp(p.vx, p.vz) * dt / 1.75 : 0;
 		if (mv > .01 && fl(p.stride * 2) != fl(was * 2)) { tally("steps"); audio.play(Sfx::Step, p.wet ? .5 : 1); burst(p.x, p.y + .05, p.z, hexColor("#6e5a58"), 2, 1); }
 		if (stand(p.x + vx * dt, p.z)) p.x += vx * dt;
 		if (stand(p.x, p.z + vz * dt)) p.z += vz * dt;
 		p.lx *= q; p.lz *= q;
 		if (mv > 0.01 && p.hit <= .1) p.dir = std::atan2(mx, mz);
+		// Figuren snur seg raskt, men ikke i ett hopp
+		p.face = p.hit > .1 ? p.dir : p.face + wrapAngle(p.dir - p.face) * (1 - std::exp(-dt * 22));
 	}
 	run.moved |= mv > .5; run.struck |= p.hit > 0; run.dashed |= p.dash > 0;
 	if (in_.click) p.want = .22;
@@ -347,22 +425,35 @@ void Game::foe(Actor& f, double dt)
 	const double dx = p.x - f.x, dz = p.z - f.z, d = std::max(hyp(dx, dz), .01);
 	f.flash -= dt; f.walking = false; f.atk = std::max(0., f.atk - dt * 4);
 	if (f.st == St::Dead) { f.t -= dt; return; }
-	if (f.st == St::Fall) { f.vy -= dt * 22; f.y += f.vy * dt; f.x += f.kx * dt; f.z += f.kz * dt; return; }
-	// tilbakeslag, også utfor kanten
+	if (f.type == Foe::Dukke) return;
+	if (f.burn > 0)
+	{
+		if (rand() < dt * 22) { const double a = rand() - .5, b = rand() - .5; bits.push_back({f.x + a * .5, f.y + .4 + rand() * .8, f.z + b * .5, 0, 1.4, 0, .4, Fire2, 1.2, true}); }
+		if ((f.burn -= dt) <= 0 && f.alive() && f.st != St::Pile && f.st != St::Rise)
+		{
+			f.burn = 0; f.flash = .1; run.dealt++;
+			burst(f.x, f.y + .8, f.z, Fire1, 9, 3);
+			if (--f.hp <= 0) { kill(f); return; }
+		}
+	}
+	f.cold -= dt;
+	if ((f.voice -= dt) < 0 && f.alive() && f.st != St::Pile)
+	{
+		// De døde lager lyd når du er i nærheten, oftere når de jakter
+		f.voice = (f.st == St::Idle ? 9 : 5) + rand() * 9;
+		audio.play(f.D->fly ? Sfx::Whisper : f.type == Foe::Gast || f.type == Foe::Druknet || f.type == Foe::Kaller ? Sfx::Groan : Sfx::Rattle, near(f.x, f.z) * .8);
+	}
+	// Tilbakeslag. Kanten av gulvet stopper dem, så ingen faller ut.
 	if (hyp(f.kx, f.kz) > .4)
 	{
 		const double nx = f.x + f.kx * dt, nz = f.z + f.kz * dt, q = std::exp(-dt * 7);
-		if (wallAt(nx, nz)) f.kx = f.kz = 0;
-		else { f.x = nx; f.z = nz; }
+		if (D.fly ? cellAt(nx, f.z) && !wallAt(nx, f.z) : stand(nx, f.z, .2)) f.x = nx; else f.kx = 0;
+		if (D.fly ? cellAt(f.x, nz) && !wallAt(f.x, nz) : stand(f.x, nz, .2)) f.z = nz; else f.kz = 0;
 		f.kx *= q; f.kz *= q;
 	}
 	const Cell* c = cellAt(f.x, f.z);
 	const bool ok = c && c->isFree();
-	if (!D.fly && !ok)
-	{
-		if (f.type == Foe::Klokkeren || (c && c->solid)) { f.x = F.cells[static_cast<size_t>(f.safe)].i; f.z = F.cells[static_cast<size_t>(f.safe)].j; }
-		else { f.st = St::Fall; f.vy = 1; audio.play(Sfx::Fall, near(f.x, f.z)); run.pushed++; tally("pushed"); dropped(f); return; }
-	}
+	if (!D.fly && !ok) { f.x = F.cells[static_cast<size_t>(f.safe)].i; f.z = F.cells[static_cast<size_t>(f.safe)].j; }
 	else if (ok) f.safe = at(c->i, c->j);
 	f.y = lerp(f.y, groundH(f.x, f.z), 1 - std::exp(-dt * 10));
 	f.t -= dt;
@@ -376,7 +467,7 @@ void Game::foe(Actor& f, double dt)
 		else return;
 	}
 	if (f.stun > 0) { f.stun -= dt; if (f.st == St::Chase) return; }
-	const double slow = lit(f) ? .55 : 1, face = std::atan2(dx, dz);
+	const double slow = (lit(f) ? .55 : 1) * (f.cold > 0 ? .6 : 1) * (f.elite ? 1.15 : 1), face = std::atan2(dx, dz);
 	if (f.st == St::Chase)
 	{
 		f.dir += wrapAngle(face - f.dir) * (1 - std::exp(-dt * 9));
@@ -390,7 +481,7 @@ void Game::foe(Actor& f, double dt)
 			for (const auto& q : step4) { const int m = at(i + q[0], j + q[1]); if (m >= 0 && dist[static_cast<size_t>(m)] >= 0 && dist[static_cast<size_t>(m)] < b) { b = dist[static_cast<size_t>(m)]; bi = i + q[0]; bj = j + q[1]; } }
 			if (!f.clear && bi >= 0) { const double l = std::max(hyp(bi - f.x, bj - f.z), 1e-6); gx = (bi - f.x) / l; gz = (bj - f.z) / l; }
 		}
-		if (f.ai == Move::Skudd) { if (d < 3.2 && f.clear) go = -.8; else if (d < f.reach && f.clear) go = 0; }
+		if (f.ai == Move::Skudd || f.ai == Move::Krans) { if (d < 3.2 && f.clear) go = -.8; else if (d < f.reach && f.clear) go = 0; }
 		else if (d < f.reach * .72) go = 0;
 		if (go != 0)
 		{
@@ -404,7 +495,7 @@ void Game::foe(Actor& f, double dt)
 			const double v = D.speed * slow * dt * (water > f.y && f.type == Foe::Druknet ? 1.6 : 1);
 			if (D.fly || stand(f.x + sx * v, f.z, .2)) f.x += sx * v;
 			if (D.fly || stand(f.x, f.z + sz * v, .2)) f.z += sz * v;
-			f.walking = true;
+			f.walking = true; f.stride += v;
 		}
 		if (f.t <= 0 && d < f.reach && f.clear)
 		{
@@ -434,7 +525,7 @@ void Game::strike(Actor& f, double d, double face)
 	const double dx = std::sin(f.dir), dz = std::cos(f.dir);
 	f.st = St::Rest; f.t = D.rest;
 	Shot s{};
-	s.dmg = 1; s.why = D.name; s.life = 2; s.kind = f.cls == 1 ? 1 : f.cls == 2 ? 2 : 0;
+	s.dmg = 1; s.why = D.name; s.life = 2; s.kind = f.cls == 1 || f.type == Foe::Kaller ? 1 : f.cls == 2 ? 2 : 0;
 	switch (f.move)
 	{
 	case Move::Hugg: audio.play(f.sz > 1.3 ? Sfx::Heavy : Sfx::Swing, near(f.x, f.z) * .8); if (d < f.reach + .3 && std::fabs(wrapAngle(face - f.dir)) < 1.15) hurt(1, D.name); break;
@@ -455,12 +546,13 @@ void Game::strike(Actor& f, double d, double face)
 		for (int i = 0; i < n; i++) shoot(f.x + dx, f.z + dz, f.dir + (i - (n - 1) / 2.) * .27, 5.4, s);
 		break;
 	}
+	case Move::Krans: audio.play(Sfx::Magic, near(f.x, f.z) * .8); s.life = 2.6; for (int i = -1; i <= 1; i++) shoot(f.x + dx * .5, f.z + dz * .5, f.dir + i * .32, f.shot, s); break;
 	case Move::Vekk:
 	{
 		audio.play(Sfx::Bell);
 		std::vector<int> l;
 		for (size_t n = 0; n < F.cells.size(); n++) { const Cell& q = F.cells[n]; if (q.isFree() && hyp(q.i - f.x, q.j - f.z) < 4.5 && hyp(q.i - p.x, q.j - p.z) > 2) l.push_back(static_cast<int>(n)); }
-		for (int i = 0; i < 2 && !l.empty(); i++) { const Cell& q = F.cells[static_cast<size_t>(rng.pick(l))]; spawn(rand() < .7 ? Foe::Skjelett : Foe::Bueskytter, q.i, q.j, true); }
+		for (int i = 0; i < 2 && !l.empty(); i++) { const Cell& q = F.cells[static_cast<size_t>(rng.pick(l))]; spawn(rand() < .5 ? Foe::Skjelett : rand() < .5 ? Foe::Gast : Foe::Bueskytter, q.i, q.j, true); }
 		break;
 	}
 	case Move::Boss: break;
@@ -518,8 +610,9 @@ void Game::world(double dt)
 		audio.play(Sfx::Soul);
 		tally(s.key ? "keys" : "souls");
 		if (s.key) { got++; continue; }
+		if (!run.lab) run.souls++;
 		if (F.spec.goal == Goal::Sjeler) got++;
-		if (++p.soul >= 9 && p.hp < p.max) { p.soul = 0; p.hp++; }
+		if (++p.soul >= (skill(Skill::Fest) ? 6 : 9) && p.hp < p.max) { p.soul = 0; p.hp++; }
 	}
 	for (Shot& s : shots)
 	{
@@ -528,7 +621,7 @@ void Game::world(double dt)
 		if (!end && wallAt(s.x, s.z))
 		{
 			end = true;
-			if (has(Rule::Speil) && !s.bounced)
+			if ((has(Rule::Speil) || (s.mine && skill(Skill::Sprett))) && !s.bounced)
 			{
 				// Skuddet snur langs den aksen som traff veggen
 				const double ox = s.x - s.vx * dt, oz = s.z - s.vz * dt;
@@ -577,20 +670,32 @@ void Game::world(double dt)
 	// Plassen i listen er fiendens nummer for skudd som har truffet den, så numrene flyttes når noen fjernes.
 	for (size_t i = foes.size(); i-- > 0;)
 	{
-		if (!((foes[i].st == St::Dead && foes[i].t <= 0) || (foes[i].st == St::Fall && foes[i].y < -9))) continue;
+		if (!(foes[i].st == St::Dead && foes[i].t <= 0)) continue;
 		foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i));
 		for (Shot& s : shots) for (int& id : s.struck) if (id == static_cast<int>(i)) id = -1; else if (id > static_cast<int>(i)) id--;
 	}
-	const Cell& g = F.gate_();
-	if (F.spec.hub) { hub(); return; }
+	doorways(dt);
+	if (F.spec.hub) { if (leaving < 0) hub(); return; }
 	if (!open && got >= F.need && !F.theme().boss)
 	{
 		open = true;
-		R.addLight({g.i + .7, 1.1, g.j + .7, .95, 4.6, true});
-		say("The gate is open", "");
-		audio.play(Sfx::Gate);
+		const Doorway& d = F.doors[0];
+		R.addLight({d.x() + (d.fx ? .8 : 0), 1.2, d.z() + (d.fx ? 0 : .8), 1., 5, true});
+		way = flood(F.cells, F.gate);
+		say("The way up is open", "Follow the lights to the door.");
+		audio.play(Sfx::Unlock);
 	}
-	if (open && hyp(p.x - g.i, p.z - g.j) < .62 && over <= 0) finish(false);
+	if (open && leaving < 0 && over <= 0 && atDoor(F.doors[0])) leave(0);
+	// Små lys flyr foran helten langs veien til døren
+	if (open && leaving < 0 && (wayT -= dt) <= 0)
+	{
+		wayT = .07;
+		int n = p.safe;
+		const int far = 1 + fl(std::fmod(t * 7, 9));
+		for (int k = 0; k < far && way[static_cast<size_t>(n)] > 0; k++)
+			for (const int m : {n + GridN, n - GridN, n + 1, n - 1}) if (m >= 0 && m < GridN * GridN && way[static_cast<size_t>(m)] >= 0 && way[static_cast<size_t>(m)] < way[static_cast<size_t>(n)]) { n = m; break; }
+		if (n != p.safe) { const Cell& q = F.cells[static_cast<size_t>(n)]; const double a = rand() - .5, b = rand() - .5; bits.push_back({q.i + a * .4, q.h + .25, q.j + b * .4, 0, .5, 0, .7, hexColor("#6af0d0"), 1.6, true}); }
+	}
 }
 
 bool Game::target(double& x, double& z)
@@ -609,14 +714,15 @@ void Game::step(double dt)
 {
 	uiT += dt;
 	if (cardT > 0) cardT -= dt;
-	if (mode == Mode::Pause || fromPause || fromHub) return;
+	fade = std::max(0., fade - dt * 2.6);
+	if (mode == Mode::Pause || mode == Mode::Skills || fromPause || fromHub) return;
 	if (stop > 0) { stop -= dt; return; }
 	t += dt;
 	if (mode != Mode::Play) return;
 	if (laterT > 0 && (laterT -= dt) <= 0) say(laterA, laterB);
 	run.time += dt;
 	if ((fieldT -= dt) < 0) { fieldT = .25; field(); }
-	player(dt);
+	if (leaving < 0) player(dt); else p.hit = 0;
 	for (size_t i = 0; i < foes.size(); i++) foe(foes[i], dt);
 	world(dt);
 	if (mode != Mode::Play) return;
@@ -629,7 +735,7 @@ void Game::setHero(Cls c)
 {
 	const double x = p.x, y = p.y, z = p.z;
 	p = Player();
-	p.x = x; p.y = y; p.z = z; p.cls = c; p.hp = p.max = classDef(c).hp;
+	p.x = x; p.y = y; p.z = z; p.cls = c; p.hp = p.max = classDef(c).hp + skill(Skill::Hjerte) + skill(Skill::Ribbein);
 }
 
 void Game::begin(const Run& r)
@@ -668,22 +774,72 @@ void Game::enterHub()
 	loadFloor(s, false);
 }
 
-/** Det helten kan bruke akkurat nå: en dør, en annen helt eller steinen med rekorder. */
+bool Game::atDoor(const Doorway& d) const
+{
+	const double out = d.fx ? p.x - d.x() : p.z - d.z(), side = d.fx ? p.z - d.z() : p.x - d.x();
+	return out < .64 && std::fabs(side) < .55;
+}
+
+void Game::leave(int door)
+{
+	leaving = door; leaveT = 0;
+	p.lx = p.lz = p.vx = p.vz = 0; p.dash = 0; p.inv = 9;
+	souls.erase(std::remove_if(souls.begin(), souls.end(), [&](const Soul& s) { if (!s.key && !run.lab) { run.souls++; tally("souls"); } return true; }), souls.end());
+}
+
+/** Lenkene, fløyene og helten som går inn. */
+void Game::doorways(double dt)
+{
+	for (size_t i = 0; i < F.doors.size(); i++)
+	{
+		const Doorway& d = F.doors[i];
+		const bool may = F.spec.hub ? unlocked(static_cast<int>(i)) && unlockT <= 0 : open;
+		if (may && chains[i] > 0)
+		{
+			if (chains[i] >= 1) { if (F.spec.hub) audio.play(Sfx::Unlock); burst(d.x() + (d.fx ? .2 : 0), 1, d.z() + (d.fx ? 0 : .2), hexColor("#f8dc72"), 24, 4); }
+			chains[i] = std::max(0., chains[i] - dt * 1.4);
+			if (chains[i] > 0) continue;
+			if (F.spec.hub) { R.addLight({d.x() + (d.fx ? .8 : 0), 1.2, d.z() + (d.fx ? 0 : .8), .6, 3.2, true}); opened.clear(); }
+		}
+		const bool wide = may && chains[i] <= 0 && (!F.spec.hub || hyp(p.x - d.x(), p.z - d.z()) < 3 || leaving == static_cast<int>(i));
+		if (wide && swing[i] <= 0 && hyp(p.x - d.x(), p.z - d.z()) < 12) audio.play(Sfx::Gate, F.spec.hub ? .55 : 1);
+		swing[i] = clampd(swing[i] + (wide ? dt * 1.3 : -dt * 1.6), 0, 1);
+	}
+	if (unlockT > 0) unlockT -= dt;
+	if (leaving < 0) return;
+	const Doorway& d = F.doors[static_cast<size_t>(leaving)];
+	leaveT += dt;
+	// Først inn foran åpningen, så rett inn i gangen
+	const double aim = d.fx ? d.z() : d.x();
+	double& side = d.fx ? p.z : p.x;
+	double& in = d.fx ? p.x : p.z;
+	side = lerp(side, aim, 1 - std::exp(-dt * 12));
+	if (swing[static_cast<size_t>(leaving)] > .5) { in -= dt * 2.6; p.stride += dt * 2.6 / 1.75; p.mv = 1; } else p.mv = 0;
+	p.dir = d.fx ? -Tau / 4 : Tau / 2; p.face += wrapAngle(p.dir - p.face) * (1 - std::exp(-dt * 16));
+	const double deep = (d.fx ? d.x() : d.z()) - in;
+	if (deep > .2) fade = std::max(fade, clampd((deep - .2) / 1., 0, 1));
+	if (deep < 1.3) return;
+	const int door = leaving;
+	leaving = -1; p.inv = 0;
+	if (F.spec.hub) startRun(door); else finish(false);
+}
+
+/** Det helten kan bruke akkurat nå: en dør, en annen helt, alteret eller steinen med rekorder. */
 void Game::hub()
 {
 	tip.clear(); tipB.clear();
 	auto dist_ = [&](int n) { const Cell& c = F.cells[static_cast<size_t>(n)]; return hyp(c.i - p.x, c.j - p.z); };
 	for (size_t i = 0; i < F.doors.size(); i++)
 	{
-		if (dist_(F.doors[i]) > 1.9) continue;
+		if (dist_(F.doors[i].front) > 1.7) continue;
 		const DoorDef& d = doorDefs()[i];
 		tip = d.name;
-		if (unlocked(static_cast<int>(i))) { tipB = d.text; if (in_.use || dist_(F.doors[i]) < .55) { audio.play(Sfx::Gate); startRun(static_cast<int>(i)); return; } }
-		else for (const DoorDef& e : doorDefs()) if (std::string(e.id) == d.needs) tipB = std::string("Sealed. Finish ") + e.name + " first.";
+		if (unlocked(static_cast<int>(i))) { tipB = d.text; if (unlockT <= 0 && chains[i] <= 0 && (in_.use || atDoor(F.doors[i]))) { leave(static_cast<int>(i)); return; } }
+		else { for (const DoorDef& e : doorDefs()) if (std::string(e.id) == d.needs) tipB = std::string("Locked. Finish ") + e.name + " first."; if (in_.use) audio.play(Sfx::Locked); }
 	}
 	for (size_t i = 0; i < F.posts.size(); i++)
 	{
-		if (dist_(F.posts[i]) > 1.5) continue;
+		if (dist_(F.posts[i]) > 1.6) continue;
 		const Cls c = static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3);
 		tip = classDef(c).name; tipB = std::string("E: play as this hero. ") + classDef(c).text;
 		if (!in_.use) continue;
@@ -693,7 +849,23 @@ void Game::hub()
 		burst(p.x, p.y + .8, p.z, classDef(c).color, 26, 4);
 		return;
 	}
+	if (dist_(F.altar) < 2.1) { tip = "The Altar of Souls"; tipB = "E: spend souls. You have " + std::to_string(save.souls) + "."; if (in_.use) { mode = Mode::Skills; focus = 0; audio.play(Sfx::Click); } }
 	if (dist_(F.stone) < 1.9) { tip = "The Stone of Deeds"; tipB = "E: read what you have done"; if (in_.use) { fromPause = false; fromHub = true; mode = Mode::Records; focus = 0; audio.play(Sfx::Click); } }
+	const Cell* here = cellAt(p.x, p.z);
+	const int room = here ? here->room : -1;
+	if (room >= 0 && room != lastRoom) { if (lastRoom != -9) { static const char* Name[] = {"The Hearth", "The Altar Room", "The Training Room"}; say(Name[room], ""); } lastRoom = room; }
+}
+
+/** Kjøper ferdighet nummer i hvis den forrige i grenen er kjøpt og sjelene strekker til. */
+void Game::learn(int i)
+{
+	const SkillDef& d = skillDef(i);
+	const bool ready = i % BranchSize == 0 || save.has(static_cast<Skill>(i - 1));
+	if (save.has(static_cast<Skill>(i))) return;
+	if (!ready || save.souls < d.cost) { audio.play(Sfx::Locked, .7); return; }
+	save.souls -= d.cost; save.skills.push_back(d.id); saveDirty = true;
+	setHero(save.cls);
+	audio.play(Sfx::Learn);
 }
 
 void Game::again()
@@ -720,7 +892,7 @@ void Game::finish(bool boss_)
 		return;
 	}
 	run.i++;
-	p.hp = std::min(p.max, p.hp + 2);
+	p.hp = std::min(p.max, p.hp + (skill(Skill::Hvile) ? 4 : 2));
 	enter();
 }
 
@@ -758,7 +930,7 @@ int Game::foeFrame(const Actor& f) const
 	if (f.st == St::Wind) return R.frame(s, "atk", f.dir, std::min(3, fl((1 - f.t / f.wl) * 4.6)));
 	if (f.st == St::Leap) return R.frame(s, "atk", f.dir, 5);
 	if (f.atk > 0) return R.frame(s, "atk", f.dir, 4 + fl((1 - f.atk) * 4));
-	if (f.walking) return R.frame(s, "walk", f.dir, fl(q * (f.type == Foe::Druknet ? 5 : 7.5) * std::max(.7, f.D->speed / 2.2)) % 6);
+	if (f.walking) return R.frame(s, "walk", f.dir, fl(f.stride / (f.sz > 1.3 ? 1.9 : 1.3) * 8 + f.ph) % 8);
 	return R.frame(s, "idle", f.dir, fl(q * 3.2) % 4);
 }
 
@@ -767,8 +939,8 @@ int Game::heroFrame() const
 	const Sheet& s = assets.sheets.at(classDef(p.cls).id);
 	if (p.dash > 0) return R.frame(s, "roll", p.dir, fl((1 - p.dash / DashTime) * 8));
 	if (p.hit > 0) return R.frame(s, p.cls == Cls::Warrior && p.combo ? (p.combo == 1 ? "atk1" : "atk2") : "atk", p.dir, p.hit > .78 ? fl((1 - p.hit) / .22 * 3) : p.hit > .5 ? 3 + fl((.78 - p.hit) / .28 * 3) : 6 + fl((.5 - p.hit) / .5 * 4));
-	if (p.mv > .25) return R.frame(s, "walk", p.dir, fl(p.stride * 8) % 8);
-	return R.frame(s, "idle", p.dir, fl(t * 4.5) % 6);
+	if (p.mv > .25) return R.frame(s, "walk", p.face, fl(p.stride * 12) % 12);
+	return R.frame(s, "idle", p.face, fl(t * 4.5) % 6);
 }
 
 /** Rødt forvarsel på gulvet, som fylles til slaget kommer. */
@@ -787,9 +959,9 @@ void Game::telegraph(const Actor& f)
 			return fill(d > r - .06 || u < .41 + .05 / std::max(.3, d), d < r * w, X, Y, .3);
 		});
 	}
-	else if (f.move == Move::Skudd || f.move == Move::Sprang)
+	else if (f.move == Move::Skudd || f.move == Move::Sprang || f.move == Move::Krans)
 	{
-		const bool shot = f.move == Move::Skudd;
+		const bool shot = f.move != Move::Sprang;
 		const double L = shot ? 7 : 3.9, W = shot ? .07 : .36;
 		R.ground(f.x + s * L / 2, f.z + c * L / 2, h, L / 2 + .4, [&](double a, double b, int X, int Y)
 		{
@@ -837,18 +1009,20 @@ void Game::drawMotes(double dt)
 		auto& m = motes[i];
 		m[1] -= dt * m[2] * .035;
 		if (m[1] < 0) { m[1] = 1; m[0] = rand(); }
-		R.px(pm(fl(m[0] * R.VW + std::sin(t * .6 + static_cast<double>(i)) * 4 - lookX * 24 + lookZ * 24), R.VW), pm(fl(m[1] * R.VH - (lookX + lookZ) * 12), R.VH), i % 3 ? d : c);
+		int X, Y;
+		R.project(0, 0, 0, X, Y);
+		R.px(pm(fl(m[0] * R.VW + std::sin(t * .6 + static_cast<double>(i)) * 4) + X, R.VW), pm(fl(m[1] * R.VH) + Y, R.VH), i % 3 ? d : c);
 	}
 }
 
 void Game::draw(double dt)
 {
-	const bool menu = mode == Mode::Menu || ((mode == Mode::Records || mode == Mode::Settings) && !fromPause && !fromHub);
+	const bool menu = mode == Mode::Menu || ((mode == Mode::Records || mode == Mode::Settings || mode == Mode::Controls) && !fromPause && !fromHub);
 	// kamera
 	const double q = menu ? 1 : 1 - std::exp(-dt * 7);
 	double tx = p.x, tz = p.z;
 	if (!menu && mouseUsed) { const double a = mouseX * 2 - 1, b = 1 - mouseY * 2; tx += (a - b) * .7; tz += (-a - b) * .7; }
-	if (F.spec.hub && !menu) { const double a = tx * .35 + 19.4 * .65, b = tz * .35 + 19.4 * .65; tx = a; tz = b; } // hele rommet og dørene er i bildet
+	if (const Cell* c = F.spec.hub && !menu ? cellAt(p.x, p.z) : nullptr; c && c->room == 0) { tx = tx * .4 + (F.rooms[0].cx - 1.6) * .6; tz = tz * .4 + (F.rooms[0].cz - 1.6) * .6; } // alle dørene er i bildet
 	Actor* B = boss();
 	if (B && hyp(B->x - p.x, B->z - p.z) < 10) { tx += (B->x - p.x) * .3 - .6; tz += (B->z - p.z) * .3 - .6; }
 	lookX = lerp(lookX, tx, q); lookZ = lerp(lookZ, tz, q); lookY = lerp(lookY, p.y + .7, q);
@@ -870,20 +1044,19 @@ void Game::draw(double dt)
 		for (const Ring& r : rings)
 			if (r.r > .3) R.ground(r.x, r.z, 0, r.r + .1, [&](double a, double b, int, int) { const double d = hyp(a, b) - r.r; return d > .1 || d < -.42 ? Ink{} : d > -.04 ? Ink{Fire0, 2} : d > -.18 ? Ink{Fire1, 2} : Ink{Fire2, 1}; });
 	}
-	if (F.spec.hub) for (size_t i = 0; i < F.doors.size(); i++) R.portal(F.cells[static_cast<size_t>(F.doors[i])], t, unlocked(static_cast<int>(i)));
-	else if (!F.theme().boss) R.portal(F.gate_(), t, open || menu);
+	for (size_t i = 0; i < F.doors.size(); i++) R.door(F.doors[i], t, swing[i], menu ? 0 : chains[i]);
 	if (!menu)
 	{
 		for (const Actor& f : foes)
 		{
-			const bool ghost = f.type == Foe::Gjenferd, dies = f.sheet->a.count("die") > 0;
+			const bool ghost = f.type == Foe::Gjenferd, floats = f.D->fly, dies = f.sheet->a.count("die") > 0;
 			ActorStyle o;
 			if (f.st == St::Dead) o.dissolve = !dies ? 1 - f.t / .5 : f.type == Foe::Klokkeren ? clampd(.6 - f.t, 0, 1) * 1.6 : f.t < .12 ? .6 : 0;
 			else if (f.st == St::Rise && !dies) o.dissolve = f.t / .7;
 			o.flash = f.flash > 0 ? R.White : 0;
-			o.rim = f.st == St::Wind && 1 - f.t / f.wl > .45 && fl(t * 14) % 2 ? R.Red : 0;
+			o.rim = f.st == St::Wind && 1 - f.t / f.wl > .45 && fl(t * 14) % 2 ? R.Red : f.cold > 0 ? hexColor("#6ab8e8") : f.elite ? hexColor("#e6b33e") : 0;
 			o.fade = ghost; o.ghost = f.type == Foe::Minne;
-			R.actor(*f.sheet, foeFrame(f), f.x, f.y + (ghost ? .12 + std::sin(t * 3 + f.ph) * .05 : 0), f.z, o);
+			R.actor(*f.sheet, foeFrame(f), f.x, f.y + (floats ? .12 + std::sin(t * 3 + f.ph) * .05 : 0), f.z, o);
 			if (f.type == Foe::Minne && f.alive() && rand() < dt * 9) { const double a = rand() - .5, b = rand() - .5; bits.push_back({f.x + a * .6, .3, f.z + b * .6, 0, .9, 0, .9, hexColor("#8df0cc"), 1, true}); }
 		}
 		for (size_t i = 0; i < F.posts.size(); i++)
@@ -892,7 +1065,7 @@ void Game::draw(double dt)
 			const Cell& c = F.cells[static_cast<size_t>(F.posts[i])];
 			const Sheet& s = assets.sheets.at(classDef(static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3)).id);
 			R.shadow(c.i, c.j, c.h, .36);
-			R.actor(s, R.frame(s, "idle", std::atan2(20. - c.i, 20. - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), c.i, c.h, c.j, ActorStyle());
+			R.actor(s, R.frame(s, "idle", std::atan2(F.cells[static_cast<size_t>(F.lights[0])].i - c.i, F.cells[static_cast<size_t>(F.lights[0])].j - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), c.i, c.h, c.j, ActorStyle());
 		}
 		if (over <= 0 && mode != Mode::End)
 		{
@@ -903,12 +1076,15 @@ void Game::draw(double dt)
 			o.half = cc;
 			if (p.dash > 0) for (const double k : {.6, .3}) R.actor(s, fi, lerp(p.x, p.fx, k), p.y, lerp(p.z, p.fz, k), o);
 			const bool blink = p.blink && p.inv > 0 && p.inv < .9 && fl(t * 16) % 2;
-			if (!blink || p.inv >= .78) { o.half = 0; o.xray = cc; o.flash = blink ? R.White : 0; }
+			if (!blink || p.inv >= .78) { o.half = 0; o.xray = leaving >= 0 ? 0 : cc; o.flash = blink ? R.White : 0; }
+			R.heroBegin();
 			R.actor(s, fi, p.x, p.y + (p.dash > 0 ? .12 : 0), p.z, o);
+			R.heroEnd(p.x, p.y + (p.dash > 0 ? .12 : 0), p.z);
 		}
 	}
 	for (size_t i = 0; i < R.flames.size(); i++) { const Flame& f = R.flames[i]; R.flame(f.x, f.y, f.z, f.s, t, static_cast<double>(i)); }
 	for (const Candle& l : candles) if (l.on || l.v > .15) R.flame(l.x, l.h + .86, l.z, l.on ? 1.6 : .4 + l.v, t, l.x);
+	if (F.spec.hub && !menu) { const Cell& a = F.cells[static_cast<size_t>(F.altar)]; R.flame(a.i, 1.02, a.j, 2.4, t, 3, "soul"); if (rand() < dt * 7) { const double u = rand() - .5, v = rand() - .5; bits.push_back({a.i + u * .7, 1.1, a.j + v * .7, 0, 1.1, 0, 1.3, hexColor("#6af0d0"), 1.2, true}); } }
 	for (const Soul& s : souls)
 	{
 		const double y = groundH(s.x, s.z) + .5 + std::sin(t * 4 + s.x) * .1;
@@ -923,13 +1099,13 @@ void Game::draw(double dt)
 	{
 		if (s.kind == 1) { R.glow(s.x, s.y, s.z, 11, s.mine ? assets.ramp("arc")[2] : assets.ramp("ghost")[4]); R.orb(s.x, s.y, s.z, s.mine ? 4 : 3, s.mine ? "arc" : "ghost"); continue; }
 		const bool bone = s.kind == 0;
-		const double a = s.dir + (bone ? t * 16 : 0), l = bone ? .2 : .36, z = Renderer::depth(s.x, s.y, s.z) - .3;
+		const double a = s.dir + (bone || s.kind == 3 ? t * 22 : 0), l = bone ? .2 : .36, z = Renderer::depth(s.x, s.y, s.z) - .3;
 		int x0, y0, x1, y1;
 		R.project(s.x - std::sin(a) * l, s.y, s.z - std::cos(a) * l, x0, y0);
 		R.project(s.x + std::sin(a) * l, s.y, s.z + std::cos(a) * l, x1, y1);
 		if (!s.mine) R.glow(s.x, s.y, s.z, 8, R.Red);
 		R.line(x0, y0 + 1, x1, y1 + 1, z, [&](double) { return R.Ink0; });
-		R.line(x0, y0, x1, y1, z, [&](double k) { return bone ? hexColor(k < .15 || k > .85 ? "#fbf3d6" : "#cdb388") : hexColor(k > .8 ? "#fbf7e6" : k < .28 ? "#db5033" : "#c2955f"); });
+		R.line(x0, y0, x1, y1, z, [&](double k) { return bone ? hexColor(k < .15 || k > .85 ? "#fbf3d6" : "#cdb388") : s.kind == 3 ? hexColor(k > .35 ? "#dfe6ea" : "#8a5a34") : hexColor(k > .8 ? "#fbf7e6" : k < .28 ? "#db5033" : "#c2955f"); });
 	}
 	for (Effect& e : fx) drawEffect(e, dt);
 	fx.erase(std::remove_if(fx.begin(), fx.end(), [](const Effect& e) { return e.t >= (e.boom ? .28 : .2); }), fx.end());
@@ -954,5 +1130,7 @@ void Game::draw(double dt)
 	if (menu) { R.dim(3); R.portrait(static_cast<int>(save.cls), fl(t * 5) % 6, rnd(R.VW * .73), R.VH / 2 + 62, t); }
 	red = std::max(0., red - dt * 2.5);
 	ui(dt);
+	if (fade > 0 && !menu) { const int k = clampi(cei((1 - fade) * 8), 0, 8); if (k < 8) R.dim(k); }
+	R.lift();
 }
 }

@@ -176,6 +176,20 @@ void ATowerController::PlayerTick(float DeltaTime)
 		Store();
 	}
 	Upload(Picture, Game->R.VW, Game->R.VH, Game->R.FB.data());
+	const tower::Renderer::Layer& Hero = Game->R.hero;
+	if (Hero.w > 0)
+	{
+		// Fast størrelse, så teksturen ikke lages på nytt når figuren skifter ramme
+		HeroPixels.assign(HeroSize * HeroSize, 0);
+		for (int32 Y = 0; Y < FMath::Min(Hero.h, HeroSize); Y++)
+		{
+			for (int32 X = 0; X < FMath::Min(Hero.w, HeroSize); X++)
+			{
+				HeroPixels[Y * HeroSize + X] = Hero.px[Y * Hero.w + X];
+			}
+		}
+		Upload(HeroPicture, HeroSize, HeroSize, HeroPixels.data());
+	}
 	Upload(Overlay, Game->U.W, Game->U.H, Game->U.px.data());
 	if (Game->quit)
 	{
@@ -219,17 +233,25 @@ void ATowerHUD::DrawHUD()
 	{
 		return;
 	}
-	auto Draw = [this](const UTexture2D* Texture, int32 Scale, ESimpleElementBlendMode Blend)
+	const tower::Game& Game = *Controller->Game;
+	auto Draw = [this](const UTexture2D* Texture, int32 Scale, ESimpleElementBlendMode Blend, double X, double Y)
 	{
 		if (Texture && Texture->GetResource())
 		{
-			FCanvasTileItem Tile(FVector2D::ZeroVector, Texture->GetResource(), FVector2D(Texture->GetSizeX() * Scale, Texture->GetSizeY() * Scale), FLinearColor::White);
+			FCanvasTileItem Tile(FVector2D(FMath::RoundToDouble(X), FMath::RoundToDouble(Y)), Texture->GetResource(), FVector2D(Texture->GetSizeX() * Scale, Texture->GetSizeY() * Scale), FLinearColor::White);
 			Tile.BlendMode = Blend;
 			Canvas->DrawItem(Tile);
 		}
 	};
-	Draw(Controller->Picture, Controller->Game->scale(), SE_BLEND_Opaque);
-	Draw(Controller->Overlay, Controller->Game->uiScale(), SE_BLEND_Translucent);
+	// Bildet og helten flyttes hele skjermpiksler, ikke hele spillpiksler. Da ruller kameraet jevnt også på skrå.
+	const int32 Scale = Game.scale();
+	const tower::Renderer& R = Game.R;
+	Draw(Controller->Picture, Scale, SE_BLEND_Opaque, -R.subX * Scale, -R.subY * Scale);
+	if (R.hero.w > 0)
+	{
+		Draw(Controller->HeroPicture, Scale, SE_BLEND_Translucent, (R.hero.x + R.hero.dx - R.subX) * Scale, (R.hero.y + R.hero.dy - R.subY) * Scale);
+	}
+	Draw(Controller->Overlay, Game.uiScale(), SE_BLEND_Translucent, 0, 0);
 }
 
 ATowerGameMode::ATowerGameMode()

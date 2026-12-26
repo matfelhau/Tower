@@ -11,7 +11,7 @@ Bygget med Unreal Engine 5.9. Krever Visual Studio med «Game development with C
 | Gå | WASD eller piler | Venstre spak |
 | Angrip | Venstre museknapp eller mellomrom | X |
 | Rull | Shift eller høyre museknapp | A |
-| Bruk dør, bytt helt, les steinen | E eller Enter | Y |
+| Bruk dør, alter og stein, bytt helt | E eller Enter | Y |
 | Kart og pause | Tab, M, Esc eller P | Start eller Back |
 
 ## Oppbygging

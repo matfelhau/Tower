@@ -3,6 +3,11 @@ from px import *
 def two(a,b,l1,l2,bend):
     a=np.array(a,float);b=np.array(b,float);v=b-a;L=min(np.linalg.norm(v),l1+l2-.002);u=v/(np.linalg.norm(v)+1e-9);x=(l1*l1-l2*l2+L*L)/(2*L);h=max(l1*l1-x*x,0)**.5;bd=np.array(bend,float);bd-=u*(bd@u);bd/=np.linalg.norm(bd)+1e-9
     return a+u*x+bd*h,a+u*L
+def gait(t,walk,ph,S=.31,H=.17):
+    """Foten gjennom ett steg: (løft, framover). Halve tiden står den på gulvet og går jevnt bakover, så den ikke glir."""
+    walk=min(walk,1.3);u=((t+(0 if ph>0 else np.pi)+np.pi/2)%(2*np.pi))/(2*np.pi)
+    if u<.52:v=u/.52;return walk*H*np.sin(np.pi*v**.8),walk*S*(2*v*v*(3-2*v)-1)
+    return 0.,walk*S*(1-2*(u-.52)/.48)
 def blade(h,dr,up,L=1.05,w=.055):
     """hånd, retning, flatens normal"""
     h=np.array(h,float);dr=np.array(dr,float);dr/=np.linalg.norm(dr);up=np.array(up,float);up-=dr*(up@dr);up/=np.linalg.norm(up);sd=np.cross(dr,up);M=np.stack([sd,dr,up],1)
@@ -21,7 +26,7 @@ def warrior(t=0,walk=0,sw=None,breath=0,mode=0):
     up=lambda x,y,z:(T@np.array([x,0,z]))+np.array([0,y-crouch+b,lean*(y-.8)])
     # bein
     for sd,ph in((-1,1),(1,-1)):
-        f=np.array([sd*.15,.07+max(0,walk*ph*np.cos(t))*.14,ph*s*.27*walk+(.13 if sd>0 else -.11)*(1-walk)+(crouch*1.8*(1 if sd>0 else -1))]);h=np.array([sd*.12,hip[1],0]);kn,an=two(h,f+[0,.06,0],.40,.40,(sd*.15,0,1))
+        ly,fz=gait(t,walk,ph);f=np.array([sd*.15,.07+ly,fz+(.13 if sd>0 else -.11)*(1-walk)+(crouch*1.8*(1 if sd>0 else -1))]);h=np.array([sd*.12,hip[1],0]);kn,an=two(h,f+[0,.06,0],.40,.40,(sd*.15,0,1))
         P+=[(cap(h,kn,.105,.08),'steel',dict(sp=.4,g=1+sd,tex=lambda p,n:np.where(p[:,1]%.11<.02,-.22,0))),(cap(kn,an,.075,.068),'steel',dict(sp=.6,g=4+sd,tex=lambda p,n:np.where(abs(p[:,1]-.17)<.012,-.25,.03))),(ell(kn+[0,.0,.035],(.075,.085,.075)),'steel',dict(sp=.9,g=7+sd)),(ell(f+[0,-.01,.07],(.075,.065,.155)),'steel',dict(sp=.5,g=10+sd,tex=lambda p,n:np.where((p[:,2]*18)%1<.25,-.2,0)))]
     # torso
     def plate(p,n):
@@ -48,13 +53,13 @@ def warrior(t=0,walk=0,sw=None,breath=0,mode=0):
     P.append((plume,'red',dict(g=43,tex=lambda p,n:.12+.25*np.sin(np.arctan2(((p-hc)@HY)[:,2],((p-hc)@HY)[:,1])*26))))
     # armer
     shR=up(-.265,1.27,0);shL=up(.265,1.27,0)
-    if sw is None: hR=up(-.34,.93+.02*s*walk,.17-s*.1*walk);dr=np.array([-.22,.93,.22]);nr=(1,0,.4)
+    if sw is None: hR=up(-.34,.93+.03*s*walk,.17-s*.17*walk);dr=np.array([-.22,.93,.22]);nr=(1,0,.4)
     else:
         a=np.interp(sw,[0,.12,.3,.42,.55,.8,1],[0,-1.2,-2.0,-.2,1.75,1.9,0]);k=np.interp(sw,[0,.2,.3,.6,.85,1],[0,1,1,1,.7,0]);y=np.interp(sw,[0,.3,.45,.6,1],[.93,1.45,1.18,.92,.93])
         if mode==1:a=-a*.95+.1
         if mode==2:a=np.interp(sw,[0,1],[-.25,.1]);y=np.interp(sw,[0,.3,.45,.6,1],[.93,1.82,1.2,.72,.93])
         v=np.array([np.sin(a)*.46,0,np.cos(a)*.46]);hR=(1-k)*up(-.34,.93,.17)+k*np.array([v[0]-.06,y,v[2]*.95+.04]);dy=np.interp(sw,[0,.3,.45,.6,1],[[.93,.75,.0,-.12,.93],[.93,.5,.0,-.1,.93],[.93,1.6,.5,-.45,.93]][mode]);dr=(1-k)*np.array([-.22,.93,.22])+k*np.array([np.sin(a),dy,np.cos(a)]);nr=(.1,1,.1) if k>.5 else(1,0,.4)
-    hL=up(.31,1.0,.22+s*.08*walk)
+    hL=up(.31,1.0,.22+s*.13*walk)
     for sd,sh,h in((-1,shR,hR),(1,shL,hL)):
         el,ha=two(sh,h,.27,.27,(sd*.8,-.5,-.6))
         P+=[(cap(sh,el,.075,.06),'steel',dict(sp=.3,g=60+sd,tex=mail)),(cap(el,ha,.06,.062),'steel',dict(sp=.7,g=63+sd,tex=lambda p,n:np.where((p[:,1]*17)%1<.18,-.22,0))),(ell(el,(.065,)*3),'steel',dict(sp=.8,g=66+sd)),(ell(ha,(.062,)*3),'leather',dict(g=69+sd))]
@@ -74,7 +79,7 @@ def skeleton(t=0,walk=0,at=0.):
     s=np.sin(t);P=[];lean=.14+.1*at;up=lambda x,y,z:np.array([x,y,z+lean*(y-.8)])
     B='bone'
     for sd,ph in((-1,1),(1,-1)):
-        f=np.array([sd*.12,.04+max(0,walk*ph*np.cos(t))*.12,ph*s*.24*walk+(.09*sd)*(1-walk)]);h=np.array([sd*.085,.80,0]);kn,an=two(h,f+[0,.05,0],.385,.385,(sd*.1,0,1))
+        ly,fz=gait(t,walk,ph,.28);f=np.array([sd*.12,.04+ly,fz+(.09*sd)*(1-walk)]);h=np.array([sd*.085,.80,0]);kn,an=two(h,f+[0,.05,0],.385,.385,(sd*.1,0,1))
         P+=[(cap(h,kn,.034,.028),B,dict(g=1+sd)),(cap(kn,an,.028,.022),B,dict(g=4+sd)),(ell(kn,(.048,.05,.05)),B,dict(g=7+sd)),(ell(f+[0,-.01,.05],(.04,.03,.11)),B,dict(g=10+sd,tex=lambda p,n:np.where((p[:,0]*45)%1<.3,-.3,0)))]
     P+=[(cut(ell(up(0,.83,0),(.135,.085,.09)),ell(up(0,.90,.03),(.075,.07,.08))),B,dict(g=20,tex=lambda p,n:-np.where(np.hypot(abs(p[:,0])-.06,p[:,1]-.80)<.022,.5,0))),(cap(up(0,.85,-.02),up(0,1.36,-.03),.032),B,dict(g=21,tex=lambda p,n:np.where((p[:,1]*17)%1<.4,-.35,.05)))]
     for j,(y,r) in enumerate(((1.28,.125),(1.215,.15),(1.15,.158),(1.085,.15),(1.025,.125))):

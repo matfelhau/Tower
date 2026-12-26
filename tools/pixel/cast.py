@@ -4,27 +4,29 @@ import chars
 def legs(P,t,walk,hipy,mat,boot,sp=.3,wide=.11,stance=.12,boot2=None):
     s=np.sin(t)
     for sd,ph in((-1,1),(1,-1)):
-        f=np.array([sd*(wide+.03),.06+max(0,walk*ph*np.cos(t))*.14,ph*s*.27*walk+(stance*sd)*(1-walk)]);h=np.array([sd*wide,hipy,0]);kn,an=two(h,f+[0,.06,0],.40,.40,(sd*.12,0,1))
+        ly,fz=gait(t,walk,ph);f=np.array([sd*(wide+.03),.06+ly,fz+(stance*sd)*(1-walk)]);h=np.array([sd*wide,hipy,0]);kn,an=two(h,f+[0,.06,0],.40,.40,(sd*.12,0,1))
         P+=[(cap(h,kn,.095,.072),mat,dict(sp=sp,g=1+sd)),(cap(kn,an,.072,.062),boot,dict(g=4+sd,tex=lambda p,n:np.where(abs(p[:,1]-.32)<.022,.28,0)-np.where((p[:,1]*16)%1<.18,.18,0))),(ell(f+[0,-.005,.06],(.068,.062,.145)),boot,dict(g=7+sd))]
 def capeP(P,mat,top,wide,length,t,walk,g=30,tone=0,fl=.24,back=-.15):
     def cape(p):
         y=np.clip((top-p[:,1])/length,0,1);x=p[:,0];z=back-.16*y-walk*.24*y*y-.045*np.sin(x*21+t+y*3)*y+.35*x*x;tear=.985-.12*abs(np.sin(x*15+1))-.06*np.sin(x*43);return np.maximum(np.maximum(abs(p[:,2]-z)*.55-.009,abs(x)-wide*(1+y)),np.maximum(p[:,1]-top,((top-p[:,1])/length-tear)*.6))
     P.append((cape,mat,dict(g=g,tex=lambda p,n:tone+fl*np.sin(p[:,0]*21+t+np.clip(top-p[:,1],0,1)*3+1.2))))
 def curve(pts,r,mat,g,**k):return [(cap(a,b,r(i/len(pts)) if callable(r) else r),mat,dict(g=g,**k)) for i,(a,b) in enumerate(zip(pts[:-1],pts[1:]))]
-def bow(h,aim,pull,g=50,mat='wood'):
-    aim=np.array(aim,float);aim/=np.linalg.norm(aim);u=np.array([0,1.,0]);u-=aim*(aim@u);u/=np.linalg.norm(u);P=[];pts=[]
-    for a in np.linspace(-1,1,13):pts.append(h+u*a*.56+aim*(.02-.20*a*a+.07*(abs(a)>.85)))
-    P+=curve(pts,.021,mat,g,tex=lambda p,n:.12*np.sin(p[:,1]*40));P.append((cap(h-u*.08,h+u*.08,.032),'leather',dict(g=g+1)))
-    m=h-aim*(.16+pull*.34);P+=[(cap(pts[0],m,.006),'hair',dict(g=g+2)),(cap(m,pts[-1],.006),'hair',dict(g=g+2))]
-    if pull>.05:P+=[(cap(m,h+aim*.26,.011),'hair',dict(g=g+3)),(ell(h+aim*.28,(.03,)*3),'steel',dict(g=g+3,sp=1))]
+def bow(h,aim,pull,g=50,mat='wood',big=1.,roll=0.):
+    """Bue med tykke, buede lemmer og synlig streng. roll legger buen på skrå, så formen synes også forfra."""
+    aim=np.array(aim,float);aim/=np.linalg.norm(aim);u=np.array([0,1.,0]);u-=aim*(aim@u);u/=np.linalg.norm(u);u=u*np.cos(roll)+np.cross(aim,u)*np.sin(roll);P=[];pts=[]
+    for a in np.linspace(-1,1,15):pts.append(h+big*(u*(a*(.58-.04*pull))+aim*(.03-(.27+.10*pull)*a*a+.42*max(0,abs(a)-.72))))
+    P+=curve(pts,lambda k:.040*big*(1-.55*abs(2*k-1)),mat,g,sp=.3,tex=lambda p,n:.16+.10*np.sin(p[:,1]*34));P.append((cap(h-u*.11,h+u*.11,.047*big),'leather',dict(g=g+1,tex=lambda p,n:np.where((p[:,1]*28)%1<.3,-.25,.1))))
+    for q,e in((3,1),(11,-1)):P.append((cap(pts[q],pts[q+e],.040*big),'gold',dict(g=g+4,sp=.7)))
+    m=h-aim*(.21+pull*.32);e0,e1=pts[1],pts[-2];P+=[(cap(e0,m,.011),'hair',dict(g=g+2,tex=lambda p,n:.3+0*p[:,0])),(cap(m,e1,.011),'hair',dict(g=g+2,tex=lambda p,n:.3+0*p[:,0]))]
+    if pull>.05:P+=[(cap(m,h+aim*.30,.015),'hair',dict(g=g+3)),(cap(h+aim*.30,h+aim*.40,.036,.004),'steel',dict(g=g+3,sp=1))]
     return P,m
 def wizard(t=0,walk=0,at=None,breath=0):
     s=np.sin(t);b=breath*.012;a=0 if at is None else np.interp(at,[0,.25,.45,.7,1],[0,.75,1,.8,0]);P=[];up=lambda x,y,z:np.array([x,y+b,z+.05*(y-.8)])
-    for sd,ph in((-1,1),(1,-1)):f=np.array([sd*.11,.05+max(0,walk*ph*np.cos(t))*.1,.1+ph*s*.2*walk]);P.append((ell(f,(.07,.055,.13)),'leather',dict(g=1+sd)))
+    for sd,ph in((-1,1),(1,-1)):ly,fz=gait(t,walk,ph,.27,.12);f=np.array([sd*.11,.05+ly,.06+fz]);P.append((ell(f,(.07,.055,.13)),'leather',dict(g=1+sd)))
     hem=lambda p,n:np.where(p[:,1]<.13,.18,0)+.17*np.sin(np.arctan2(p[:,0],p[:,2])*9+s*walk)*np.clip(1.1-p[:,1],0,1)-np.where((np.sin(p[:,0]*57)*np.sin(p[:,1]*49))>.85,.15,0)
     rune=lambda p:(p[:,1]>.055)&(p[:,1]<.125)
-    P+=[(cone(.05,1.02,.34,.165,sq=.9,fold=.03,n=9,ph=s*walk*.8),'blue',dict(g=20,tex=lambda p,n:(hem(p,n),rune(p),'gold'))),
-        (inter(cone(.09,1.0,.352,.18,sq=.92,fold=.03,n=9,ph=s*walk*.8,wall=.014),box((0,.5,.3),(.075,.6,.35))),'purple',dict(g=21,tex=lambda p,n:(np.where(abs(abs(p[:,0])-.062)<.011,.3,.05),(abs(p[:,0])<.028)&((p[:,1]*8.5)%1<.42),'gold'))),
+    P+=[(cone(.05,1.02,.34,.165,sq=.9,fold=.03,n=9,ph=s*walk*1.3),'blue',dict(g=20,tex=lambda p,n:(hem(p,n),rune(p),'gold'))),
+        (inter(cone(.09,1.0,.352,.18,sq=.92,fold=.03,n=9,ph=s*walk*1.3,wall=.014),box((0,.5,.3),(.075,.6,.35))),'purple',dict(g=21,tex=lambda p,n:(np.where(abs(abs(p[:,0])-.062)<.011,.3,.05),(abs(p[:,0])<.028)&((p[:,1]*8.5)%1<.42),'gold'))),
         (ell(up(0,1.16,0),(.215,.21,.16)),'blue',dict(g=22,tex=hem)),(tor(up(0,.93,0),.19,.032,(1,1,.85)),'leather',dict(g=23)),(ell(up(-.17,.86,.1),(.06,.085,.055)),'leather',dict(g=24)),(cap(up(.15,.78,.13),up(.16,.90,.12),.03),'arc',dict(em=.45,g=25)),
         (cone(1.13+b,1.40+b,.275,.10,sq=.85,fold=.02,n=7),'blue',dict(g=26,tex=lambda p,n:(-.08+.15*np.sin(np.arctan2(p[:,0],p[:,2])*7),p[:,1]<1.17+b,'gold'))),(ell(up(0,1.27,.15),(.04,.04,.03)),'arc',dict(em=.7,g=27))]
     hc=up(0,1.50,.03);HM=rx(-.28);q=lambda p:(p-hc)@HM
@@ -61,10 +63,10 @@ def hunter(t=0,walk=0,at=None,breath=0):
         v=q(p);o=ell((0,.02,-.025),(.158,.172,.168))(v);o=np.minimum(o,cap((0,.12,-.10),(0,.10,-.22),.07,.02)(v));return np.maximum(o,-ell((0,-.015,.12),(.102,.125,.13))(v))
     P+=[(hood,'green',dict(g=40,tex=lambda p,n:.13*np.sin(q(p)[:,1]*32+q(p)[:,2]*24)+np.where(q(p)[:,2]>.075,.2,0))),(lambda p:ell((0,0,.0),(.10,.125,.112))(q(p)),'skin',dict(g=41,tex=lambda p,n:(-.12-np.where(q(p)[:,1]>.055,.25,0),q(p)[:,1]<-.022,'red')))]
     for x in(-.04,.04):P.append((ell(hc+HM@np.array([x,.018,.102]),(.019,.013,.016)),'slime',dict(em=.75,g=42)))
-    tw=a*.5;aim=np.array([.0,0,1.]);hL=up(.27,.95,.20+s*.08*walk)*(1-a)+up(.10,1.36,.52)*a
+    tw=a*.5;aim=np.array([.0,0,1.]);hL=up(.43,1.0,.16+s*.10*walk)*(1-a)+up(.10,1.36,.52)*a
     shR=up(-.215,1.27,0);shL=up(.215,1.27,0);el,hL=two(shL,hL,.28,.28,(.8,-.5,-.4));P+=[(cap(shL,el,.062,.052),'leather',dict(g=61)),(cap(el,hL,.055,.045),'rust',dict(g=62,tex=lambda p,n:np.where((p[:,1]*22+p[:,2]*22)%1<.25,.25,0))),(ell(hL,(.05,)*3),'leather',dict(g=63))]
-    bd=np.array([.12,.25,1.])*(1-a)+np.array([-.02,.0,1])*a;BP,m=bow(hL,bd,pull);P+=BP
-    hR=(up(-.27,.92-.0,.10-s*.1*walk)*(1-a)+(m if pull>.05 else up(-.18,1.36,.06))*a);el,hR=two(shR,hR,.28,.28,(-.9,.1,-.7));P+=[(cap(shR,el,.062,.052),'leather',dict(g=64)),(cap(el,hR,.055,.045),'rust',dict(g=65)),(ell(hR,(.05,)*3),'leather',dict(g=66)),(ell(shL+[.02,.03,0],(.10,.07,.10)),'rust',dict(g=67,sp=.3,tex=lambda p,n:np.where(p[:,1]%.05<.012,.2,0)))];return P
+    bd=np.array([.95,-.10,.45])*(1-a)+np.array([-.02,.0,1])*a;BP,m=bow(hL,bd,pull,big=1.16,roll=.42*a+.12);P+=BP
+    hR=(up(-.27,.92-.0,.10-s*.2*walk)*(1-a)+(m if pull>.05 else up(-.18,1.36,.06))*a);el,hR=two(shR,hR,.28,.28,(-.9,.1,-.7));P+=[(cap(shR,el,.062,.052),'leather',dict(g=64)),(cap(el,hR,.055,.045),'rust',dict(g=65)),(ell(hR,(.05,)*3),'leather',dict(g=66)),(ell(shL+[.02,.03,0],(.10,.07,.10)),'rust',dict(g=67,sp=.3,tex=lambda p,n:np.where(p[:,1]%.05<.012,.2,0)))];return P
 def drop(P,sw_g=(50,51,52,53)):return [p for p in P if p[2].get('g',0) not in sw_g]
 def archer(t=0,walk=0,at=0.):
     P=drop([p for p in skeleton(t,walk,0) if not(59<=p[2]['g']<=70)]);s=np.sin(t);lean=.14;up=lambda x,y,z:np.array([x,y,z+lean*(y-.8)]);a=min(1,at*2) if at<=.6 else max(0,1-(at-.6)*2.2);pull=min(1,at/.55) if at<=.6 else 0
@@ -72,7 +74,7 @@ def archer(t=0,walk=0,at=0.):
     P+=[(lambda p:np.maximum(ell((0,.03,-.03),(.152,.165,.168))(q(p)),-ell((0,-.02,.12),(.108,.125,.13))(q(p))),'crim',dict(g=43,tex=lambda p,n:.1+.15*np.sin(q(p)[:,1]*35))),(cone(1.2,1.42,.23,.12,sq=.85,fold=.025,n=6,c=(0,.06)),'crim',dict(g=44,tex=lambda p,n:.1+.15*np.sin(np.arctan2(p[:,0],p[:,2])*6)))]
     capeP(P,'crim',1.33,.15,.55,t,walk,tone=.1,back=-.06)
     shL,shR=up(.2,1.32,0),up(-.2,1.32,0);hL=up(.26,.98,.2)*(1-a)+up(.08,1.36,.55)*a;el,hL=two(shL,hL,.28,.28,(.8,-.4,-.4));B='bone';P+=[(cap(shL,el,.03,.024),B,dict(g=60)),(cap(el,hL,.024,.02),B,dict(g=61)),(ell(hL,(.043,)*3),B,dict(g=62))]
-    BP,m=bow(hL,np.array([.12,.25,1.])*(1-a)+np.array([0,0,1.])*a,pull,mat='rust');P+=BP;hR=up(-.26,.92,.08)*(1-a)+(m if pull>.05 else up(-.2,1.36,.05))*a;el,hR=two(shR,hR,.28,.28,(-.9,.1,-.6));P+=[(cap(shR,el,.03,.024),B,dict(g=63)),(cap(el,hR,.024,.02),B,dict(g=64)),(ell(hR,(.043,)*3),B,dict(g=65))];return P
+    BP,m=bow(hL,np.array([.95,-.1,.45])*(1-a)+np.array([0,0,1.])*a,pull,mat='rust',roll=.35*a);P+=BP;hR=up(-.26,.92,.08)*(1-a)+(m if pull>.05 else up(-.2,1.36,.05))*a;el,hR=two(shR,hR,.28,.28,(-.9,.1,-.6));P+=[(cap(shR,el,.03,.024),B,dict(g=63)),(cap(el,hR,.024,.02),B,dict(g=64)),(ell(hR,(.043,)*3),B,dict(g=65))];return P
 def minne(cls):
     def f(t=0,walk=0,at=0.):
         if cls=='hunter':P=archer(t,walk,at);return [(a,'green' if m=='crim' else 'wood' if m=='rust' else m,o) for a,m,o in P]
@@ -151,6 +153,57 @@ def boss(t=0,walk=0,at=0.,kind=0):
     P.append((hammer,'bronze',dict(g=51,sp=.9,tex=lambda p,n:np.where(abs(abs((p-top)@sd_)-.17)<.014,-.35,0)+np.where(abs((p-top)@sd_)<.03,.25,0))))
     for i in range(6):P.append((lambda p,c=up(-.20+.08*i,1.36-.05*i-.03*np.sin(i*.6),.22+.015*(3-abs(i-2.5))):np.hypot(np.hypot((p-c)[:,0]*.8,(p-c)[:,1])-.028,(p-c)[:,2])-.013,'steel',dict(g=80+i)))
     return P
+HEAD=[(f,m,o) for f,m,o in skeleton() if o['g'] in(40,41,42)]
+def skullat(c,HM=None,k=1.,g=40):
+    """Hodeskallen fra skjelettet, flyttet til c, vridd med HM og ganget med k."""
+    c=np.array(c,float);HM=np.eye(3) if HM is None else HM;b=np.array([0,1.53,.1522]);w=lambda p:((p-c)@HM)/k@rx(-.36).T+b
+    return [(lambda p,f=f:f(w(p))*k,m,dict(o,g=o['g']-40+g,**({'tex':(lambda T:lambda p,n:T(w(p),n))(o['tex'])} if 'tex' in o else {}))) for f,m,o in HEAD]
+def ghoul(t=0,walk=0,at=0.):
+    """Gravgast: tynn, krumbøyd og rask, med lange armer som griper."""
+    s=np.sin(t);P=[];a=np.interp(at,[0,.5,.62,.8,1],[0,1,1,-1,0]);lean=.62-.25*max(a,0);up=lambda x,y,z:np.array([x,y-.06,z+lean*(y-.8)]);D_='drown'
+    sp_=lambda p,n:np.where((np.sin(p[:,0]*43+3)*np.sin(p[:,1]*39)*np.sin(p[:,2]*41))>.3,-.25,.02);wound=lambda p,n:(sp_(p,n),(np.sin(p[:,0]*17+1)*np.sin(p[:,1]*19+2)*np.sin(p[:,2]*15+1))>.45,'blood')
+    for sd,ph in((-1,1),(1,-1)):
+        ly,fz=gait(t,walk,ph,.33,.2);f=np.array([sd*.15,.05+ly,fz+.10*sd*(1-walk)]);h=np.array([sd*.10,.74,-.02]);kn,an=two(h,f+[0,.05,0],.38,.38,(sd*.3,0,1))
+        P+=[(cap(h,kn,.082,.06),'leather',dict(g=1+sd,tex=lambda p,n:.12*np.sin(p[:,1]*50))),(cap(kn,an,.048,.036),D_,dict(g=4+sd,tex=wound)),(ell(f+[0,-.01,.05],(.05,.04,.13)),D_,dict(g=7+sd,tex=sp_))]
+    P+=[(cone(.50,.80,.17,.13,sq=.85,fold=.03,n=6,ph=s),'leather',dict(g=20,tex=lambda p,n:.15*np.sin(np.arctan2(p[:,0],p[:,2])*7))),(cap(up(0,.84,0),up(0,1.04,.0),.105,.13),D_,dict(g=21,tex=wound)),(ell(up(0,1.16,.0),(.20,.17,.14)),D_,dict(g=21,tex=lambda p,n:(sp_(p,n)[0] if 0 else sp_(p,n)-np.where((p[:,1]*17)%1<.3,.22,0))))]
+    for i in range(5):P.append((ell(up(0,.92+.085*i,-.135+.01*i),(.028,.032,.03)),'bone',dict(g=24+i)))
+    hc=up(0,1.42,.10);HM=rx(-.15+.35*max(a,0));q=lambda p:(p-hc)@HM
+    P+=[(cap(up(0,1.26,.02),hc,.055),D_,dict(g=30)),(lambda p:np.maximum(np.minimum(ell((0,.02,0),(.112,.125,.13))(q(p)),box((0,-.09,.05),(.055,.05,.05),.03)(q(p))),-ell((0,-.085,.12),(.045,.04+.02*abs(a),.05))(q(p))),D_,dict(g=40,tex=lambda p,n:(sp_(p,n)+.08-np.where(np.hypot(abs(q(p)[:,0])-.045,q(p)[:,1]-.01)<.035,.35,0),(q(p)[:,1]<-.05)&(q(p)[:,2]>.05),'blood'))),(ell(hc+HM@np.array([0,-.085,.06]),(.05,.045,.045)),'dark',dict(g=41))]
+    for x in(-.045,.045):P.append((ell(hc+HM@np.array([x,.01,.112]),(.02,.017,.02)),'slime',dict(em=.6,g=42)))
+    for sd in(-1,1):
+        sh=up(sd*.20,1.24,0);h=np.array([sd*(.20-.10*max(-a,0)),.62+.62*max(a,0)+.25*max(-a,0),.42+.02*a+.50*max(-a,0)-sd*s*.22*walk]);el,ha=two(sh,h,.36,.36,(sd*.9,.1,-.7))
+        P+=[(ell(sh,(.07,.065,.07)),D_,dict(g=60+sd,tex=wound)),(cap(sh,el,.052,.04),D_,dict(g=60+sd,tex=sp_)),(cap(el,ha,.042,.036),D_,dict(g=63+sd,tex=wound)),(ell(ha,(.05,.05,.05)),D_,dict(g=66+sd))]+[(cap(ha+[.035*k,-.01,.02],ha+[.05*k,-.05,.13],.017,.006),'bone',dict(g=69+sd)) for k in(-1,0,1)]
+    return P
+def cultist(t=0,walk=0,at=0.):
+    """Gravkaller: kappe, hette, hodeskalle og stav med ild."""
+    b=np.interp(at,[0,.5,.62,.8,1],[0,.45,.5,.7,1]);sw={'blue':'crim','purple':'dark','gold':'bronze','arc':'fire','skin':'bone','leather':'rust'}
+    P=[(f,sw.get(m,m),dict(o,**({'tex':(lambda T:lambda p,n:(lambda r:(r[0],r[1],sw.get(r[2],r[2])) if isinstance(r,tuple) else r)(T(p,n)))(o['tex'])} if 'tex' in o else {}))) for f,m,o in wizard(t,walk,b) if o['g'] not in(40,41,42,43,44,45,46)]
+    hc=np.array([0,1.50,.065]);HM=rx(-.25);q=lambda p:(p-hc)@HM
+    P+=[(lambda p:np.maximum(np.minimum(ell((0,.03,-.02),(.165,.185,.18))(q(p)),cap((0,.14,-.10),(0,.13,-.27),.08,.014)(q(p))),-ell((0,-.02,.13),(.115,.145,.14))(q(p))),'crim',dict(g=45,tex=lambda p,n:(.08+.14*np.sin(q(p)[:,1]*30+q(p)[:,2]*22),abs(q(p)[:,2]-.075)<.016,'bronze')))]+skullat(hc+[0,-.01,.0],HM,.93)
+    return P
+def guard(t=0,walk=0,at=0.):
+    """Gravvakt: skjelett med hjelm og stort tårnskjold."""
+    P=[p for p in skeleton(t,walk,at) if p[2]['g'] not in(61,64,67,70)];s=np.sin(t);up=lambda x,y,z:np.array([x,y,z+.14*(y-.8)]);hc=up(0,1.53,.05);HM=rx(-.36);q=lambda p:(p-hc)@HM
+    P+=[(lambda p:np.maximum(np.maximum(ell((0,.03,-.01),(.145,.16,.16))(q(p)),.03-q(p)[:,1]),-box((0,.03,.15),(.09,.02,.08))(q(p))),'iron',dict(sp=.8,g=45,tex=lambda p,n:np.where(abs(q(p)[:,0])<.018,.35,.08))),(box(hc+HM@np.array([0,-.01,.145]),(.016,.07,.014)),'iron',dict(sp=.6,g=46))]
+    for sd in(-1,1):P.append((ell(up(sd*.22,1.35,0),(.115,.07,.12)),'iron',dict(sp=.7,g=72+sd,tex=lambda p,n:np.where(p[:,1]<1.335,.2,0))))
+    a=np.interp(at,[0,.4,.6,.85,1],[0,.3,1,.7,0]);sc=np.array([.10+.24*a,.80+.03*s*walk,.40-.16*a]);M=ry(.12+.75*a)
+    def sh(p):k=(p-sc)@M;x=abs(k[:,0]);return np.maximum(np.maximum(x-.27,abs(k[:,2]+1.3*x*x)-.028),np.maximum(k[:,1]-.50-.10*np.cos(x*5.8),-k[:,1]-.46+x*.18))*.65
+    def st(p,n):
+        k=(p-sc)@M;x=abs(k[:,0]);y=k[:,1];rim=(x>.235)|(y>.47)|(y<-.40);cr=((x<.035)&(y>-.30)&(y<.38))|((abs(y-.14)<.035)&(x<.17));return np.where(rim,.15,0)+np.where(cr,.2,0)-np.where((np.sin(k[:,0]*51)*np.sin(y*37+1))>.8,.25,0),rim|cr,'bronze'
+    P.append((sh,'iron',dict(sp=.5,g=90,tex=st)));el,ha=two(up(.2,1.32,0),sc+M@np.array([.02,.1,-.07]),.29,.29,(.8,-.3,-.6));P+=[(cap(up(.2,1.32,0),el,.03,.024),'bone',dict(g=61)),(cap(el,ha,.024,.02),'bone',dict(g=64))];return P
+def skull(t=0,walk=0,at=0.):
+    """Brennende hodeskalle som svever og kaster seg fram."""
+    s=np.sin(t);a=np.interp(at,[0,.55,.65,.9,1],[0,1,1,.5,0]);c=np.array([0,1.05+.04*s,.0-.12*a*(at<.6)]);HM=rx(-.1+.35*a*(at<.6));P=skullat(c,HM,1.75);jaw=.10*a+.02
+    P=[(((lambda p,f=f:f(p+[0,jaw,0])),m,dict(o,tex=(lambda T:lambda p,n:T(p+[0,jaw,0],n))(o['tex']))) if o['g']==41 else (f,m,o)) for f,m,o in P]
+    for i in range(7):
+        w=i*.9+t;h=.10+.09*((i*37%10)/10)+.05*np.sin(w);x=.17*np.sin(i*2.1);z=-.10-.12*((i*53%10)/10);P.append((cap(c+[x,.08+.03*(i%3),z],c+[x*1.2+.03*np.sin(w),.20+h,z-.16-.2*h],.085-.006*i,.012),'fire',dict(em=(.42,.62,.80,.95)[i%4],g=80+i)))
+    return P
+def dummy(t=0,walk=0,at=0.):
+    """Øvingsdukke av halm på en stolpe."""
+    st=lambda p,n:.10*np.sin(p[:,1]*70)+.12*np.sin(np.arctan2(p[:,0],p[:,2])*14+p[:,1]*20);rope=lambda y,r,g:(tor((0,y,0),r,.022,(1,1,.85)),'leather',dict(g=g))
+    return [(box((0,.05,0),(.30,.05,.08),.01),'wood',dict(g=0)),(box((0,.05,0),(.08,.05,.30),.01),'wood',dict(g=0)),(cap((0,.05,0),(0,1.3,0),.05),'wood',dict(g=1,tex=lambda p,n:.15*np.sin(p[:,1]*30))),(ell((0,.98,0),(.21,.30,.17)),'gold',dict(g=2,tex=lambda p,n:st(p,n)-.12)),rope(.86,.20,3),rope(1.12,.185,4),
+        (cap((-.46,1.18,0),(.46,1.18,0),.04),'wood',dict(g=5)),(cap((-.42,1.18,0),(-.16,1.18,0),.085,.10),'gold',dict(g=6,tex=lambda p,n:.15*np.sin(p[:,0]*70)-.12)),(cap((.16,1.18,0),(.42,1.18,0),.10,.085),'gold',dict(g=7,tex=lambda p,n:.15*np.sin(p[:,0]*70)-.12)),
+        (ell((0,1.48,0),(.135,.155,.13)),'bone',dict(g=8,tex=lambda p,n:(-.18+.08*np.sin(p[:,1]*60+p[:,0]*20),((abs(abs(p[:,0])-.05)+abs(p[:,1]-1.51)<.022)|((abs(p[:,1]-1.43)<.009)&(abs(p[:,0])<.06)))&(p[:,2]>0),'dark'))),rope(1.345,.085,9),(lambda p:np.maximum(np.hypot(p[:,0],p[:,1]-.99)-.10,abs(p[:,2]-.165)-.02),'red',dict(g=10,tex=lambda p,n:np.where(np.hypot(p[:,0],p[:,1]-.99)<.045,.4,0)))]
 def hold(P):return P
 def crumble(P,k,seed=5):
     r=np.random.default_rng(seed);Q=[];grp={}

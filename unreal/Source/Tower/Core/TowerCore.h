@@ -50,13 +50,13 @@ struct Rng
 
 // ---------------------------------------------------------------- tallverdier (Data.cpp)
 enum class Cls { Warrior, Wizard, Hunter };
-enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren };
+enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Dukke };
 enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke };
 enum class Rule { Gjenreis, Tidevann, Morke, Speil };
 enum class Goal { Sjeler, Nokkel, Lys, Boss };
 enum class RoomType { Hall, Rund, Soyler, Kors, Basseng, Brygge, Skip, Arena };
 enum class Layout { Slange, Stjerne, Ring, Floke, Arena };
-enum class Move { Hugg, Skudd, Sprang, Boss, Bolge, Vifte, Vekk };
+enum class Move { Hugg, Skudd, Sprang, Boss, Bolge, Vifte, Vekk, Krans };
 
 struct ClassDef
 {
@@ -85,6 +85,15 @@ struct DoorFloor { const char* title; Theme theme; int rule; Goal goal; int room
 /** En dør i den trygge etasjen. Ny dør: legg til en linje i Data.cpp. Uten egne etasjer trekkes en tilfeldig runde med planRun(loop). */
 struct DoorDef { const char* id; const char* name; const char* text; int grade; const char* needs; Foe boss; int loop; std::vector<DoorFloor> floors; };
 const std::vector<DoorDef>& doorDefs();
+
+/** Skill-treet: fire grener med fem ferdigheter hver, kjøpt nedenfra med sjeler. Alle helter deler treet, så grenene kan blandes fritt. */
+enum class Skill { Hjerte, Hvile, Fest, Ribbein, Siste, Egg, Rekke, Knus, Blod, Virvel, Kule, Ild, Frost, Sprett, Nova, Fot, Hender, Skygge, Kast, Salve };
+constexpr int SkillCount = 20, BranchSize = 5;
+/** icon er 9 x 9 piksler: # mørk, a hovedfarge, b lys. */
+struct SkillDef { const char* id; const char* name; const char* text; int cost; const char* icon; };
+const SkillDef& skillDef(int i);
+struct BranchDef { const char* name; const char* text; u32 color; };
+const BranchDef& branchDef(int i);
 const char* goalText(Goal g);
 u32 hexColor(const char* h);
 
@@ -94,7 +103,7 @@ inline int at(int i, int j) { return i < 0 || j < 0 || i >= GridN || j >= GridN 
 
 struct Cell
 {
-	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false; int room = -1;
+	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false, bare = false; int room = -1;
 	bool isFree() const { return used && !solid; }
 };
 struct Room { int id = 0; RoomType type = RoomType::Hall; int cx = 0, cz = 0; bool low = false; std::vector<int> links; };
@@ -105,12 +114,14 @@ struct FloorSpec { Theme theme = Theme::Krypt; std::vector<Rule> rules; Goal goa
 	int grade = 1, rooms = 0; double crowd = 1; Foe boss = Foe::Klokkeren; const char* title = nullptr; bool hub = false;
 	bool has(Rule r) const;
 };
-/** Fast pynt i den trygge etasjen. */
-struct Fixture { const char* prop; int cell; };
+/** Fast pynt. x og z flytter den fra midten av ruten. */
+struct Fixture { const char* prop; int cell; double x = 0, z = 0; };
+/** Dør i en vegg. i, j er veggruten, fx sier at veggen vender mot +x (ellers +z), og front er gulvruten foran. */
+struct Doorway { int i = 0, j = 0; bool fx = false; int front = -1; double x() const { return fx ? i + .5 : i; } double z() const { return fx ? j : j + .5; } };
 struct Floor
 {
 	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1;
-	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<int> doors, posts; int stone = -1; std::vector<Fixture> fixtures;
+	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures;
 	const char* name() const { return spec.title ? spec.title : theme().name; }
 	const ThemeDef& theme() const { return themeDef(spec.theme); }
 	Cell* cell(int n) { return n < 0 || !cells[static_cast<size_t>(n)].used ? nullptr : &cells[static_cast<size_t>(n)]; }
@@ -162,6 +173,13 @@ public:
 	void addLight(const Light& l);
 
 	void begin(double x, double y, double z, double ox = 0, double oy = 0);
+	/** Så mye av en piksel kameraet står forbi den første kolonnen og raden. Bildet vises forskjøvet så mye, så rulling blir jevn. */
+	double subX = 0, subY = 0;
+	/** Helten i sitt eget lag, så hen også flyttes jevnt. x, y er plassen i spillbildet, dx, dy brøkdelen i tillegg. */
+	struct Layer { int x = 0, y = 0, w = 0, h = 0; double dx = 0, dy = 0; std::vector<u32> px; } hero;
+	void heroBegin() { lifting = true; }
+	void heroEnd(double x, double y, double z);
+	void lift();
 	void project(double x, double y, double z, int& X, int& Y) const { X = rnd((x - z) * 24) - cxp; Y = rnd((x + z) * 12 - y * KY) - cyp; }
 	static double depth(double x, double y, double z) { return DX * (x + z) + DY * y; }
 	void toWorld(double X, double Y, double y, double& x, double& z) const { const double s = (Y + cyp + y * KY) / 12, d = (X + cxp) / 24; x = (s + d) / 2; z = (s - d) / 2; }
@@ -187,7 +205,10 @@ public:
 	int frame(const Sheet& s, const char* anim, double dir, int i) const;
 	void actor(const Sheet& s, int fi, double x, double y, double z, const ActorStyle& o);
 	void flame(double x, double y, double z, double s, double t, double i, const char* ramp = nullptr);
-	void portal(const Cell& g, double t, bool open);
+	/** Døråpningen med fløyer. open 0..1, chains 0..1 er lenkene som faller av. */
+	void door(const Doorway& d, double t, double open, double chains);
+	/** Stillestående figur i en meny, med føttene i (X, Y). dark gir bare omrisset. */
+	void still(const Sheet& s, int fi, int X, int Y, bool dark);
 	void glow(double x, double y, double z, int r, u32 c);
 	void orb(double x, double y, double z, int r, const char* ramp);
 	void water(double wy, double t);
@@ -205,6 +226,7 @@ public:
 	std::array<int, 4> bakedBounds() const { return {WX, WY, WW, WHt}; }
 
 private:
+	bool lifting = false; std::vector<std::pair<size_t, u32>> under;
 	Floor* F = nullptr; std::vector<Light> lights, close; std::vector<Prop> props;
 	int WX = 0, WY = 0, WW = 0, WHt = 0, c0 = 0, c1 = 0, r0 = 0, r1 = 0, cxp = 0, cyp = 0; double AMB = 0; int REMAP = -1, themeI = 0, flameRamp = 0, stoneMat = 0; u32 BG = 0;
 	std::vector<u32> WC, LUT; std::vector<float> WZ; std::vector<u8> WL; std::vector<std::pair<int, u32>> glowing; std::array<u8, 256> EMI{}; std::vector<int> RL;
@@ -227,7 +249,9 @@ private:
 	void prop(const Prop& q);
 	void bake(double x0, double y0, double x1, double y1);
 	void addProp(const std::string& n, double x, double y, double z, int cell);
-	void scaleAt(size_t p, int k) { const u32 c = FB[p], e = static_cast<u32>(k); FB[p] = 0xff000000u | ((((c & 0xff00ff) * e) >> 3) & 0xff00ff) | ((((c >> 8 & 255) * e) >> 3) << 8); }
+	static u32 scaled(u32 c, int k) { const u32 e = static_cast<u32>(k); return 0xff000000u | ((((c & 0xff00ff) * e) >> 3) & 0xff00ff) | ((((c >> 8 & 255) * e) >> 3) << 8); }
+	void scaleAt(size_t p, int k) { FB[p] = scaled(FB[p], k); }
+	int gloom(int X, int Y) const;
 };
 
 /** Laget med tekst og knapper. Det har finere piksler enn spillet, så skriften blir lett å lese. Alfa 0 er gjennomsiktig. */
@@ -243,8 +267,8 @@ struct Canvas
 };
 
 // ---------------------------------------------------------------- lyd (Audio.cpp)
-enum class Sfx { Swing, Heavy, Hit, Crush, Shot, Magic, Boom, Dash, Step, Hurt, Bone, Collapse, Soul, Bell, Candle, Gate, Fall, Death, Click, Wind };
-constexpr const char* SfxNames[] = {"swing", "heavy", "hit", "crush", "shot", "magic", "boom", "dash", "step", "hurt", "bone", "collapse", "soul", "bell", "candle", "gate", "fall", "death", "click", "wind"};
+enum class Sfx { Swing, Heavy, Hit, Crush, Stick, Block, Shot, Magic, Boom, Dash, Step, Hurt, Bone, Collapse, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Ambience };
+constexpr const char* SfxNames[] = {"swing", "heavy", "hit", "crush", "stick", "block", "shot", "magic", "boom", "dash", "step", "hurt", "bone", "collapse", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "ambience"};
 class Audio
 {
 public:
@@ -253,11 +277,12 @@ public:
 	/** Trygg å kalle fra spilltråden mens lydtråden leser. */
 	void play(Sfx s, double volume = 1);
 	void render(float* out, int frames, int channels, int rate);
-	void setMute(bool m) { std::lock_guard<std::mutex> g(lock); muted = m; }
+	/** Alle fra 0 til 1. */
+	void setVolume(double all, double effects, double ambience) { std::lock_guard<std::mutex> g(lock); fxGain = all * all * effects * effects; ambGain = all * all * ambience * ambience; }
 
 private:
 	struct Voice { size_t sfx, clip; double at, pitch, volume; };
-	std::mutex lock; std::vector<std::vector<std::vector<float>>> bank; std::vector<Voice> voices; std::array<int, 32> last{}; bool muted = false; double gain = 1, windAt = 0; Rng rng{77};
+	std::mutex lock; std::vector<std::vector<std::vector<float>>> bank; std::vector<Voice> voices; std::array<int, 32> last{}; double fxGain = 1, ambGain = 1, ambNow = 0, ambAt = 0; Rng rng{77};
 };
 
 // ---------------------------------------------------------------- spillet (Game.cpp og Ui.cpp)
@@ -270,23 +295,23 @@ struct Input
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
 	bool map = false, use = false; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
-enum class Mode { Menu, Records, Settings, Play, Pause, End };
+enum class Mode { Menu, Records, Settings, Controls, Skills, Play, Pause, End };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
-struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; bool mute = false; /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats; std::string write() const; void read(const std::string& s); };
+struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, effects = 1, ambience = .8; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats; std::string write() const; void read(const std::string& s); };
 
 struct Player
 {
 	Cls cls = Cls::Warrior; double x = 0, y = 0, z = 0, cd = 0, dcd = 0, inv = 0, dash = 0, dir = Tau / 8, last = -9, hit = 0, mv = 0, lx = 0, lz = 0, fx = 0, fz = 0, tx = 0, tz = 0;
 	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
 	/** Slaget: hit går fra 1 til 0 over dur sekunder. land er sant til det treffer. want og wantDash husker trykk som kom litt for tidlig. */
-	double dur = .32, vx = 0, vz = 0, stride = 0, want = 0, wantDash = 0; bool land = false, heavy = false, blink = false;
+	double face = Tau / 8, dur = .32, vx = 0, vz = 0, stride = 0, want = 0, wantDash = 0; bool land = false, heavy = false, blink = false;
 };
-enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead, Fall };
+enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, vy = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0; int safe; bool walking = false, clear = true;
-	bool alive() const { return st != St::Dead && st != St::Fall; }
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
+	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; }; // kind 0 bein, 1 kule, 2 pil
 struct Soul { double x, z, t; bool key, gone; };
@@ -294,9 +319,9 @@ struct Candle { double x, z, h, v; bool on; };
 struct Ring { double x, z, r; bool gone; };
 struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
 struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
-struct Run { Cls cls = Cls::Warrior; bool lab = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; int loop = 0, i = 0, dealt = 0, pushed = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
+struct Run { Cls cls = Cls::Warrior; bool lab = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
 
-struct Button { int id, x, y, w, h; std::string label; int scale; };
+struct Button { int id, x, y, w, h; std::string label; int scale; double value = -1; };
 
 class Game
 {
@@ -331,7 +356,8 @@ public:
 private:
 	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Soul> souls; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
 	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int got = 0, tideN = 0; bool mouseUsed = false; double mouseX = .5, mouseY = .5;
-	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened; int tipDoor = -1;
+	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened;
+	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
 	double rand() { return rng.next(); }
 	bool stand(double x, double z, double r = .26);
@@ -358,6 +384,16 @@ private:
 	void bossPick(Actor& f);
 	void world(double dt);
 	void hub();
+	void doorways(double dt);
+	/** Går inn i en dør. Rommet blir mørkt, og så skifter etasjen. */
+	void leave(int door);
+	bool atDoor(const Doorway& d) const;
+	void blast(double r, int dmg);
+	void extras(bool third);
+	bool skill(Skill s) const { return save.has(s); }
+	double reach() const { return skill(Skill::Rekke) ? 1.2 : 1; }
+	void learn(int i);
+	void volumes() { audio.setVolume(save.volume, save.effects, save.ambience); }
 	void enter();
 	void finish(bool boss);
 	void record(bool w);
@@ -381,6 +417,9 @@ private:
 	void navigate();
 	void drawButton(const Button& b, bool hot);
 	void hud();
+	void records();
+	void skillTree();
+	void slide(int id, double v);
 	void again();
 };
 }

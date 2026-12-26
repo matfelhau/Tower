@@ -20,28 +20,27 @@ Klasser, fiender, Klokkeren, fem etasjer, effekter og menyer er tegnet om. Neste
 
 ## 3. Trygg etasje og dører
 Bygget i Unreal-versjonen. Når en runde er over, våkner helten i en trygg etasje i bunnen av tårnet, ikke i hovedmenyen.
-- Rommet (The Hearth) har tre dører, de to andre heltene (gå bort og trykk E for å bytte) og en stein med rekorder. Skill-treet skal stå her. «Try again» går rett inn igjen.
+- The Hearth har en hall med tre dører i veggen, de to andre heltene (E for å bytte) og steinen med rekorder. Østover ligger alteret med skill-treet, sørover øvingsrommet med dukker. Låste dører har lenker og hengelås. «Try again» går rett inn igjen.
 - **Første dør, The First Steps, er en tutorial-bane** med tre korte etasjer og Key Warden som sjef. Deretter The Bell Tower (den opprinnelige runden) og The Restless Tower (samme tårn med blandede regler).
 - Rom og fiender er merket med vanskelighetsgrad (`grade`), og en dør er bare data: navn, grad, etasjer og sjef. En ny dør er en linje i `doorDefs()` i `Data.cpp`, og en plass i `buildHub()`.
 - En ny dør åpnes når sjefen bak den forrige er slått. Kommer: den siste døren blir endeløs, og vanskeligere dører får nye fiender og regler, ikke bare mer liv.
 
 ### Statistikk på tvers av alle runder
 - Telles allerede: fiender drept per type, sverdslag, piler, kuler, dash, skritt, skade gjort og tatt, sjeler, nøkler, lys, fiender dyttet utfor, dødsårsaker, tid, runder og seire per klasse.
-- Kommer: gull tjent og brukt, sjefer felt per dør, lengste rekke uten skade og raskeste runde.
+- Kommer: sjeler brukt, sjefer felt per dør, lengste rekke uten skade og raskeste runde.
 - Vises som en vegg med tall i den trygge etasjen. Kan bli Steam-prestasjoner senere.
 
 ## 4. Skill-tre og abilities
-- Én gren per klasse og én felles. Det betales med gull (Gold) fra rundene, og ligger i den trygge etasjen.
-- Det låser opp nye angrep og valg, ikke bare mer skade. Hvert valg skal kunne merkes i spillestilen.
-- UI: evner får plass ved siden av livet nede til venstre, og treet får sin egen side med samme enkle liste.
-- Senere: bland grener og lag din egen klasse.
-- Et hvilerom etter hver sjef, med en kraft som varer ut runden.
+
+- Sjeler samles i rundene, beholdes når du dør, og brukes ved alteret. Mestere (gullkant) gir tre, sjefene 12 og 25. «Forget all» gir alle sjelene tilbake.
+- Fire grener med fem ferdigheter: Vigor (overleve), Wrath (slå hardere), Spirit (magi for alle) og Shadow (fart og kast). Alle helter deler treet, så blandingen blir din egen klasse. Alt står i `Data.cpp`.
+- Kommer: aktive abilities på egne taster, og grener som bare finnes for én helt.
 
 ## 5. Mer variasjon
 - Flere romtyper, planløsninger og spesialrom.
 - Necromancer som fjerde klasse.
 - Biomer per etasje, historie og musikk.
-- Innstillinger for lydstyrke, skjerm og taster.
+- Innstillinger for skjerm og taster (lydstyrke er på plass).
 
 ## 6. Steam
 - Butikkside tidlig, så folk kan ønskeliste spillet. Deretter demo, testing på ulike PC-er og lansering.

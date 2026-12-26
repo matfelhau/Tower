@@ -9,7 +9,7 @@ namespace
 {
 const u32 Text = hexColor("#f3e6c8"), Dim = hexColor("#a4937f"), Gold = hexColor("#ffd36a"), Bright = hexColor("#fff3d2"), Line = hexColor("#0b0610");
 const u32 Teal = hexColor("#6af0d0"), Foe_ = hexColor("#f0503a");
-enum Id { Start = 1, OpenRecords, OpenSettings, Quit, Prev, Next, Mute, Back, Resume, ToMenu, Again };
+enum Id { Start = 1, OpenRecords, OpenSettings, Quit, Prev, Next, VolAll, VolFx, VolAmb, OpenControls, Back, Resume, ToMenu, Again, Forget, FirstSkill = 100 };
 constexpr int LineH = 14, RowH = 30;
 
 std::string mmss(double t)
@@ -31,7 +31,8 @@ std::string top(const std::map<std::string, int>& m)
 std::string Save::write() const
 {
 	std::ostringstream o;
-	o << "class=" << static_cast<int>(cls) << "\nmute=" << mute << "\n";
+	o << "class=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls << "\n";
+	for (const std::string& d : skills) o << "skill=1 " << d << "\n";
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
 	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
 	if (hasGhost) o << "ghost=" << ghostDepth << " " << static_cast<int>(ghostCls) << "\n";
@@ -59,7 +60,12 @@ void Save::read(const std::string& s)
 		std::string rest;
 		std::getline(q >> std::ws, rest);
 		if (k == "class") cls = static_cast<Cls>(clampi(n, 0, 2));
-		else if (k == "mute") mute = n != 0;
+		else if (k == "mute") volume = n ? 0 : volume; // fra før lyden fikk trinnløs styrke
+		else if (k == "volume") volume = clampi(n, 0, 100) / 100.;
+		else if (k == "effects") effects = clampi(n, 0, 100) / 100.;
+		else if (k == "ambience") ambience = clampi(n, 0, 100) / 100.;
+		else if (k == "souls") souls = std::max(0, n);
+		else if (k == "skill") { for (int i = 0; i < SkillCount; i++) if (rest == skillDef(i).id && !has(static_cast<Skill>(i))) skills.push_back(rest); }
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 3); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
 		else if (k == "ghostdoor") ghostDoor = n;
 		else if (k == "cleared" && !done(rest)) cleared.push_back(rest);
@@ -80,13 +86,14 @@ void Save::read(const std::string& s)
 void Game::record(bool w)
 {
 	Stats& s = save.stats;
+	save.souls += run.souls;
 	s.runs++; s.wins += w; s.time += run.time;
 	s.best = std::max(s.best, run.loop * 5 + run.i + 1);
 	s.byClass[classDef(run.cls).id]++;
 	for (const auto& q : run.kills) s.kills[q.first] += q.second;
 	if (!w) s.deaths[cause]++;
 	std::ostringstream o;
-	o << classDef(run.cls).id << " door " << run.door << " seed " << run.seed << " loop " << run.loop + 1 << " floor " << run.i + 1 << " " << F.theme().id << " " << mmss(run.time) << " kills " << total(run.kills) << " damage " << run.dealt << " pushed " << run.pushed << " " << (w ? "victory" : cause);
+	o << classDef(run.cls).id << " door " << run.door << " seed " << run.seed << " loop " << run.loop + 1 << " floor " << run.i + 1 << " " << F.theme().id << " " << mmss(run.time) << " kills " << total(run.kills) << " damage " << run.dealt << " souls " << run.souls << " " << (w ? "victory" : cause);
 	s.log.insert(s.log.begin(), o.str());
 	if (s.log.size() > 100) s.log.resize(100);
 	saveDirty = true;
@@ -120,11 +127,25 @@ void Game::layout()
 		buttons.push_back({Prev, X - 88, Y, 16, 20, "", 2});
 		buttons.push_back({Next, X + 72, Y, 16, 20, "", 2});
 	}
-	else if (mode == Mode::Records || mode == Mode::Settings)
+	else if (mode == Mode::Settings)
 	{
-		y = cy - 76;
-		if (mode == Mode::Settings) add(Mute, save.mute ? "Sound: off" : "Sound: on");
-		y = cy + 118;
+		y = cy - 78;
+		for (const auto& q : {std::pair<int, double>{VolAll, save.volume}, {VolFx, save.effects}, {VolAmb, save.ambience}})
+		{
+			add(q.first, q.first == VolAll ? "Volume" : q.first == VolFx ? "Effects" : "Ambience");
+			buttons.back().value = q.second; buttons.back().w = 330; y += 6;
+		}
+		y += 8;
+		add(OpenControls, "Controls"); add(Back, "Back");
+	}
+	else if (mode == Mode::Records || mode == Mode::Controls) { y = U.H - 40; add(Back, "Back"); }
+	else if (mode == Mode::Skills)
+	{
+		// Rotfestet nederst: første ferdighet står nederst i hver gren
+		const int step = std::min(100, (U.W - L - 230) / 4), gap = std::min(50, (U.H - 120) / 5);
+		for (int i = 0; i < SkillCount; i++) buttons.push_back({FirstSkill + i, L + i / BranchSize * step + 14, U.H - 50 - gap * (i % BranchSize + 1), 31, 31, "", 1});
+		x = U.W - 200; y = U.H - 40;
+		if (!save.skills.empty()) { const std::string f = "Forget all"; buttons.push_back({Forget, L, U.H - 40, U.textWidth(f, 2), 20, f, 2}); }
 		add(Back, "Back");
 	}
 	else if (mode == Mode::Pause) { y = cy - 44; add(Resume, "Resume"); add(OpenSettings, "Settings"); add(ToMenu, F.spec.hub ? "Main menu" : "Return to the Hearth"); }
@@ -135,6 +156,7 @@ void Game::layout()
 void Game::press(int id, int)
 {
 	auto go = [&](Mode m) { mode = m; focus = 0; };
+	if (id >= FirstSkill) { learn(id - FirstSkill); return; }
 	audio.play(Sfx::Click);
 	switch (id)
 	{
@@ -142,13 +164,17 @@ void Game::press(int id, int)
 	case Start: enterHub(); break;
 	case OpenRecords: go(Mode::Records); break;
 	case OpenSettings: fromPause = mode == Mode::Pause; go(Mode::Settings); break;
-	case Mute: save.mute = !save.mute; audio.setMute(save.mute); saveDirty = true; break;
+	case OpenControls: go(Mode::Controls); break;
+	case Forget: for (int i = 0; i < SkillCount; i++) if (save.has(static_cast<Skill>(i))) save.souls += skillDef(i).cost; save.skills.clear(); saveDirty = true; setHero(save.cls); focus = 0; break;
 	case Quit: quit = true; break;
-	case Back: go(fromPause ? Mode::Pause : fromHub ? Mode::Play : Mode::Menu); fromPause = fromHub = false; break;
+	case Back:
+		if (mode == Mode::Controls) { go(Mode::Settings); break; }
+		if (mode == Mode::Skills) { go(Mode::Play); break; }
+		go(fromPause ? Mode::Pause : fromHub ? Mode::Play : Mode::Menu); fromPause = fromHub = false; break;
 	case Resume: pause(false); break;
 	case ToMenu:
 		// En runde som forlates, teller ikke som runde, men det som er gjort, blir med i statistikken
-		if (mode == Mode::Pause && !run.lab) { for (const auto& q : run.kills) save.stats.kills[q.first] += q.second; save.stats.time += run.time; saveDirty = true; }
+		if (mode == Mode::Pause && !run.lab) { save.souls += run.souls; for (const auto& q : run.kills) save.stats.kills[q.first] += q.second; save.stats.time += run.time; saveDirty = true; }
 		if (F.spec.hub) showMenu(); else enterHub();
 		break;
 	case Again: again(); break;
@@ -156,17 +182,38 @@ void Game::press(int id, int)
 	}
 }
 
+void Game::slide(int id, double v)
+{
+	v = clampd(v, 0, 1);
+	(id == VolAll ? save.volume : id == VolFx ? save.effects : save.ambience) = v;
+	volumes(); saveDirty = true;
+}
+
 void Game::navigate()
 {
 	if (buttons.empty() || (mode == Mode::End && endT < .5)) return; // så et siste slag ikke velger noe på dødsskjermen
-	const int mx = fl(mouseX * U.W), my = fl(mouseY * U.H);
+	const int mx = fl(mouseX * viewW * pixelScale / textScale), my = fl(mouseY * viewH * pixelScale / textScale);
+	if (!in_.attackByMouse) drag = 0;
+	for (const Button& b : buttons) if (drag == b.id && b.value >= 0) { const double v = (mx - b.x - 130) / 160.; if (std::fabs(v - b.value) > .004) slide(b.id, v); return; }
 	int over_ = -1;
 	for (size_t i = 0; i < buttons.size(); i++) { const Button& b = buttons[i]; if (mx >= b.x - 8 && my >= b.y - 5 && mx < b.x + b.w + 8 && my < b.y + b.h + 5) over_ = static_cast<int>(i); }
 	const int list = static_cast<int>(buttons.size()) - (mode == Mode::Menu ? 2 : 0); // pilene ved klassen er bare for musen
 	if (over_ >= 0 && over_ < list && (in_.mouseMoved || in_.click)) focus = over_;
+	if (in_.click && over_ >= 0 && buttons[static_cast<size_t>(over_)].value >= 0) { drag = buttons[static_cast<size_t>(over_)].id; if (mx > buttons[static_cast<size_t>(over_)].x + 120) slide(drag, (mx - buttons[static_cast<size_t>(over_)].x - 130) / 160.); return; }
+	if (Button& b = buttons[static_cast<size_t>(focus)]; b.value >= 0 && (in_.left || in_.right)) { slide(b.id, std::round(b.value * 10 + (in_.right ? 1 : -1)) / 10); audio.play(Sfx::Click); return; }
+	if (mode == Mode::Skills && (in_.left || in_.right || in_.up || in_.down) && !in_.click)
+	{
+		// Nærmeste valg i den retningen
+		const Button& b = buttons[static_cast<size_t>(focus)];
+		const int dx = in_.right - in_.left, dy = in_.down - in_.up;
+		int best = focus; double bd = 1e9;
+		for (size_t i = 0; i < buttons.size(); i++) { const double x = buttons[i].x - b.x, y = buttons[i].y - b.y, a = x * dx + y * dy, c = std::fabs(x * dy) + std::fabs(y * dx); if (a > 4 && a + c * 2.5 < bd) { bd = a + c * 2.5; best = static_cast<int>(i); } }
+		if (best != focus) { focus = best; audio.play(Sfx::Click); }
+		return;
+	}
 	if (in_.click) { if (over_ >= 0) press(buttons[static_cast<size_t>(over_)].id); return; }
 	if (in_.accept) { press(buttons[static_cast<size_t>(focus)].id); return; }
-	if (in_.back) { if (mode == Mode::Records || mode == Mode::Settings) press(Back); else if (mode == Mode::Pause) press(Resume); return; }
+	if (in_.back) { if (mode == Mode::Records || mode == Mode::Settings || mode == Mode::Controls || mode == Mode::Skills) press(Back); else if (mode == Mode::Pause) press(Resume); return; }
 	if (mode == Mode::Menu && (in_.left || in_.right)) { press(in_.right ? Next : Prev); return; }
 	const int d = in_.down - in_.up;
 	if (d) { focus = (focus + d + list) % list; audio.play(Sfx::Click); }
@@ -174,7 +221,7 @@ void Game::navigate()
 
 void Game::drawButton(const Button& b, bool hot)
 {
-	const int mx = fl(mouseX * U.W), my = fl(mouseY * U.H);
+	const int mx = fl(mouseX * viewW * pixelScale / textScale), my = fl(mouseY * viewH * pixelScale / textScale);
 	if (b.id == Prev || b.id == Next)
 	{
 		const bool on = mx >= b.x - 8 && mx < b.x + b.w + 8 && my >= b.y - 5 && my < b.y + b.h + 5 && hasMouse;
@@ -186,7 +233,18 @@ void Game::drawButton(const Button& b, bool hot)
 			}
 		return;
 	}
+	if (b.id >= FirstSkill) return; // tegnes av skillTree
 	U.text(b.x, b.y, b.label, hot ? Gold : Text, b.scale, true);
+	if (b.value >= 0)
+	{
+		const int X = b.x + 130, w = 160, k = X + rnd(b.value * w);
+		U.rect(X - 2, b.y + 6, w + 4, 8, Line);
+		U.rect(X, b.y + 8, w, 4, hexColor("#4a3b44"));
+		U.rect(X, b.y + 8, k - X, 4, hot ? Gold : hexColor("#c2955f"));
+		U.rect(k - 5, b.y, 10, 20, Line);
+		U.rect(k - 3, b.y + 2, 6, 16, hot ? Bright : Text);
+		U.text(X + w + 14, b.y + 5, std::to_string(rnd(b.value * 100)), hot ? Bright : Dim, 1, true);
+	}
 	if (hot) for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 5; i++) { const int g = pass ? 0 : 2, h = 2 + (i < 3 ? i : 4 - i) * 4; U.rect(b.x - 18 + i * 2 - g, b.y + 10 - h / 2 - g, 2 + g * 2, h + g * 2, pass ? Gold : Line); }
 }
 
@@ -220,14 +278,14 @@ void Game::map(int cx, int cy, int s, int clipW, int clipH)
 	auto box = [&](int x, int y, int w, int h, u32 c) { const int a = std::max(x, x0), b = std::max(y, y0); U.rect(a, b, std::min(x + w, x1) - a, std::min(y + h, y1) - b, c); };
 	const Cell* here = cellAt(p.x, p.z);
 	const int room = here ? here->room : -1;
-	const u32 now = hexColor("#b39ab8"), old = hexColor("#6f5c7c"), way = hexColor("#574764");
+	const u32 now = hexColor("#b39ab8"), old = hexColor("#6f5c7c"), hall = hexColor("#574764");
 	for (int pass = 0; pass < 2; pass++)
 		for (size_t n = 0; n < F.cells.size(); n++)
 		{
 			const Cell& c = F.cells[n];
 			if (!c.used || !seen[n]) continue;
 			const int g = pass ? 0 : 2;
-			box(X(c.i, c.j) - 2 * s - g, Y(c.i, c.j) - g, 4 * s + g * 2, s + g * 2, !pass ? Line : c.room < 0 ? way : c.room == room ? now : old);
+			box(X(c.i, c.j) - 2 * s - g, Y(c.i, c.j) - g, 4 * s + g * 2, s + g * 2, !pass ? Line : c.room < 0 ? hall : c.room == room ? now : old);
 		}
 	auto mark = [&](double i, double j, u32 c, int r, bool edge)
 	{
@@ -237,8 +295,8 @@ void Game::map(int cx, int cy, int s, int clipW, int clipH)
 		for (int pass = 0; pass < 2; pass++) for (int b = -r; b <= r; b++) { const int w = r - std::abs(b), g = pass ? 0 : 2; U.rect(x - w - g, y + b - g, w * 2 + 1 + g * 2, 1 + g * 2, pass ? c : Line); }
 	};
 	auto known = [&](double x, double z) { const int n = at(rnd(x), rnd(z)); return n >= 0 && seen[static_cast<size_t>(n)]; };
-	for (const Actor& f : foes) if (f.alive() && known(f.x, f.z)) mark(f.x, f.z, Foe_, 2, false);
-	for (size_t i = 0; i < F.doors.size(); i++) { const Cell& c = F.cells[static_cast<size_t>(F.doors[i])]; mark(c.i, c.j, unlocked(static_cast<int>(i)) ? Teal : Dim, 4, false); }
+	for (const Actor& f : foes) if (f.alive() && f.type != Foe::Dukke && known(f.x, f.z)) mark(f.x, f.z, Foe_, 2, false);
+	if (F.spec.hub) for (size_t i = 0; i < F.doors.size(); i++) { const Cell& c = F.cells[static_cast<size_t>(F.doors[i].front)]; mark(c.i, c.j, unlocked(static_cast<int>(i)) ? Teal : Dim, 4, false); }
 	if (!F.theme().boss && !F.spec.hub && known(F.gate_().i, F.gate_().j)) mark(F.gate_().i, F.gate_().j, open ? Teal : Dim, 4, false);
 	for (const Candle& l : candles) if (!l.on && known(l.x, l.z)) mark(l.x, l.z, Gold, 3, false);
 	double x, z;
@@ -288,7 +346,11 @@ void Game::hud()
 				const int hop = red > 0 && i == p.hp ? -rnd(red * 6) : 0;
 				if (k != '.') U.rect(M + i * 24 + a * 3, y + b * 3 + hop, 3, 3, k == '#' ? Line : red > .5 && i == p.hp ? Bright : !full ? hexColor("#3a2f3e") : hexColor(k == 'a' ? "#d8322c" : k == 'b' ? "#ffb08a" : "#8c1828"));
 			}
-	const int w = p.max * 24 - 3, ready = rnd(w * (1 - clampd(p.dcd / DashCool, 0, 1)));
+	// Sjelene du har samlet i denne runden og fra før
+	for (int b = 0; b < 7; b++) { const int h = 3 - std::abs(b - 3); U.rect(M + 4 - h - 1, y - 20 + b * 2 - 1, h * 2 + 4, 4, Line); }
+	for (int b = 0; b < 7; b++) { const int h = 3 - std::abs(b - 3); U.rect(M + 4 - h, y - 20 + b * 2, h * 2 + 2, 2, Teal); }
+	U.text(M + 18, y - 18, std::to_string(save.souls + run.souls), Teal, 1, true);
+	const int w = p.max * 24 - 3, ready = rnd(w * (1 - clampd(p.dcd / (DashCool * (skill(Skill::Skygge) ? .62 : 1)), 0, 1)));
 	U.rect(M - 2, y + 26, w + 4, 8, Line);
 	U.rect(M, y + 28, w, 4, hexColor("#3a2f3e"));
 	U.rect(M, y + 28, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
@@ -297,7 +359,7 @@ void Game::hud()
 	map(mx, M + mh / 2, 1, mw, mh);
 	std::string goal;
 	switch (F.spec.goal) { case Goal::Sjeler: goal = "Souls"; break; case Goal::Lys: goal = "Candles"; break; case Goal::Nokkel: goal = "Find the key"; break; default: break; }
-	if (open) goal = "Gate open";
+	if (open) goal = "Door open";
 	else if (F.need > 1) goal += " " + std::to_string(std::min(got, F.need)) + "/" + std::to_string(F.need);
 	U.text(U.W - M - U.textWidth(goal), M + mh + 8, goal, open ? Teal : Gold, 1, true);
 
@@ -317,7 +379,7 @@ void Game::hud()
 void Game::pointer()
 {
 	if (!hasMouse || (mode == Mode::Play && !mouseUsed)) return;
-	const int x = fl(mouseX * U.W), y = fl(mouseY * U.H);
+	const int x = fl(mouseX * viewW * pixelScale / textScale), y = fl(mouseY * viewH * pixelScale / textScale);
 	if (mode == Mode::Play)
 	{
 		const int gap = p.hit > .5 ? 7 : 5;
@@ -333,6 +395,100 @@ void Game::pointer()
 	}
 	static const char* Arrow[] = {"#", "##", "#a#", "#aa#", "#aaa#", "#aaaa#", "#aaaaa#", "#aaaaaa#", "#aaaa####", "#a#aa#", "## #aa#", "#  #aa#", "    ##"};
 	for (int b = 0; b < 13; b++) for (int a = 0; Arrow[b][a]; a++) if (Arrow[b][a] != ' ') U.rect(x + a * 2, y + b * 2, 2, 2, Arrow[b][a] == '#' ? Line : Bright);
+}
+
+/** Rekordene: fire store tall, to lister, og alle fiendene du har slått på rekke. */
+void Game::records()
+{
+	R.dim(1);
+	const Stats& s = save.stats;
+	const int L = U.W / 14, w = U.W - 2 * L;
+	U.text(L, 18, "Records", Bright, 3, true, true);
+	auto n = [&](const char* k) { const auto it = s.count.find(k); return it == s.count.end() ? 0 : it->second; };
+	auto line = [&](int x, int y, int W_) { U.rect(x, y, W_, 2, hexColor("#5a4550")); };
+	const std::pair<const char*, std::string> big[] = {{"Runs", std::to_string(s.runs)}, {"Victories", std::to_string(s.wins)}, {"Enemies slain", std::to_string(total(s.kills))}, {"Time in the tower", mmss(s.time)}};
+	for (int i = 0; i < 4; i++) { const int x = L + i * w / 4; U.text(x, 62, big[i].second, Gold, 3, true); U.text(x, 98, big[i].first, Dim, 1, true); }
+	line(L, 118, w);
+	const std::string de = top(s.deaths);
+	const std::pair<const char*, std::string> list[2][5] = {
+		{{"Sword swings", std::to_string(n("swings"))}, {"Arrows shot", std::to_string(n("arrows"))}, {"Bolts cast", std::to_string(n("bolts"))}, {"Damage dealt", std::to_string(n("damage"))}, {"Hits taken", std::to_string(n("hits taken"))}},
+		{{"Souls gathered", std::to_string(n("souls"))}, {"Candles lit", std::to_string(n("candles"))}, {"Dashes", std::to_string(n("dashes"))}, {"Steps taken", std::to_string(n("steps"))}, {"Slain most by", de.empty() ? "-" : de}}};
+	for (int c = 0; c < 2; c++)
+		for (int i = 0; i < 5; i++)
+		{
+			const int x = L + c * w / 2, y = 128 + i * 16;
+			U.text(x, y, list[c][i].first, Text, 1, true);
+			U.text(x + 124, y, list[c][i].second, Bright, 1, true);
+		}
+	line(L, 212, w);
+	// Fiendene står på rekke. De du ikke har slått ennå, er bare skygger.
+	static const Foe row[] = {Foe::Skjelett, Foe::Bueskytter, Foe::Gast, Foe::Skalle, Foe::Vakt, Foe::Druknet, Foe::Gjenferd, Foe::Kaller, Foe::Vokter, Foe::Klokkeren};
+	const int count = 10, feet = U.H - 68, mx = fl(mouseX * viewW * pixelScale / textScale), my = fl(mouseY * viewH * pixelScale / textScale);
+	static const double At[] = {.04, .13, .22, .305, .395, .49, .58, .67, .79, .94}; // sjefene er brede
+	std::string name = "Defeat enemies to see them here.";
+	int seenN = 0;
+	for (int i = 0; i < count; i++)
+	{
+		const FoeDef& D = foeDef(row[i]);
+		const auto it = s.kills.find(D.id);
+		const int k = it == s.kills.end() ? 0 : it->second, x = L + rnd(w * At[i]);
+		seenN += k > 0;
+		const Sheet& S = assets.sheets.at(D.id);
+		const bool hot = hasMouse && std::abs(mx - x) < (i < 8 ? w / 22 : w / 14) && my > 214 && my < U.H - 50;
+		R.still(S, R.frame(S, k && hot ? "walk" : "idle", .785, k ? fl(uiT * (hot ? 9 : 3.2) + i) % (hot ? 8 : 4) : 0), rnd(x * static_cast<double>(textScale) / pixelScale + R.subX), rnd(feet * static_cast<double>(textScale) / pixelScale + R.subY), k == 0);
+		const std::string v = k ? std::to_string(k) : "?";
+		U.text(x - U.textWidth(v) / 2, feet + 8, v, hot ? Gold : k ? Bright : Dim, 1, true);
+		if (hot) name = k ? D.name + std::string(", slain ") + std::to_string(k) : "Not met yet";
+	}
+	if (seenN && name[0] == 'D') name = std::to_string(seenN) + " of " + std::to_string(count) + " enemies met";
+	U.text(U.W - L - U.textWidth(name), U.H - 34, name, Dim, 1, true);
+}
+
+void Game::skillTree()
+{
+	R.dim(1);
+	const int L = U.W / 14;
+	U.text(L, 16, "The Altar of Souls", Bright, 2, true, true);
+	const std::string have = std::to_string(save.souls) + " souls";
+	U.text(U.W - L - U.textWidth(have, 2), 16, have, Teal, 2, true);
+	auto own = [&](int i) { return save.has(static_cast<Skill>(i)); };
+	auto ready = [&](int i) { return !own(i) && (i % BranchSize == 0 || own(i - 1)); };
+	for (size_t q = 0; q < buttons.size(); q++)
+	{
+		const Button& b = buttons[q];
+		const int i = b.id - FirstSkill;
+		if (i < 0) continue;
+		const BranchDef& B = branchDef(i / BranchSize);
+		const bool hot = static_cast<int>(q) == focus, has_ = own(i), can = ready(i), buy = can && save.souls >= skillDef(i).cost;
+		if (i % BranchSize) { const int below = buttons[q - 1].y; U.rect(b.x + 12, b.y + b.h, 7, below - b.y - b.h, Line); U.rect(b.x + 14, b.y + b.h, 3, below - b.y - b.h, has_ ? B.color : hexColor("#4a3b44")); }
+		else U.text(b.x + 15 - U.textWidth(B.name) / 2, b.y + b.h + 5, B.name, B.color, 1, true);
+		U.rect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, hot ? Bright : Line);
+		U.rect(b.x - 2, b.y - 2, b.w + 4, b.h + 4, has_ ? B.color : buy ? Gold : hexColor("#4a3b44"));
+		U.rect(b.x, b.y, b.w, b.h, has_ ? hexColor("#33222c") : hexColor("#1c141c"));
+		const char* icon = skillDef(i).icon;
+		for (int k = 0; k < 81; k++)
+		{
+			if (icon[k] == '.') continue;
+			const u32 on = icon[k] == '#' ? Line : icon[k] == 'b' ? Bright : B.color, off = icon[k] == '#' ? hexColor("#120c12") : icon[k] == 'b' ? hexColor("#8b7467") : hexColor("#54434a");
+			U.rect(b.x + 2 + k % 9 * 3, b.y + 2 + k / 9 * 3, 3, 3, has_ || can ? on : off);
+		}
+	}
+	const int X = U.W - 200, i = buttons.empty() ? -1 : buttons[static_cast<size_t>(focus)].id - FirstSkill;
+	int y = 70;
+	if (i < 0) { for (const std::string& l : U.wrap("Every hero shares these skills. Mix the branches to make a class of your own.", 170)) { U.text(X, y, l, Dim, 1, true); y += LineH + 2; } return; }
+	const SkillDef& d = skillDef(i);
+	for (const std::string& l : U.wrap(d.name, 85)) { U.text(X, y, l, Bright, 2, true); y += 24; }
+	U.text(X, y, std::string(branchDef(i / BranchSize).name) + ": " + branchDef(i / BranchSize).text, branchDef(i / BranchSize).color, 1, true);
+	y += 24;
+	for (const std::string& l : U.wrap(d.text, 170)) { U.text(X, y, l, Text, 1, true); y += LineH + 2; }
+	y += 14;
+	if (own(i)) U.text(X, y, "Learned", Teal, 1, true);
+	else
+	{
+		U.text(X, y, std::to_string(d.cost) + " souls", save.souls >= d.cost ? Teal : Foe_, 2, true);
+		y += 28;
+		U.text(X, y, !ready(i) ? "Learn the one below first." : save.souls < d.cost ? "Not enough souls yet." : "Click or press Enter to learn.", ready(i) && save.souls >= d.cost ? Gold : Dim, 1, true);
+	}
 }
 
 void Game::ui(double dt)
@@ -356,22 +512,19 @@ void Game::ui(double dt)
 		center(X, cy + 126, C.name, Bright, 2);
 		center(X, cy + 152, C.text, Text);
 	}
-	else if (mode == Mode::Records || mode == Mode::Settings)
+	else if (mode == Mode::Settings || mode == Mode::Controls)
 	{
 		if (fromPause || fromHub) R.dim(2);
-		U.text(L, cy - 150, mode == Mode::Records ? "Records" : "Settings", Bright, 3, true, true);
-		std::vector<std::pair<std::string, std::string>> rows;
-		const Stats& s = save.stats;
-		if (mode == Mode::Records)
+		U.text(L, cy - 150, mode == Mode::Settings ? "Settings" : "Controls", Bright, 3, true, true);
+		if (mode == Mode::Controls)
 		{
-			const std::string de = top(s.deaths);
-			rows = {{"Runs", std::to_string(s.runs)}, {"Victories", std::to_string(s.wins)}, {"Highest floor", s.best ? std::to_string(s.best) : "-"}, {"Enemies slain", std::to_string(total(s.kills))}, {"Time in the tower", mmss(s.time)}, {"Slain most by", de.empty() ? "-" : de}};
-			for (const auto& q : {std::pair<const char*, const char*>{"Sword swings", "swings"}, {"Arrows shot", "arrows"}, {"Bolts cast", "bolts"}, {"Dashes", "dashes"}, {"Damage dealt", "damage"}, {"Steps taken", "steps"}}) { const auto it = s.count.find(q.second); rows.push_back({q.first, std::to_string(it == s.count.end() ? 0 : it->second)}); }
+			const char* rows[][3] = {{"", "Keyboard and mouse", "Controller"}, {"Move", "WASD or arrows", "Left stick"}, {"Attack", "Left mouse or Space", "X"}, {"Dash", "Right mouse or Shift", "A"}, {"Use", "E", "Y"}, {"Map and pause", "Tab or Esc", "Start"}};
+			int y = cy - 92;
+			for (const auto& q : rows) { const bool h = !q[0][0]; U.text(L, y, q[0], Text, 1, true); U.text(L + 130, y, q[1], h ? Dim : Gold, 1, true); U.text(L + 310, y, q[2], h ? Dim : Gold, 1, true); y += 26; }
 		}
-		else rows = {{"Move", "WASD / left stick"}, {"Attack", "Left mouse / X"}, {"Dash", "Right mouse, Shift / A"}, {"Map and pause", "Tab, Esc / Start"}};
-		int y = mode == Mode::Records ? cy - 98 : cy - 26;
-		for (const auto& q : rows) { U.text(L, y, q.first, Dim, 1, true); U.text(L + 150, y, q.second, Text, 1, true); y += mode == Mode::Records ? 17 : 26; }
 	}
+	else if (mode == Mode::Records) records();
+	else if (mode == Mode::Skills) skillTree();
 	else if (mode == Mode::Play) hud();
 	else if (mode == Mode::Pause)
 	{
@@ -389,7 +542,7 @@ void Game::ui(double dt)
 		R.dim(2);
 		center(cx, cy - 96, won ? (F.spec.boss == Foe::Klokkeren ? "The bell is silent" : "The way is open") : "You died", Bright, 4, true);
 		center(cx, cy - 38, won ? (opened.empty() ? "For a moment you see the morning." : "A new door has opened: " + opened) : "Slain by " + cause + " on floor " + std::to_string(run.i + 1), Text);
-		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time), Dim);
+		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time) + (run.souls ? ",  " + std::to_string(run.souls) + " souls gathered" : ""), run.souls ? Teal : Dim);
 	}
 	for (size_t i = 0; i < buttons.size(); i++) drawButton(buttons[i], static_cast<int>(i) == focus);
 	if (cardT > 0 && mode == Mode::Play)

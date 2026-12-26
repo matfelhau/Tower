@@ -34,34 +34,34 @@ def png(A):
     b=io.BytesIO();Image.fromarray(A).save(b,'PNG',optimize=True);return 'data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
 def write(name,A,obj):
     s=f"(self.ASSETS=self.ASSETS||{{}}).{name}={json.dumps(obj,separators=(',',':'))};\nASSETS.{name}.png='{png(A)}';\n";open(f'{OUT}/{name}.js','w').write(s);return len(s)
-T6=np.linspace(0,2*np.pi,7)[:-1];T8=np.linspace(0,2*np.pi,9)[:-1]
 SWING=dict(lean=[-.08,-.17,-.20,.10,.30,.34,.28,.18,.08,.02],squash=[1,.97,.96,.97,.93,.93,.95,.97,.99,1],twist=[.05,.16,.22,-.05,-.2,-.24,-.18,-.1,-.04,0]) # tar sats, slår gjennom, henter seg inn
 FOE=dict(lean=[-.03,-.09,-.15,-.17,.22,.27,.15,.04],squash=[1,.99,.97,.96,.95,.94,.97,1])
 def en(f,blade_=False):
     # blade_: sverdet heves og hugges ned
     def g(a,i):
-        if a=='walk':return body(f(T6[i],1.1),.05,.035*abs(np.cos(T6[i])),.12*np.sin(T6[i]))
+        if a=='walk':t=2*np.pi*i/8;return body(f(t,1.1),.05,.035*abs(np.cos(t)),.12*np.sin(t))
         if a=='atk':return body(f(0,0,([.15,.45,.8,1,-.9,-1.25,-.8,-.25] if blade_ else [.1,.25,.4,.55,.66,.78,.88,.96])[i]),FOE['lean'][i],0,0,FOE['squash'][i])
         return f(i*np.pi/2,0,0.)
     return g
 def hero(f,a,i):
     if a=='idle':return body(f(i*np.pi/3,0,None,np.sin(i*np.pi/3)),0,.012*np.sin(i*np.pi/3))
-    if a=='walk':t=T8[i];return body(f(t,1.25),.15,.055*abs(np.cos(t))-.01,.17*np.sin(t),.985)
+    if a=='walk':t=np.pi*i/6;return body(f(t,1.25),.13,.05*abs(np.cos(t))-.01,.15*np.sin(t),.985)
     if a=='roll':
         # kaster seg fram lavt over gulvet, glir og reiser seg
         return body(f([5.2,1.2,1.4,1.55,1.65,1.75,2.2,2.8][i],[.6,1.7,1.9,1.9,1.85,1.7,1.2,.7][i]),[.18,.38,.47,.48,.45,.38,.24,.10][i],0,[0,.2,.3,.3,.25,.2,.1,0][i],[.86,.84,.82,.82,.83,.85,.88,.95][i])
     m=int(a[3:] or 0);k=([.08,.2,.3,.38,.47,.56,.66,.78,.9,.97] if f is warrior else [.14,.28,.42,.5,.55,.62,.7,.8,.9,.97])[i];w=1. if f is warrior else .55;tw=0 if f is warrior else 1
     P=f(0,0,k,0,m) if f is warrior else f(0,0,k)
     return body(P,SWING['lean'][i]*w*(1.35 if m==2 else 1),(.06 if m==2 and i in(1,2) else 0),SWING['twist'][i]*tw*w,SWING['squash'][i])
-E8=dict(idle=(4,8),walk=(6,8),atk=(8,8));CR=dict(E8,die=(6,4));HERO=dict(idle=(6,8),walk=(8,8),atk=(10,8),roll=(8,8))
+E8=dict(idle=(4,8),walk=(8,8),atk=(8,8));CR=dict(E8,die=(6,4));HERO=dict(idle=(6,8),walk=(12,8),atk=(10,8),roll=(8,8))
 CAST={'warrior':(warrior,dict(HERO,atk1=(10,8),atk2=(10,8)),1.),'wizard':(wizard,HERO,1.),'hunter':(hunter,HERO,1.),
- 'skjelett':(skeleton,CR,1.),'bueskytter':(archer,CR,1.),'druknet':(drowned,E8,1.),'gjenferd':(ghost,E8,1.),'vokter':(warden,CR,1.4),'klokkeren':(boss,CR,1.75),
+ 'skjelett':(skeleton,CR,1.),'bueskytter':(archer,CR,1.),'druknet':(drowned,E8,1.),'gjenferd':(ghost,E8,1.),'gast':(ghoul,CR,1.),'kaller':(cultist,CR,1.05),'gravvakt':(guard,CR,1.08),'skalle':(skull,E8,1.),'dukke':(dummy,dict(idle=(1,8)),1.),
+ 'vokter':(warden,CR,1.4),'klokkeren':(boss,CR,1.75),
  'm_warrior':(minne('warrior'),CR,1.1),'m_wizard':(minne('wizard'),CR,1.1),'m_hunter':(minne('hunter'),CR,1.1)}
 HER=('warrior','wizard','hunter')
 def job(a):
     nm,an,d,i=a;f,A,sc=CAST[nm]
     if an=='die':P=crumble(f(0,0,0.),(i+1)/6)
-    else:P=hero(f,an,i) if nm in HER else en(f,nm in('skjelett','vokter','m_warrior'))(an,i)
+    else:P=hero(f,an,i) if nm in HER else en(f,nm in('skjelett','vokter','gravvakt','m_warrior'))(an,i)
     W_=int(170*sc);return raw(P,d*(np.pi/4 if A[an][1]==8 else np.pi/2),sc,W_,W_,W_//2,int(W_*.74),rad=1.75,hgt=2.75)
 def pj(a):
     nm,i=a;f=CAST[nm][0];return raw(f(i*np.pi/3,0,None,np.sin(i*np.pi/3)),.62,2.6,300,300,150,230,rad=1.4,hgt=2.4)

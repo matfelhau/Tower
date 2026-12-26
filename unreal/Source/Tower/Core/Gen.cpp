@@ -122,6 +122,19 @@ template <class T, class Fn> std::vector<T> graded(const std::vector<T>& l, int 
 	return o.empty() ? l : o;
 }
 
+/** Gjør en veggrute om til dør. Gulvet foran må være fritt i tre ruters bredde. */
+bool doorAt(const Floor& F, int i, int j, bool fx, Doorway& d)
+{
+	for (int o = -1; o <= 1; o++)
+	{
+		const int a = fx ? i : i + o, b = fx ? j + o : j, f = fx ? at(a + 1, b) : at(a, b + 1);
+		if (std::none_of(F.walls.begin(), F.walls.end(), [&](const Wall& w) { return w.i == a && w.j == b && w.fx == fx && w.fz != fx; })) return false;
+		if (f < 0 || !F.cells[static_cast<size_t>(f)].isFree() || F.cells[static_cast<size_t>(f)].room < 0) return false;
+	}
+	d.i = i; d.j = j; d.fx = fx; d.front = fx ? at(i + 1, j) : at(i, j + 1);
+	return true;
+}
+
 bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 {
 	F = Floor();
@@ -199,8 +212,8 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		return best;
 	};
 	F.start = T.boss ? mid(0, 6, 6) : mid(sr, 0, 0);
-	F.gate = T.boss ? mid(0, -5, -5) : mid(er, 0, 0);
-	for (const int g : {F.start, F.gate})
+	F.gate = F.start;
+	for (const int g : {F.start})
 		for (int x = -1; x <= 1; x++)
 			for (int z = -1; z <= 1; z++)
 			{
@@ -234,7 +247,7 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		if (spec.goal == Goal::Nokkel) { const int id = r.pick(inner()); F.foes.push_back({Foe::Vokter, take(id)}); }
 		for (const int id : others)
 		{
-			const int full = 3 + (r.next() < .35 + spec.depth * .12 ? 1 : 0) + std::min(2, spec.loop), n = std::max(1, rnd(full * spec.crowd));
+			const int full = 4 + (r.next() < .35 + spec.depth * .12 ? 1 : 0) + std::min(2, spec.loop), n = std::max(1, rnd(full * spec.crowd));
 			for (int i = 0; i < n; i++)
 			{
 				const int c = take(id);
@@ -245,10 +258,48 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 				Foe kind = pool[0].first;
 				for (const auto& q : pool) if ((s -= q.second) <= 0) { kind = q.first; break; }
 				F.foes.push_back({kind, c});
+				if (kind == Foe::Skalle) for (int more = 0; more < 2; more++) { const int e = take(id); if (e >= 0) F.foes.push_back({kind, e}); } // skallene kommer i flokk
 			}
 		}
 	}
 	raiseWalls(F, r);
+	if (!T.boss)
+	{
+		// Utgangen: en dør i veggen, helst i rommet lengst fra start
+		Doorway best; double bd = 1e9;
+		for (const Wall& w : F.walls)
+		{
+			Doorway d;
+			if (w.fx == w.fz || !doorAt(F, w.i, w.j, w.fx, d)) continue;
+			const Cell& f = F.cells[static_cast<size_t>(d.front)];
+			const Room& m = F.rooms[static_cast<size_t>(f.room)];
+			const double q = (f.room == er ? 0 : f.room == sr ? 900 : 300) - hyp(f.i - F.start_().i, f.j - F.start_().j) + 2 * std::fabs(w.fx ? f.j - m.cz : f.i - m.cx);
+			if (q < bd) { bd = q; best = d; }
+		}
+		if (bd > 1e8) return false;
+		F.doors.push_back(best);
+		F.gate = best.front;
+		for (int o = -1; o <= 1; o++) { const int n = best.fx ? at(best.i + 1, best.j + o) : at(best.i + o, best.j + 1); F.cells[static_cast<size_t>(n)].keep = true; used[static_cast<size_t>(n)] = 1; }
+	}
+	if (spec.theme == Theme::Kapell)
+		for (const Room& m : F.rooms)
+		{
+			// Kirkebenker i rader med midtgang. Rommet får dem bare hvis alle ruter fortsatt kan nås.
+			std::vector<int> taken_;
+			const size_t before = F.fixtures.size();
+			for (int z = -3; z <= 3; z += 2)
+				for (const int x : {-4, 2})
+				{
+					bool fits = true;
+					for (int o = 0; o < 3; o++) { const int n = at(m.cx + x + o, m.cz + z); fits &= n >= 0 && F.cells[static_cast<size_t>(n)].isFree() && F.cells[static_cast<size_t>(n)].room == m.id && !used[static_cast<size_t>(n)]; }
+					if (!fits || r.next() < .2) continue;
+					for (int o = 0; o < 2; o++) { const int n = at(m.cx + x + o + (x < 0), m.cz + z); Cell& c = F.cells[static_cast<size_t>(n)]; c.solid = c.bare = true; taken_.push_back(n); }
+					F.fixtures.push_back({"benk", at(m.cx + x + (x < 0), m.cz + z), .5, 0});
+				}
+			const std::vector<int> ok = flood(F.cells, F.start);
+			for (size_t n = 0; n < F.cells.size(); n++)
+				if (F.cells[n].isFree() && ok[n] < 0) { for (const int q : taken_) F.cells[static_cast<size_t>(q)].solid = F.cells[static_cast<size_t>(q)].bare = false; F.fixtures.resize(before); break; }
+		}
 	for (const Room& m : F.rooms)
 		for (int i = 0; i < (T.boss ? 20 : 13); i++)
 		{
@@ -279,28 +330,34 @@ Floor buildHub()
 	Floor F;
 	F.spec.hub = true; F.spec.title = "The Hearth"; F.spec.seed = 11;
 	F.cells.assign(GridN * GridN, Cell());
-	Room m; m.cx = m.cz = 20;
-	F.rooms.push_back(m);
-	auto cell = [&](int x, int z) { return at(m.cx + x, m.cz + z); };
-	for (int x = -6; x <= 6; x++)
-		for (int z = -6; z <= 6; z++)
-		{
-			if (std::abs(x) + std::abs(z) > 9) continue;
-			Cell& c = F.cells[static_cast<size_t>(cell(x, z))];
-			c.i = m.cx + x; c.j = m.cz + z; c.used = true; c.room = 0;
-		}
-	auto fix = [&](const char* n, int x, int z, bool solid = true) { F.fixtures.push_back({n, cell(x, z)}); F.cells[static_cast<size_t>(cell(x, z))].solid = solid; return cell(x, z); };
-	F.start = cell(1, 3); F.gate = F.start; F.need = 1 << 20;
-	F.doors = {cell(-5, 1), cell(-3, -3), cell(1, -5)};
-	F.posts = {cell(4, -1), cell(-2, 4)};
-	F.lights = {cell(0, 0)};
-	F.cells[static_cast<size_t>(F.lights[0])].solid = true;
-	F.stone = fix("krypt_s2", 5, -4);
-	fix("kapell_s1", -5, -1); fix("kapell_s1", -1, -5);
-	fix("druknet_d2", -5, 4); fix("kapell_d2", 4, 2, false); fix("kapell_d2", 2, 4, false);
-	fix("kapell_d0", 6, -2, false); fix("kapell_d1", 6, 1, false); fix("kapell_d1", 1, 6, false); fix("krypt_d2", -3, 5, false);
+	const int H = 40; // midten av hallen
+	auto cell = [&](int x, int z) { return at(H + x, H + z); };
+	auto put = [&](int x, int z, int room) { Cell& c = F.cells[static_cast<size_t>(cell(x, z))]; if (c.used) return; c.i = H + x; c.j = H + z; c.used = true; c.room = room; };
+	auto room = [&](int cx, int cz, int r, int cut)
+	{
+		Room m; m.id = static_cast<int>(F.rooms.size()); m.cx = H + cx; m.cz = H + cz;
+		for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) if (std::abs(x) + std::abs(z) <= cut) put(cx + x, cz + z, m.id);
+		F.rooms.push_back(m);
+	};
+	room(0, 0, 5, 9);    // hallen med bålet og dørene
+	room(14, 0, 4, 7);   // sjelealteret
+	room(0, 14, 4, 7);   // øvingsrommet
+	for (int s = 6; s <= 9; s++) for (int o = -1; o <= 1; o++) { put(s, o, -1); put(o, s, -1); }
+	auto fix = [&](const char* n, int x, int z, bool solid = true, double ox = 0, double oz = 0) { F.fixtures.push_back({n, cell(x, z), ox, oz}); Cell& c = F.cells[static_cast<size_t>(cell(x, z))]; c.solid = c.bare = solid; return cell(x, z); };
+	F.start = cell(3, 3); F.gate = F.start; F.need = 1 << 20;
+	F.posts = {cell(4, 1), cell(1, 4)};
+	F.lights = {cell(1, 1)};
+	F.cells[static_cast<size_t>(F.lights[0])].solid = F.cells[static_cast<size_t>(F.lights[0])].bare = true;
+	F.stone = fix("krypt_s2", 4, -4);
+	fix("krypt_d2", -4, 4, false); fix("kapell_d1", 5, -2, false); fix("kapell_d1", -2, 5, false);
+	F.altar = fix("alter", 14, 0);
+	fix("hylle", 12, -4, true, 0, -.15); fix("hylle", 14, -4, true, 0, -.15); fix("hylle", 16, -4, true, 0, -.15);
+	fix("kapell_s1", 11, -3); fix("kapell_s1", 17, -3); fix("kapell_d1", 16, 3, false); fix("kapell_d1", 11, 3, false); fix("kapell_d0", 17, 2, false);
+	fix("stativ", -2, 10, true, 0, -.1); fix("stativ", 2, 10, true, 0, -.1);
+	fix("druknet_d2", -3, 11); fix("krypt_d2", 3, 16, false); fix("krypt_d2", -3, 16, false);
 	Rng r(11);
 	raiseWalls(F, r);
+	for (const auto& q : std::vector<std::array<int, 3>>{{-6, 2, 1}, {-6, -2, 1}, {-2, -6, 0}}) { Doorway d; if (doorAt(F, H + q[0], H + q[1], q[2] != 0, d)) F.doors.push_back(d); }
 	return F;
 }
 

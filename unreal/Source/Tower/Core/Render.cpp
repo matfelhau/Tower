@@ -43,7 +43,6 @@ struct Reader
 	}
 };
 int pmod(int a, int b) { return ((a % b) + b) % b; }
-int ramp6(double v) { return clampi(fl(v), 0, 5); }
 }
 
 bool Assets::load(const u8* data, size_t size)
@@ -303,7 +302,7 @@ void Renderer::table(double x, double y, double z, double fill)
 			const double m = (l.x * NX[i] + l.y * NY[i] + l.z * NZ[i]) * .85 + .15;
 			if (m > 0) { v += m * l.f; (l.soul ? s : w) += m * l.f; }
 		}
-		TV[i] = v;
+		TV[i] = v > .8 ? .8 + (v - .8) * .5 : v; // tett på en fakkel skal fargene fortsatt synes
 		TW[i] = static_cast<u8>(std::min(3, fl(w * 2.6)) * 4 + std::min(3, fl(s * 2.8)));
 	}
 }
@@ -403,6 +402,8 @@ void Renderer::build(Floor& floor)
 
 	const double H[] = {58, 66, 74, 84};
 	int n = 0;
+	// Veggen rundt en dør: 1 er selve døren og ruten ved siden av, 2 får en fakkel
+	auto byDoor = [&](const Wall& w) { int o = 0; for (const Doorway& q : floor.doors) { const int e = q.fx ? std::abs(w.j - q.j) : std::abs(w.i - q.i); if ((q.fx ? w.i == q.i : w.j == q.j) && e < 3) o = e == 2 ? 2 : 1; } return o; };
 	for (Wall& w : floor.walls)
 	{
 		w.h = H[fl(r.next() * 4)] / KY;
@@ -410,13 +411,15 @@ void Renderer::build(Floor& floor)
 		if (w.fx == w.fz) continue;
 		n++;
 		const double px_ = w.fx ? w.i + .5 : w.i, pz = w.fz ? w.j + .5 : w.j;
-		if (n % 7 == 3)
+		const int beside = byDoor(w);
+		if (beside == 1) { w.h = WallH / KY; continue; }
+		if (n % 7 == 3 || beside == 2)
 		{
 			addProp(w.fx ? "brX" : "brZ", px_, 0, pz, -1);
 			w.h = WallH / KY;
 			lights.push_back({px_ + (w.fx ? .45 : 0), 1.9, pz + (w.fz ? .45 : 0), dim_ ? .55 : .95, dim_ ? 3.4 : 5, false});
 		}
-		else if (n % (k == Theme::Kapell || k == Theme::Galleri ? 2 : 3) == 0)
+		else if (n % (k == Theme::Galleri ? 11 : k == Theme::Kapell ? 2 : 3) == 0)
 		{
 			w.dc = fl(r.next() * 3);
 			w.h = WallH / KY;
@@ -425,15 +428,15 @@ void Renderer::build(Floor& floor)
 		}
 	}
 	const std::string id = floor.theme().id;
-	for (const Cell& q : floor.cells) if (q.used && q.solid && !floor.spec.hub) addProp(id + "_s" + std::to_string(fl(r.next() * 3)), q.i, q.h, q.j, -1);
+	for (const Cell& q : floor.cells) if (q.used && q.solid && !q.bare) addProp(id + "_s" + std::to_string(fl(r.next() * 3)), q.i, q.h, q.j, -1);
 	for (const Decor& q : floor.decor)
 	{
 		const Cell& e = floor.cells[static_cast<size_t>(q.cell)];
-		addProp(id + "_d" + std::to_string(fl(q.v * 4)), e.i + q.x, e.h, e.j + q.z, q.cell);
+		const int kind = fl(q.v * 4);
+		addProp(id + "_d" + std::to_string(k == Theme::Kapell && kind == 2 ? 0 : kind), e.i + q.x, e.h, e.j + q.z, q.cell);
 	}
-	for (const int q : floor.doors) { const Cell& e = floor.cells[static_cast<size_t>(q)]; addProp("port", e.i, e.h, e.j, -1); }
-	for (const Fixture& q : floor.fixtures) { const Cell& e = floor.cells[static_cast<size_t>(q.cell)]; addProp(q.prop, e.i, e.h, e.j, -1); }
-	if (!floor.theme().boss && !floor.spec.hub) addProp("port", floor.gate_().i, floor.gate_().h, floor.gate_().j, -1);
+	for (const Doorway& q : floor.doors) addProp(q.fx ? "porX" : "porZ", q.x(), 0, q.z(), -1);
+	for (const Fixture& q : floor.fixtures) { const Cell& e = floor.cells[static_cast<size_t>(q.cell)]; addProp(q.prop, e.i + q.x, e.h, e.j + q.z, -1); }
 	for (const int q : floor.lights) { const Cell& e = floor.cells[static_cast<size_t>(q)]; addProp("lys", e.i, e.h, e.j, -1); }
 	bake(-1e9, -1e9, 1e9, 1e9);
 }
@@ -441,8 +444,9 @@ void Renderer::build(Floor& floor)
 // ---------------------------------------------------------------- bildet
 void Renderer::begin(double x, double y, double z, double ox, double oy)
 {
-	cxp = rnd((x - z) * 24 - VW / 2. + ox);
-	cyp = rnd((x + z) * 12 - y * KY - VH / 2. + oy);
+	const double X_ = (x - z) * 24 - (VW - 1) / 2. + ox, Y_ = (x + z) * 12 - y * KY - (VH - 1) / 2. + oy;
+	cxp = fl(X_); cyp = fl(Y_); subX = X_ - cxp; subY = Y_ - cyp;
+	under.clear(); hero.w = hero.h = 0; lifting = false;
 	glowing.clear();
 	std::fill(FB.begin(), FB.end(), BG);
 	std::fill(ZB.begin(), ZB.end(), Far);
@@ -495,9 +499,10 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 			if (o.dissolve > 0 && dither(X >> 1, Y >> 1) + .5 < o.dissolve + (static_cast<double>(b) / f.h - .5) * .3) continue;
 			const bool odd = (X + Y) & 1, em = m < 64 && EMI[static_cast<size_t>(m)];
 			if (o.fade && b > f.h * .62 && odd) continue;
-			if (zz > ZB[P]) { if (o.xray && odd) FB[P] = m == 250 ? Ink0 : mix(o.xray, FB[P]); continue; }
+			if (zz > ZB[P]) { if (o.xray && odd) { if (lifting) under.push_back({P, FB[P]}); FB[P] = m == 250 ? Ink0 : mix(o.xray, FB[P]); } continue; }
 			u32 c = m == 250 ? (o.rim ? o.rim : Ink0) : o.flash ? o.flash : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]);
 			if (o.ghost && m != 250 && !em) c = mix(c, pale[S.g[q] > 110 ? 5 : 4]);
+			if (lifting) under.push_back({P, FB[P]});
 			if (o.half) { if (odd) continue; c = mix(c, o.half); }
 			else ZB[P] = static_cast<float>(zz);
 			FB[P] = c;
@@ -535,27 +540,133 @@ void Renderer::flame(double x, double y, double z, double s, double t, double i,
 	}
 }
 
-void Renderer::portal(const Cell& g, double t, bool open)
+/** Avstanden fra den avrundede plassen til den ekte. */
+void Renderer::heroEnd(double x, double y, double z)
 {
-	int fx, fy;
-	project(g.i, g.h, g.j, fx, fy);
-	const std::vector<u32>& S = A->ramp("soul");
-	const double zz = depth(g.i, g.h, g.j);
-	for (int b = 0; b < 57; b++)
-		for (int a = -19; a <= 19; a++)
+	lifting = false;
+	const double X = (x - z) * 24, Y = (x + z) * 12 - y * KY;
+	hero.dx = X - rnd(X); hero.dy = Y - rnd(Y);
+}
+
+/** Flytter helten ut av bildet og over i sitt eget lag. Kalles til slutt, så vann, mørke og effekter følger med. */
+void Renderer::lift()
+{
+	if (under.empty()) return;
+	int x0 = VW, y0 = VH, x1 = 0, y1 = 0;
+	for (const auto& q : under) { const int X = static_cast<int>(q.first) % VW, Y = static_cast<int>(q.first) / VW; x0 = std::min(x0, X); y0 = std::min(y0, Y); x1 = std::max(x1, X + 1); y1 = std::max(y1, Y + 1); }
+	hero.x = x0; hero.y = y0; hero.w = x1 - x0; hero.h = y1 - y0;
+	hero.px.assign(static_cast<size_t>(hero.w * hero.h), 0);
+	for (const auto& q : under)
+	{
+		const int X = static_cast<int>(q.first) % VW, Y = static_cast<int>(q.first) / VW;
+		hero.px[static_cast<size_t>((Y - y0) * hero.w + X - x0)] = FB[q.first] | 0xff000000u;
+		FB[q.first] = q.second;
+	}
+	under.clear();
+}
+
+void Renderer::door(const Doorway& d, double t, double open, double chains)
+{
+	constexpr double W = .57, Spring = 1.38;
+	const double wx = d.x(), wz = d.z(), side = d.fx ? wz : wx;
+	const std::vector<u32> &S = A->ramp("soul"), &Wood = A->ramp("wood"), &Iron = A->ramp("iron"), &Steel = A->ramp("steel"), &Gold = A->ramp("gold");
+	auto top = [&](double u) { return Spring + std::sqrt(std::max(0., W * W - u * u)); };
+	const int X0 = rnd((wx - wz) * 24) - cxp;
+	if (X0 < -60 || X0 > VW + 60) return;
+	// Åpningen: gangen innover, sett gjennom veggen
+	for (int X = std::max(0, X0 - 15); X < std::min(VW, X0 + 15); X++)
+	{
+		const double q = (X + .5 + cxp) / 24, u = d.fx ? wx - q - side : q + wz - side;
+		if (std::fabs(u) > W) continue;
+		const double x = d.fx ? wx : side + u, z = d.fx ? side + u : wz, h = top(u);
+		for (int Y = std::max(0, cei((x + z) * 12 - h * KY - cyp)); Y < std::min(VH, cei((x + z) * 12 - cyp)); Y++)
 		{
-			if (b > 40 && hyp(a, (b - 40) * 1.15) > 19) continue;
-			const int X = fx + a, Y = fy - b;
-			if (X < 0 || Y < 0 || X >= VW || Y >= VH) continue;
-			const int p = Y * VW + X;
-			const size_t P = static_cast<size_t>(p);
-			const double d = zz - .5 * b / KY;
-			if (d > ZB[P]) continue;
-			const double r = hyp(a * 1.3, (b - 28) * .85), v = 1.02 - r / 27 + .2 * std::sin(std::atan2(b - 28, a) * 3 + r * .42 - t * 3);
-			if (open) { FB[P] = S[static_cast<size_t>(ramp6(v * 6)) + 1]; glowing.push_back({p, FB[P]}); }
-			else FB[P] = v > .9 && ((X + Y) & 1) ? S[1] : Ink0;
-			ZB[P] = static_cast<float>(d);
+			const double y = ((x + z) * 12 - Y - .5 - cyp) / KY, zz = depth(x, y, z);
+			const size_t P = static_cast<size_t>(Y * VW + X);
+			if (ZB[P] < zz - .07) continue;
+			ZB[P] = static_cast<float>(zz + 2.4);
+			const double a = y / .5, b = (u + W) / .612, k = std::min(a, b), in = k * .612;
+			const bool floor_ = a < b;
+			const double line = floor_ ? std::fabs(std::fmod(in * 3.2, 1.) - .5) : std::fabs(std::fmod((y - k * .5) * 4 + 8, 1.) - .5);
+			const double v = .10 + in * .62 + (floor_ ? .10 : 0) + .09 * std::sin(in * 9 - t * 2.4 + u * 5) + .05 * std::sin(y * 11 + t * 1.7) - (line > .42 ? .12 : 0) + dither(X + cxp, Y + cyp) * .10;
+			const double lit_ = v * (.25 + .75 * open);
+			FB[P] = lit_ < .1 ? Ink0 : S[static_cast<size_t>(clampi(fl(lit_ * 6.4), 0, 5))];
+			if (lit_ > .5) glowing.push_back({static_cast<int>(P), FB[P]});
 		}
+	}
+	// Fløyene svinger innover
+	const double c = std::cos(open * 1.5), s = std::sin(open * 1.5);
+	auto dot = [&](double u, double in, double y, u32 col, double pull = 0)
+	{
+		const double x = d.fx ? wx - in : side + u, z = d.fx ? side + u : wz - in;
+		const int X = fl((x - z) * 24) - cxp, Y = fl((x + z) * 12 - y * KY) - cyp;
+		if (X < 0 || Y < 0 || X >= VW || Y >= VH) return;
+		const size_t P = static_cast<size_t>(Y * VW + X);
+		const double zz = depth(x, y, z) - pull;
+		if (zz < ZB[P]) { ZB[P] = static_cast<float>(zz); FB[P] = col; }
+	};
+	const int dark_ = chains > 0 ? 1 : 0;
+	for (const int sd : {-1, 1})
+		for (double r = .008; r < W; r += .017)
+		{
+			const double u0 = W - r, h = top(u0);
+			for (double y = .01; y < h; y += .024)
+			{
+				const bool band = std::fabs(y - .32) < .065 || std::fabs(y - 1.2) < .065, stud = band && std::fabs(std::fmod(r, .19) - .095) < .022;
+				const double plank = std::fmod(r, .19);
+				int n = 3 + (std::sin(r * 91) > .4) - (plank < .02) * 2 - dark_ - (h - y < .05) - (s > .5);
+				if (std::sin(y * 23 + std::floor(r / .19) * 7) > .82) n--;
+				u32 col = Wood[static_cast<size_t>(clampi(n, 0, static_cast<int>(Wood.size()) - 1))];
+				if (band) col = stud ? Iron[6] : Iron[static_cast<size_t>(3 - dark_ + (std::fmod(y + .015, .13) > .11))];
+				if (std::fabs(hyp(r - W + .11, y - .80) - .055) < .017) col = Gold[4];
+				dot(sd * (W - r * c), .05 + r * s, y, col);
+			}
+		}
+	if (chains <= 0) return;
+	// To lenker i kryss og en hengelås. Når de løsner, faller de ned.
+	const double drop = (1 - chains) * (1 - chains) * 2.2;
+	for (const int sd : {-1, 1})
+		for (double k = 0; k <= 1; k += .008)
+		{
+			const double u = sd * lerp(-.60, .60, k), y = lerp(1.62, .34, k) - .10 * std::sin(k * Tau / 2) - drop;
+			if (y < .03) continue;
+			const int link = fl(k * 17);
+			const double wide = link % 2 ? .012 : .034;
+			for (const double e : {-wide, 0., wide}) dot(u + e * .5, -.07, y + e, (link % 2 == 0 && e == 0) ? Ink0 : Steel[static_cast<size_t>(e > 0 ? 6 : link % 2 ? 5 : 4)], .10);
+			dot(u, -.06, y - wide - .035, Ink0, .09);
+		}
+	static const char* Lock[] = {"...#####...", "..#bbbbb#..", ".#bb###bb#.", ".#b#...#b#.", ".#b#...#b#.", "###########", "#cddddddea#", "#cdd###dea#", "#cd#####ea#", "#cdd###dea#", "#cddd#ddea#", "#cddd#ddea#", "#caaaaaaaa#", "###########"};
+	int X, Y;
+	project(d.fx ? wx + .1 : side, .98 - drop, d.fx ? side : wz + .1, X, Y);
+	const double zz = depth(d.fx ? wx + .1 : side, .9, d.fx ? side : wz + .1) - .3;
+	if (.98 - drop > .2)
+		for (int b = 0; b < 14; b++)
+			for (int a = 0; a < 11; a++)
+			{
+				const char k = Lock[b][a];
+				if (k != '.') pxz(X - 5 + a, Y - 7 + b, k == '#' ? Ink0 : k == 'b' ? Steel[5] : Gold[k == 'a' ? 2 : k == 'c' ? 6 : k == 'd' ? 4 : 3], zz);
+			}
+}
+
+void Renderer::still(const Sheet& S, int fi, int X, int Y, bool dark_)
+{
+	const Frame& f = S.f[static_cast<size_t>(fi)];
+	const int keepRemap = REMAP;
+	const double keepAmb = AMB;
+	std::vector<Light> L = {{1.5, 2.4, 1.2, .62, 7, false}};
+	REMAP = -1; AMB = .2;
+	std::swap(L, lights);
+	table(0, 1, 0, 1);
+	std::swap(L, lights);
+	AMB = keepAmb;
+	for (int b = 0; b < f.h; b++)
+		for (int a = 0; a < f.w; a++)
+		{
+			const size_t q = static_cast<size_t>((f.y + b) * S.W + f.x + a);
+			const int m = S.r[q];
+			if (m != 255) px(X + f.ox + a, Y + f.oy + b, m == 250 ? Ink0 : dark_ ? 0xff241a24u : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]));
+		}
+	REMAP = keepRemap;
 }
 
 void Renderer::glow(double x, double y, double z, int r, u32 c)
@@ -618,21 +729,27 @@ void Renderer::water(double wy, double t)
 	}
 }
 
-/** Demper rommet jevnt. Lyskildene i etasjen beholder styrken, så tente lys synes godt. */
-void Renderer::dark()
+/** Hvor mørk en piksel skal bli, i åttedeler. Lyskildene i etasjen beholder styrken, så tente lys synes godt. */
+int Renderer::gloom(int X, int Y) const
 {
 	const int K[] = {5, 6, 6, 7};
-	for (int Y = 0; Y < VH; Y++)
-		for (int X = 0; X < VW; X++)
-		{
-			const int wx = X + cxp - WX, wy = Y + cyp - WY;
-			const double L = wy >= 0 && wy < WHt && wx >= 0 && wx < WW ? WL[static_cast<size_t>(wy) * static_cast<size_t>(WW) + static_cast<size_t>(wx)] / 255. : 0;
-			const int f = fl(L * 7 + dither(X + cxp, Y + cyp) * .9 + .45);
-			if (f < 4) scaleAt(static_cast<size_t>(Y * VW + X), K[std::max(0, f)]);
-		}
+	const int wx = X + cxp - WX, wy = Y + cyp - WY;
+	const double L = wy >= 0 && wy < WHt && wx >= 0 && wx < WW ? WL[static_cast<size_t>(wy) * static_cast<size_t>(WW) + static_cast<size_t>(wx)] / 255. : 0;
+	const int f = fl(L * 7 + dither(X + cxp, Y + cyp) * .9 + .45);
+	return f < 4 ? K[std::max(0, f)] : 8;
 }
 
-void Renderer::dim(int k) { for (size_t p = 0; p < FB.size(); p++) scaleAt(p, k); }
+void Renderer::dark()
+{
+	for (auto& q : under) q.second = scaled(q.second, gloom(static_cast<int>(q.first) % VW, static_cast<int>(q.first) / VW));
+	for (int Y = 0; Y < VH; Y++) for (int X = 0; X < VW; X++) if (const int k = gloom(X, Y); k < 8) scaleAt(static_cast<size_t>(Y * VW + X), k);
+}
+
+void Renderer::dim(int k)
+{
+	for (auto& q : under) q.second = scaled(q.second, k);
+	for (size_t p = 0; p < FB.size(); p++) scaleAt(p, k);
+}
 
 void Renderer::eyes()
 {
