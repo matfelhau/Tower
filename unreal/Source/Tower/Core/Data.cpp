@@ -39,13 +39,12 @@ const FoeDef& foeDef(Foe f)
 
 const ThemeDef& themeDef(Theme t)
 {
-	using R = RoomType;
 	static const ThemeDef D[] = {
-		{"krypt", "The Bone Crypt", static_cast<int>(Rule::Gjenreis), {Goal::Sjeler, Goal::Nokkel}, {R::Hall, R::Rund, R::Soyler, R::Kors}, {{Foe::Skjelett, 4}, {Foe::Bueskytter, 1.5}, {Foe::Gast, 2.2}, {Foe::Vakt, 1.4}}, false, hexColor("#ff9040"), hexColor("#e0b48c")},
-		{"druknet", "The Drowned Hall", static_cast<int>(Rule::Tidevann), {Goal::Lys, Goal::Sjeler, Goal::Nokkel}, {R::Hall, R::Brygge, R::Basseng, R::Rund}, {{Foe::Druknet, 3}, {Foe::Gast, 2}, {Foe::Bueskytter, 1.2}, {Foe::Kaller, .8}}, false, hexColor("#c9ff7d"), hexColor("#b8ffe0")},
-		{"kapell", "The Unlit Chapel", static_cast<int>(Rule::Morke), {Goal::Lys}, {R::Hall, R::Soyler, R::Kors, R::Skip}, {{Foe::Gjenferd, 3}, {Foe::Skjelett, 1.5}, {Foe::Skalle, 1.6}, {Foe::Kaller, 1.3}}, false, hexColor("#ffc85a"), hexColor("#c8c4ff")},
-		{"galleri", "The Shattered Gallery", static_cast<int>(Rule::Speil), {Goal::Nokkel, Goal::Sjeler}, {R::Rund, R::Basseng, R::Hall, R::Kors}, {{Foe::Gjenferd, 2}, {Foe::Bueskytter, 2}, {Foe::Skjelett, 1.5}, {Foe::Skalle, 1.2}, {Foe::Vakt, 1.4}}, false, hexColor("#7ff5e2"), hexColor("#ffffff")},
-		{"klokke", "The Bell Chamber", -1, {Goal::Boss}, {R::Arena}, {{Foe::Skjelett, 1}}, true, hexColor("#ff4326"), hexColor("#ff8860")}};
+		{"krypt", "The Bone Crypt", static_cast<int>(Rule::Gjenreis), {Goal::Sjeler, Goal::Nokkel}, {{Foe::Skjelett, 4}, {Foe::Bueskytter, 1.5}, {Foe::Gast, 2.2}, {Foe::Vakt, 1.4}}, false, hexColor("#ff9040"), hexColor("#e0b48c")},
+		{"druknet", "The Drowned Hall", static_cast<int>(Rule::Tidevann), {Goal::Lys, Goal::Sjeler, Goal::Nokkel}, {{Foe::Druknet, 3}, {Foe::Gast, 2}, {Foe::Bueskytter, 1.2}, {Foe::Kaller, .8}}, false, hexColor("#c9ff7d"), hexColor("#b8ffe0")},
+		{"kapell", "The Unlit Chapel", static_cast<int>(Rule::Morke), {Goal::Lys}, {{Foe::Gjenferd, 3}, {Foe::Skjelett, 1.5}, {Foe::Skalle, 1.6}, {Foe::Kaller, 1.3}}, false, hexColor("#ffc85a"), hexColor("#c8c4ff")},
+		{"galleri", "The Shattered Gallery", static_cast<int>(Rule::Speil), {Goal::Nokkel, Goal::Sjeler}, {{Foe::Gjenferd, 2}, {Foe::Bueskytter, 2}, {Foe::Skjelett, 1.5}, {Foe::Skalle, 1.2}, {Foe::Vakt, 1.4}}, false, hexColor("#7ff5e2"), hexColor("#ffffff")},
+		{"klokke", "The Bell Chamber", -1, {Goal::Boss}, {{Foe::Skjelett, 1}}, true, hexColor("#ff4326"), hexColor("#ff8860")}};
 	return D[static_cast<int>(t)];
 }
 
@@ -64,9 +63,6 @@ const char* goalText(Goal g)
 	static const char* D[] = {"Collect the souls", "Take the key from the Warden", "Light the candles", "Defeat the Bell Ringer"};
 	return D[static_cast<int>(g)];
 }
-
-
-int roomGrade(RoomType r) { return r == RoomType::Hall || r == RoomType::Rund || r == RoomType::Kors || r == RoomType::Arena ? 0 : 1; }
 
 const std::vector<DoorDef>& doorDefs()
 {

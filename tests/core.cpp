@@ -7,6 +7,7 @@
 //   core listen <klasse> <dør> <fil.wav>  lagrer lyden av halvannet minutt med boten
 //   core input          går gjennom menyer, pause og død med tastetrykk
 #include "TowerCore.h"
+#include <set>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -42,7 +43,18 @@ static void raw(const Renderer& r, const std::string& p)
 /** Bygger tusenvis av etasjer og sjekker at alt kan nås, og at utgangen er en dør i en vegg. */
 static int gen()
 {
-	int bad = 0, n = 0, elsewhere = 0;
+	int bad = 0, n = 0, elsewhere = 0, alike = 0, blocked = 0, poor = 0, loud = 0, moved = 0;
+	const std::vector<RoomDef>& defs = roomDefs();
+	std::vector<std::set<int>> sets(defs.size()), turns(defs.size());
+	for (const RoomDef& d : defs)
+	{
+		// Kartene: odde mål, gulv i enden av midtradene, og minst tre møbleringer (sjefen har én)
+		const size_t H = d.map.size(), W = std::string(d.map[0]).size();
+		bool ok = H % 2 && W % 2 && H <= (d.theme == Theme::Klokke ? 23 : 15) && W <= (d.theme == Theme::Klokke ? 23 : 15) && (d.theme == Theme::Klokke || d.sets.size() >= 3);
+		for (const char* row : d.map) ok &= std::string(row).size() == W && std::string(row).find_first_not_of(" .Fabcdefgh") == std::string::npos;
+		ok = ok && d.map[0][W / 2] != ' ' && d.map[H - 1][W / 2] != ' ' && d.map[H / 2][0] != ' ' && d.map[H / 2][W - 1] != ' ';
+		if (!ok) { std::printf("      kartet til %s er feil\n", d.name); bad++; }
+	}
 	auto check = [&](const FloorSpec& sp)
 	{
 		Floor f = buildFloor(sp);
@@ -52,11 +64,30 @@ static int gen()
 		if (!f.theme().boss) { ok &= f.doors.size() == 1 && d[static_cast<size_t>(f.gate)] > 6; elsewhere += f.gate_().room == f.start_().room; }
 		for (const FoeSpawn& q : f.foes) ok &= f.cells[static_cast<size_t>(q.cell)].isFree();
 		for (const int q : f.lights) ok &= d[static_cast<size_t>(q)] >= 0;
+		for (const Pot& q : f.pots) { const int k = at(rnd(q.x), rnd(q.z)); ok &= k >= 0 && f.cells[static_cast<size_t>(k)].used; }
+		blocked += f.blocked;
+		const Floor again = buildFloor(sp);
+		moved += again.start != f.start || again.gate != f.gate || again.foes.size() != f.foes.size() || again.fixtures.size() != f.fixtures.size() || again.pots.size() != f.pots.size();
+		int jobs = 0;
+		for (const Room& m : f.rooms)
+		{
+			sets[static_cast<size_t>(m.def)].insert(m.set); turns[static_cast<size_t>(m.def)].insert(m.turn); jobs |= m.job;
+			for (const int q : m.links) alike += f.rooms[static_cast<size_t>(q)].def == m.def;
+			int foes = 0, chests = 0;
+			for (const FoeSpawn& q : f.foes) foes += f.cells[static_cast<size_t>(q.cell)].room == m.id;
+			for (const Pot& q : f.pots) { const int k = at(rnd(q.x), rnd(q.z)); chests += q.kind > 2 && k >= 0 && f.cells[static_cast<size_t>(k)].room == m.id; }
+			if (m.job == JobTreasure) poor += chests < 1;
+			if (m.job == JobRest) loud += foes > 0;
+		}
+		if (!f.theme().boss && f.rooms.size() >= 5) ok &= jobs == (JobStart | JobFight | JobTreasure | JobRest | JobGoal);
 		bad += !ok; n++;
 	};
 	for (u32 s = 1; s <= 250; s++) for (const DoorDef& d : doorDefs()) for (const FloorSpec& sp : planDoor(d, s * 31)) check(sp);
+	for (size_t k = 0; k < defs.size(); k++)
+		if (sets[k].size() != defs[k].sets.size() || turns[k].size() != (defs[k].turn ? 8u : 2u)) { std::printf("      %s: %zu av %zu møbleringer og %zu retninger brukt\n", defs[k].name, sets[k].size(), defs[k].sets.size(), turns[k].size()); bad++; }
 	std::printf("%d etasjer, %d feil, %d med utgangen i startrommet\n", n, bad, elsewhere);
-	return bad;
+	std::printf("      %d like rom ved siden av hverandre, %d avstengte møbleringer, %d skattrom uten kiste, %d rolige rom med fiender, %d ulike av samme frø\n", alike, blocked, poor, loud, moved);
+	return bad + alike + blocked + poor + loud + moved;
 }
 
 static Run labRun(Cls c, Theme t, Goal g, int rule, u32 seed)
