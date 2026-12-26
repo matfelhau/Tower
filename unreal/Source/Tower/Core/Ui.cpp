@@ -347,6 +347,7 @@ void Game::hud()
 	U.rect(M, y + 25, w, 4, hexColor("#33262e"));
 	U.rect(M, y + 25, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
 	abilities();
+	hordeSign();
 
 	const int mw = small ? 124 : 176, mh = small ? 78 : 108, mx = W - M - mw;
 	U.rect(mx - 3, M - 3, mw + 6, mh + 6, Line); U.rect(mx - 2, M - 2, mw + 4, mh + 4, Rust); U.rect(mx, M, mw, mh, Deep);
