@@ -36,6 +36,7 @@ std::string Save::write() const
 		for (int i = 0; i < TalentCount; i++) if (T.has(i)) o << "talent=" << T.price(i) << " " << who << " " << talentDefs(static_cast<Cls>(c))[static_cast<size_t>(i)].id << "\n";
 		for (int i = 0; i < SlotCount; i++) if (T.slots[static_cast<size_t>(i)] >= 0) o << "slot=" << i << " " << who << " " << abilityDef(static_cast<Ability>(T.slots[static_cast<size_t>(i)])).talent << "\n";
 	}
+	o << gear.write();
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
 	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
 	if (hasGhost) o << "ghost=" << ghostDepth << " " << static_cast<int>(ghostCls) << "\n";
@@ -106,6 +107,7 @@ void Save::read(const std::string& s)
 			}
 			if (!known) foreign.push_back(l);
 		}
+		else if (k == "gear" || k == "wear" || k == "nextgear") { if (!gear.read(k, n, rest)) foreign.push_back(l); }
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 9999); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
 		else if (k == "ghostdoor") ghostDoor = n;
 		else if (k == "cleared") { if (!done(rest)) cleared.push_back(rest); }
@@ -144,6 +146,7 @@ void Game::record(bool w)
 {
 	Stats& s = save.stats;
 	bank();
+	save.gear.settle(counts() && (w || run.endless), run.wore); // i tårnet uten topp mister man ikke gear
 	if (!counts()) { saveDirty = true; return; }
 	keep();
 	s.runs++; s.wins += w;
@@ -208,6 +211,7 @@ void Game::layout()
 void Game::press(int id)
 {
 	auto go = [&](Mode m) { mode = m; focus = 0; };
+	if (id < 0) { gearPress(id); return; }
 	if (id >= FirstSkill) { if (mayLearn()) learn(id - FirstSkill); else audio.play(Sfx::Locked, .7); return; }
 	if (id >= FirstEcho) { gain(offers[static_cast<size_t>(id - FirstEcho)]); mode = Mode::Play; buttons.clear(); climb(); return; }
 	audio.play(Sfx::Click);
@@ -244,7 +248,7 @@ void Game::press(int id)
 	case Resume: pause(false); break;
 	case ToMenu:
 		// En runde som forlates, teller ikke som runde, men det som er gjort, blir med i statistikken
-		if (mode == Mode::Pause && !run.lab) { bank(); keep(); saveDirty = true; }
+		if (mode == Mode::Pause && !run.lab) { bank(); keep(); save.gear.settle(counts(), run.wore); saveDirty = true; }
 		if (F.spec.hub) showMenu(); else enterHub();
 		break;
 	case Again: again(); break;
@@ -362,6 +366,7 @@ void Game::hud()
 	U.rect(M, y + 25, w, 4, hexColor("#33262e"));
 	U.rect(M, y + 25, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
 	abilities();
+	dropSigns();
 	hordeSign();
 	int sy = M, taken_ = 0; // hvor langt inn teksten øverst til venstre går
 	if (run.endless)
@@ -513,6 +518,7 @@ void Game::ui(double dt)
 		center(cx, cy - 96, won ? (F.spec.boss == Foe::Klokkeren ? "The bell is silent" : "The way is open") : "You died", Bright, 4, true);
 		center(cx, cy - 38, won ? (opened.empty() ? "For a moment you see the morning." : "A new door has opened: " + opened) : "Slain by " + cause + " on floor " + std::to_string(run.i + 1), Text);
 		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time) + (run.souls ? ",  " + std::to_string(run.souls) + " souls gathered" : ""), run.souls ? Teal : Dim);
+		if (run.found) center(cx, cy + 6, std::to_string(run.found) + (run.found == 1 ? " piece" : " pieces") + " of gear " + (won ? "brought home" : "lost in the tower"), won ? Gold : Dim);
 	}
 	if (mode == Mode::Ask) ask();
 	else if (mode == Mode::Echoes) echoScreen();

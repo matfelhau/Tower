@@ -124,6 +124,56 @@ struct Talents
 private:
 	std::array<int, TalentCount> paid{}; std::array<int, static_cast<size_t>(Stat::Count)> sum{};
 };
+
+// ---------------------------------------------------------------- gear (Gear.cpp)
+/** Alle plassene på kroppen, også de som åpnes i senere utgaver. Lagringen bruker id-ene i spotDef, ikke tallene. */
+enum class GearSpot { Weapon, Head, Neck, Shoulders, Cloak, Chest, Belt, Legs, Feet, Wrists, Hands, Ring1, Ring2, Ring3, Ring4, Trinket1, Trinket2, Pet };
+constexpr int SpotCount = 18, HeroCount = 3, StatCount = static_cast<int>(Stat::Count);
+/** Slaget av gjenstand som passer på en plass. */
+enum class Wear { Weapon, Head, Neck, Shoulders, Cloak, Chest, Belt, Legs, Feet, Wrists, Hands, Ring, Trinket, Pet };
+struct SpotDef { const char* id; const char* name; Wear wear; bool open; };
+const SpotDef& spotDef(GearSpot s);
+enum class Rarity { Common, Rare, Epic, Legendary };
+struct RarityDef { const char* id; const char* name; const char* icon; u32 color; int lines; };
+const RarityDef& rarityDef(Rarity r);
+/** Det en gjenstand er. hero er -1 når alle kan bruke den. For våpen er id også våpentypen. */
+struct BaseDef { const char* id; const char* name; Wear wear; int hero; const char* icon; /** Eget navn når den er rare, fordi tegningen er en annen ting. */ const char* rare = nullptr; };
+const std::vector<BaseDef>& baseDefs();
+/** En egenskap gear kan ha. text har %d der tallet står. wears er plassene den kan komme på, og least den laveste sjeldenheten. */
+struct PowerDef { const char* id; Stat stat; const char* text; const char* before; const char* after; int lo, hi; Rarity least; std::vector<Wear> wears; };
+const std::vector<PowerDef>& powerDefs();
+struct Item
+{
+	int id = 0, base = 0; Rarity rarity = Rarity::Common; /** Plass i powerDefs() og mengde. Den første gir navnet. */ std::vector<std::pair<int, int>> powers;
+	/** Funnet i runden som pågår, og ikke trygt ennå. */ bool loose = false; /** Det en nyere utgave har skrevet på gjenstanden. */ std::string extra;
+	const BaseDef& def() const { return baseDefs()[static_cast<size_t>(base)]; }
+	std::string name() const; std::string icon() const; int stat(Stat s) const;
+};
+/** Alt gear, felles for heltene. Hver gjenstand finnes ett sted, og heltene låner den. */
+struct Gear
+{
+	using Worn = std::array<std::array<int, SpotCount>, HeroCount>;
+	std::vector<Item> items; int next = 1; /** Id-en til det hver helt har på, 0 er tomt. */ Worn worn{};
+	const Item* find(int id) const;
+	int on(Cls c, GearSpot s) const { return worn[static_cast<size_t>(c)][static_cast<size_t>(s)]; }
+	/** Hvem som har den på, og hvor. */ bool wearer(int id, Cls& c, GearSpot& s) const;
+	static bool fits(const Item& it, Cls c, GearSpot s);
+	/** Gir gjenstanden en ny id og svarer med den. */ int add(Item it);
+	/** Tar den på. Det som var på plassen, går tilbake i sekken. */ bool wear(Cls c, GearSpot s, int id);
+	bool strip(Cls c, GearSpot s);
+	/** Runden er over: det som er funnet, blir trygt eller borte. before er det heltene hadde på da den startet. */ void settle(bool keep, const Worn& before);
+	int stat(Cls c, Stat s) const { return sum[static_cast<size_t>(c)][static_cast<size_t>(s)]; }
+	/** Den beste plassen å bytte: en tom, ellers den der man taper minst. */ GearSpot best(Cls c, const Item& it) const;
+	std::string write() const;
+	/** Leser en linje. false når utgaven ikke kjenner den. */ bool read(const std::string& k, int n, const std::string& rest);
+	void count();
+
+private:
+	std::array<std::array<int, StatCount>, HeroCount> sum{};
+};
+/** Ny gjenstand. tier er hvor langt man er kommet: 0 er den første døren. */
+Item rollItem(Rng& r, Cls hero, int tier, Rarity least = Rarity::Common);
+/** Egenskapen i ord. Et tall under 0 er det man mister. */ std::string powerText(const PowerDef& d, int n);
 struct BranchDef { const char* name; const char* text; u32 color; };
 const BranchDef& branchDef(int i);
 const char* goalText(Goal g);
@@ -462,6 +512,7 @@ struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghos
 	int version = SaveVersion; std::vector<std::string> foreign;
 	/** Ett tre per helt, felles sjeler. */
 	std::array<Talents, 3> trees;
+	Gear gear;
 	Talents& tree(Cls c) { return trees[static_cast<size_t>(c)]; }
 	const Talents& tree(Cls c) const { return trees[static_cast<size_t>(c)]; }
 	bool learn(Cls c, int i);
@@ -496,6 +547,8 @@ struct Actor
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; /** Sendt av en Echo og ikke av helten selv. */ bool echo = false; }; // kind 0 bein, 1 kule, 2 pil
 struct Soul { double x, z, t; bool key, gone; /** Fra noe som ble knust. Teller ikke mot målet. */ bool loose = false; };
+/** Gear på gulvet. Den spretter fra (fx, fz) til (x, z) mens t er under Fly. */
+struct Drop { static constexpr double Fly = .45; double x, z, fx, fz; Item it; double t = 0; };
 struct Candle { double x, z, h, v; bool on; };
 struct Ring { double x, z, r; bool gone; };
 struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
@@ -528,6 +581,7 @@ enum class Gift { One, Three, Bargain };
 struct Fuse { double x, z, t; };
 struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; /** Rørt av utviklerpanelet. */ bool dev = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan;
 	/** Runden gir en Echo etter hver etasje. */ bool echoes = false; /** Hvor mange ganger hver er valgt. Resten teller mot neste gang de virker. */ std::array<int, EchoCount> echo{}; int marrow = 0, grown = 0, tolls = 0, raised = 0;
+	/** Det heltene hadde på da runden startet, og hvor mye gear som ble funnet. */ Gear::Worn wore{}; int found = 0;
 	/** The Endless Stair: rekorden da runden startet, det hardeste treffet, og forbannelsene man har tatt. */ bool endless = false; int best = 0, top = 0; std::array<int, CurseCount> curse{};
 	int level(Echo e) const { return echo[static_cast<size_t>(e)]; }
 	int cursed(Curse c) const { return curse[static_cast<size_t>(c)]; }
@@ -545,7 +599,7 @@ public:
 	bool quit = false, saveDirty = false; /** Settes av laget rundt: om spillet dekker skjermen. flipFull ber om et bytte. */ bool full = false, flipFull = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
 	/** Dørene og portene i F.bars. */ std::vector<Latch> latches; /** Robotspilleren drar bare i spakene til portene, med mindre denne er sann. */ bool botOpens = false;
 	Horde horde;
-	/** Et skudd kan sende nye mens listen gås gjennom, så plassene må stå fast. */ std::deque<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
+	/** Et skudd kan sende nye mens listen gås gjennom, så plassene må stå fast. */ std::deque<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; std::vector<Drop> drops; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
 	void resize(int screenW, int screenH);
@@ -665,6 +719,12 @@ private:
 	void drawBars();
 	void drawInmates();
 	void murmurs();
+	// Gear på gulvet (Loot.cpp)
+	/** Egne tilfeldigheter, så kampen er lik enten det faller gear eller ikke. */
+	Rng luck{7}; /** Plassen i drops til det helten står ved. */ int atDrop = -1;
+	/** Det helten nettopp fikk. */ struct Gain { Item it; double t = 0; }; std::vector<Gain> gains;
+	int tier() const { return run.endless ? 1 + run.i / 5 : std::max(0, run.door) + run.loop; }
+	void drop(double x, double z, Rarity least = Rarity::Common); void take(Item it); void loot(double dt); void drawDropFloor(); void drawDrops(); void dropSigns();
 	// The Horde (Horde.cpp)
 	void hordes(double dt); void bolt(bool shut); void thinned(const Actor& f); bool queued(const Actor& f) const; void drawHorde(); void drawGlow(); void hordeSign();
 	/** Sjefens entré (Entrance.cpp). arriveT er tiden i entréen: under 0 venter den, og ved slutten er den over. */
@@ -745,7 +805,8 @@ private:
 	/** Fiender innenfor r, og foran helten hvis half er mindre enn Pi. */
 	std::vector<size_t> around(const Player& h, double r, double half = 9) const;
 	void extras(Player& h, bool third);
-	int stat(const Player& h, Stat s) const { return h.guest ? 0 : save.tree(h.cls).stat(s); } // fangene har ingen talenter
+	int stat(const Player& h, Stat s) const { return h.guest ? 0 : worth(h.cls, s); }
+	/** Talenter og gear sammen, med tak der for mye ville gjort helten udødelig. */ int worth(Cls c, Stat s) const; // fangene har ingen talenter
 	bool skill(const Player& h, Stat s) const { return stat(h, s) > 0; }
 	bool chance(int percent) { return percent > 0 && rand() * 100 < percent; }
 	double reach(const Player& h) const { return 1 + stat(h, Stat::Reach) / 100. + (h.guest ? 0 : std::min(.6, run.grown * .05)); }
@@ -808,7 +869,11 @@ private:
 	int para(int x, int y, int w, const std::string& s, u32 c, int step);
 	void right(int x, int y, const std::string& s, u32 c, int scale = 1);
 	void middle(int x, int y, const std::string& s, u32 c, int scale = 1);
-	void character();
+	// Helten, det hen har på og sekken (Wardrobe.cpp)
+	void character(); /** Id-ene i sekken: det helten kan bruke først, og så det nyeste. */ std::vector<int> bag() const; void mark(int id); void equip(); void gearPress(int id);
+	/** Linjene som blir bedre eller dårligere om it byttes mot old. */ static std::vector<std::pair<int, int>> compare(const Item& it, const Item* old);
+	void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge); void totals(int x, int y, int w, int step);
+	/** Gjenstanden som er valgt, plassen den byttes inn på, og siden i sekken. */ int gearId = 0, bagPage = 0; GearSpot into = GearSpot::Weapon;
 	void talents();
 	void journal(); void bestiary(); void foePage(); void foundEchoes(); void places(); void turn(int by); void choose(int i); bool met(int i) const; int counted(const std::string& what) const; void statRow(int x, int y, int w, const std::string& what, const std::string& n, int row, u32 c);
 	void mapTab();
