@@ -1674,6 +1674,7 @@ void Game::draw(double dt)
 			if (!n) R.heroEnd(h.x, h.y + (h.dash > 0 ? .12 : 0), h.z);
 		}
 	}
+	if (!menu) { lightUp(); R.shine(); } // før flammer og skudd, for de lyser selv
 	for (size_t i = 0; i < R.flames.size(); i++) { const Flame& f = R.flames[i]; R.flame(f.x, f.y, f.z, f.s, t, static_cast<double>(i)); }
 	for (const Candle& l : candles) if (l.on || l.v > .15) R.flame(l.x, l.h + .86, l.z, l.on ? 1.6 : .4 + l.v, t, l.x);
 	if (F.spec.hub && !menu) { const Cell& a = F.cells[static_cast<size_t>(F.altar)]; R.flame(a.i, 1.02, a.j, 2.4, t, 3, "soul"); if (spark() < dt * 7) { const double u = spark() - .5, v = spark() - .5; bits.push_back({a.i + u * .7, 1.1, a.j + v * .7, 0, 1.1, 0, 1.3, hexColor("#6af0d0"), 1.2, true}); } }
