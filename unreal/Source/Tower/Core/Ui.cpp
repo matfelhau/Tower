@@ -151,7 +151,7 @@ void Save::read(const std::string& s)
 		else foreign.push_back(l);
 	}
 	souls = bounded(static_cast<long long>(souls) + back);
-	gear.finish();
+	gear.finish(); counted();
 	for (const auto& q : worn) { std::istringstream w(q.second.substr(5)); int id; std::string rest; w >> id; std::getline(w >> std::ws, rest); if (!gear.read("wear", q.first, rest)) foreign.push_back(q.second); }
 	// Lagringer fra før dørene fantes: en seier teller som at tårnet er klart
 	if (stats.wins > 0 && cleared.empty()) cleared = {"steps", "bell"};
