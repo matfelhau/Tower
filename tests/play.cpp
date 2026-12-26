@@ -6,7 +6,7 @@
 //   play bilder <mappe>   lagrer bilder (PPM) av menyer og spill i flere skjermstørrelser
 // En kjent feil merkes med kjent(saksnummer, ...). Den stopper ikke kjøringen, men sier fra når feilen er rettet, så merket kan fjernes.
 #include "Dev.h"
-#include "TowerCore.h"
+#include "Ui.h"
 #include <cstdio>
 #include <ctime>
 #include <functional>
@@ -1517,12 +1517,51 @@ static void gear()
 		}
 		expect(make("helm", Rarity::Epic, {}).kind() == "Epic helm" && make("sword", Rarity::Rare, {}).kind() == "Rare axe", "det står hva slags ting det er");
 		{
+			// Pilen på rutene i sekken lover aldri for mye
+			Gear W; auto put2 = [&](GearSpot s, Item it) { W.wear(Cls::Wizard, s, W.add(std::move(it))); };
+			expect(W.better(Cls::Wizard, make("hat", Rarity::Common, {{"crit", 2}})) && !W.better(Cls::Wizard, make("helm", Rarity::Common, {{"crit", 2}})), "pil på det helten kan bruke, ikke på det andre");
+			put2(GearSpot::Head, make("hat", Rarity::Rare, {{"crit", 2}, {"armor", 2}}));
+			expect(W.better(Cls::Wizard, make("hat", Rarity::Rare, {{"crit", 3}, {"armor", 2}})) && !W.better(Cls::Wizard, make("hat", Rarity::Rare, {{"crit", 3}})) && !W.better(Cls::Wizard, make("hat", Rarity::Rare, {{"crit", 2}, {"armor", 2}})), "bare når noe blir bedre og ingenting dårligere");
+		}
+		{
 			// Ting fra de første etasjene er svakere enn ting høyt oppe, og ingen er over taket alene
 			Rng r(5); int low = 0, high = 0; bool over = false;
 			for (int i = 0; i < 4000; i++) for (const int tier : {0, 8}) for (const auto& p : rollItem(r, Cls::Warrior, tier, Rarity::Epic).powers) { const PowerDef& d = powerDefs()[static_cast<size_t>(p.first)]; over = over || p.second > d.cap || p.second < 1; if (d.stat == Stat::Reach) (tier ? high : low) += p.second; }
 			expect(!over && high > low * 5 / 4, "ting høyt oppe er sterkere: " + std::to_string(low) + " mot " + std::to_string(high));
 		}
 		expect(q.g.worth(Cls::Wizard, Stat::Haste) == 0, "bare helten som har det på, får det");
+	}
+	{
+		// The Vault: hyllene fylles med samlingen, og ved disken kan man kle på alle heltene
+		auto props = [](int pieces, bool legend) { std::string l; for (const Fixture& x : buildHub(pieces, legend).fixtures) l += std::string(x.prop) + " "; return l; };
+		expect(props(0, false) == props(9, false) && props(9, false) != props(10, false) && props(10, false) == props(39, false) && props(39, false) != props(40, false) && props(40, false) != props(40, true), "hyllene er tomme, halvfulle eller fulle");
+		for (const int n : {0, 20, 60})
+		{
+			const Floor h = buildHub(n, n > 40); const std::vector<int> way = flood(h.cells, h.start); size_t lost = 0;
+			for (const Cell& c : h.cells) if (c.used && c.isFree() && c.room == 3 && way[static_cast<size_t>(at(c.i, c.j))] < 0) lost++;
+			expect(!lost, "helten kommer til hver ledige rute i The Vault");
+		}
+		Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; Gear& G = q.g.save.gear;
+		const int stout = G.add(make("ring", Rarity::Common, {{"hearts", 1}})), hat = G.add(make("hat", Rarity::Rare, {{"crit", 2}})); G.wear(Cls::Warrior, GearSpot::Ring1, stout);
+		q.g.enterHub(); q.wait(.5); const int max = q.g.p.max; const Cell& desk = q.g.F.cells[static_cast<size_t>(q.g.F.desk)]; q.g.p.x = desk.i; q.g.p.z = desk.j + 1.3; q.wait(1);
+		q.key("E"); q.wait(.1); expect(q.g.mode == Mode::Character && q.g.vault && q.g.shown() == Cls::Warrior, "E ved disken åpner lageret");
+		for (const auto& z : {std::pair<int, int>{1920, 1080}, {1280, 720}})
+		{
+			Play w; w.g.save = q.g.save; w.g.resize(z.first, z.second); w.g.enterHub(); w.wait(.5); const Cell& at_ = w.g.F.cells[static_cast<size_t>(w.g.F.desk)];
+			bool over_ = true; for (const auto& o : {std::pair<double, double>{-1.2, 1.4}, {-.7, 1.5}, {0, 1.3}, {.8, 1.5}}) { w.g.p.x = at_.i + o.first; w.g.p.z = at_.j + o.second; w.wait(4); int X, Y; w.g.R.project(at_.i, 0, at_.j - .35, X, Y); const int x = rnd((X - w.g.R.subX) * w.g.pixelScale / w.g.textScale); over_ &= w.g.signBox[2] > 0 && w.g.signBox[0] - 8 < x && w.g.signBox[0] + w.g.signBox[2] + 8 > x; }
+			expect(over_, "skiltet står over disken i " + std::to_string(z.first));
+			w.key("E"); w.g.press(HeroAfter); w.g.gearId = stout; w.g.into = GearSpot::Ring1; std::vector<std::array<int, 4>> notes; w.g.U.notes = &notes; w.g.tick(1 / 60., Input()); w.g.U.notes = nullptr;
+			bool inside = true; for (const auto& n : notes) inside &= n[0] + n[2] <= w.g.pane.X + w.g.pane.W + 2; expect(inside, "teksten om hvem som har ringen på, får plass");
+		}
+		q.g.press(HeroAfter); expect(q.g.shown() == Cls::Wizard && q.g.save.cls == Cls::Warrior, "man kan se på en annen helt uten å bytte til den");
+		const std::vector<int> l = q.g.bag(); const int place = static_cast<int>(std::find(l.begin(), l.end(), hat) - l.begin()); q.wait(.1);
+		expect(q.g.pick <= FirstSpot + SpotCount, "Enter rett etter åpning bytter ikke helt"); q.g.pickPiece(q.g.pick = FirstBag + place); q.key("Enter");
+		expect(G.on(Cls::Wizard, GearSpot::Head) == hat && !G.on(Cls::Warrior, GearSpot::Head) && q.g.p.max == max, "hatten er på Wizard, og helten man spiller er som før");
+		q.g.gearId = stout; q.g.into = GearSpot::Ring1; q.g.equip();
+		expect(G.on(Cls::Wizard, GearSpot::Ring1) == stout && !G.on(Cls::Warrior, GearSpot::Ring1) && q.g.p.max == max - 1 && q.g.p.hp <= q.g.p.max, "tar en annen helt ringen, mister helten man spiller hjertet med en gang");
+		q.g.press(HeroBefore); q.g.press(HeroBefore); expect(q.g.shown() == Cls::Hunter, "og bakover rundt til den siste");
+		q.wait(.1); q.key("Escape"); expect(q.g.mode == Mode::Play && !q.g.vault && q.g.shown() == Cls::Warrior, "Esc lukker, og Character viser helten man spiller igjen");
+		q.key("C"); q.wait(.1); expect(q.g.mode == Mode::Character && !q.g.vault, "C åpner det vanlige vinduet"); bool arrows = false; for (const Button& b : q.g.buttons) arrows |= b.id == HeroAfter; expect(!arrows, "uten piler til de andre heltene");
 	}
 	{
 		// Sjefer kaller på nye fiender så lenge kampen varer. De slipper ikke gear, ellers kan man stå der og samle

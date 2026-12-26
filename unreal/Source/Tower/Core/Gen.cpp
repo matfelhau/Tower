@@ -692,7 +692,9 @@ Floor buildFloor(const FloorSpec& spec)
 	return F;
 }
 
-Floor buildHub()
+int shelved(int pieces) { return pieces < 10 ? 0 : pieces < 40 ? 1 : 2; }
+
+Floor buildHub(int pieces, bool legend)
 {
 	Floor F;
 	F.spec.hub = true; F.spec.title = "The Hearth"; F.spec.seed = 11;
@@ -709,7 +711,9 @@ Floor buildHub()
 	room(0, 0, 5, 9);    // hallen med bålet og dørene
 	room(14, 0, 4, 7);   // sjelealteret
 	room(0, 14, 4, 7);   // øvingsrommet
-	for (int s = 6; s <= 9; s++) for (int o = -1; o <= 1; o++) { put(s, o, -1); put(o, s, -1); }
+	room(28, 0, 4, 8);   // The Vault, innenfor sjelealteret
+	for (int s = 6; s <= 9; s++) for (int o = -1; o <= 1; o++) { put(s, o, -1); put(o, s, -1); put(14 + s, o, -1); }
+	for (int o = -1; o <= 1; o++) put(19, o, -1);
 	auto fix = [&](const char* n, int x, int z, bool solid = true, double ox = 0, double oz = 0) { F.fixtures.push_back({n, cell(x, z), ox, oz}); Cell& c = F.cells[static_cast<size_t>(cell(x, z))]; c.solid = c.bare = solid; return cell(x, z); };
 	F.start = cell(3, 3); F.gate = F.start; F.need = 1 << 20;
 	F.posts = {cell(4, 1), cell(1, 4)};
@@ -722,6 +726,12 @@ Floor buildHub()
 	fix("kapell_s1", 11, -3); fix("kapell_s1", 17, -3); fix("kapell_d1", 16, 3, false); fix("kapell_d1", 11, 3, false); fix("kapell_d0", 17, 2, false);
 	fix("stativ", -2, 10, true, 0, -.1); fix("stativ", 2, 10, true, 0, -.1);
 	for (const std::array<double, 3>& q : {std::array<double, 3>{-3.2, 11.2, 1}, {-3.1, 12.2, 2}, {-2.2, 16.6, 0}, {-1.5, 17, 0}, {3.2, 11.3, 2}, {3.3, 12.4, 0}, {3.1, 15.2, 1}}) F.pots.push_back({H + q[0], H + q[1], static_cast<int>(q[2])});
+	const int full = shelved(pieces); const bool half = full > 0, all = full > 1;
+	static const char *const AlongZ[] = {"hvelv0Z", "hvelv1Z", "hvelv2Z"}, *const AlongX[] = {"hvelv0X", "hvelv1X", "hvelv2X"};
+	fix(AlongZ[full], 26, -4, true, -.5, -.18); fix(AlongZ[all ? 2 : 0], 28, -4, true, -.3, -.18); fix(AlongZ[full], 30, -4, true, -.1, -.18); fix(AlongX[full], 24, -3, true, -.18, .3);
+	fix(half ? "vaapen1X" : "vaapen0X", 24, 3, false, -.46, 0); fix("teppe", 28, 1, false, 0, .35); fix(half ? "kiste1Z" : "kiste0Z", 32, -3); fix(all ? "kiste1Z" : "kiste0Z", 31, 3);
+	F.desk = fix("diskZ", 28, 0, true, 0, -.35);
+	fix(legend ? "trofe1" : "trofe0", 31, -1); fix(half ? "rustning1" : "rustning0", 32, 1); fix(all ? "rustning1" : "rustning0", 28, 4); fix("kapell_s1", 25, 2);
 	fix("krypt_d2", 3, 16, false); fix("krypt_d2", -3, 16, false);
 	Rng r(11);
 	raiseWalls(F, r);

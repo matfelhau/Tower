@@ -143,7 +143,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	clearEchoes();
 	for (Player& h : party) h.rainT = h.shieldT = h.shield = 0; // evner blir igjen i etasjen de ble brukt
 	while (heroes > 1 && party[static_cast<size_t>(heroes - 1)].guest) party[static_cast<size_t>(--heroes)] = Player(); // fangene går sin egen vei
-	F = spec.hub ? buildHub() : buildFloor(spec);
+	F = spec.hub ? buildHub(static_cast<int>(save.gear.items.size()), std::any_of(save.gear.items.begin(), save.gear.items.end(), [](const Item& q) { return q.rarity == Rarity::Legendary; })) : buildFloor(spec);
 	Rng r(spec.seed);
 	got = 0; open = false; ft = 0; tideN = 0; win = 0; laterT = 0;
 	if (realRun) saveDirty = true; // sjelene fra etasjen før er trygge selv om spillet stopper
