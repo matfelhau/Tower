@@ -10,8 +10,6 @@ namespace
 const u32 Fire0 = hexColor("#fff3c8"), Fire1 = hexColor("#ffb14d"), Fire2 = hexColor("#db5033"), BoneCol = hexColor("#e8d7ac");
 constexpr double BurnTime = 1.4, ClawTime = .26, PealTime = .45, BlastTime = .3, StepTime = 1.8, ThrallTime = 14;
 constexpr size_t MaxShots = 150, MaxScorch = 60, MaxClaws = 30, MaxDoubles = 5, MaxThralls = 6;
-const char* const Roman[] = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
-std::string roman(int n) { return n <= 10 ? Roman[n] : "x" + std::to_string(n); }
 /** Teller opp, og svarer om det var gang nummer n. */
 bool nth(int& count, int n) { if (++count < n) return false; count = 0; return true; }
 }

@@ -201,9 +201,10 @@ struct Sheet
 struct Glyph { int w = 0, adv = 0, left = 0; std::array<u16, 20> rows{}; };
 /** Et ikon til menyene i ferdige farger, side x side piksler. Alfa 0 er tomt. */
 struct Icon { int side = 0; std::vector<u32> px; };
+struct Picture { int w = 0, h = 0; std::vector<u32> px; };
 struct Assets
 {
-	std::map<std::string, Icon> icons;
+	std::map<std::string, Icon> icons; /** Bilder av stedene i journalen. */ std::map<std::string, Picture> views;
 	std::vector<std::string> matNames; std::vector<std::vector<u32>> ramps; std::map<std::string, Sheet> sheets; std::map<int, Glyph> font;
 	bool load(const u8* data, size_t size);
 	int mat(const char* n) const;
@@ -792,7 +793,7 @@ private:
 	bool tight() const { return shownW() < 846 || shownH() < 476; }
 	bool roomForLarge = false;
 	/** Knappen som er valgt nå, talentet som er valgt og det musen er over, underfanen i hver fane, og fienden i Bestiary. */
-	int pick = 0, node = 0, nodeOver = -1, foePick = 0; std::array<int, TowerTabs> page{};
+	int pick = 0, node = 0, nodeOver = -1; /** Det som er valgt på hver side i journalen, og om siden til en fiende er åpen. */ std::array<int, 3> leaf{}; bool reading = false; std::array<int, TowerTabs> page{};
 	double panX = 0, panY = 0, goalX = 0, goalY = 0, panT = 0; bool whole = false, grab = false; int grabX = 0, grabY = 0;
 	/** En fiende er våken i nærheten. */ bool danger = false;
 	struct Number { double x, y, z, t; int n; }; std::vector<Number> hits;
@@ -809,7 +810,7 @@ private:
 	void middle(int x, int y, const std::string& s, u32 c, int scale = 1);
 	void character();
 	void talents();
-	void journal();
+	void journal(); void bestiary(); void foePage(); void foundEchoes(); void places(); void turn(int by); void choose(int i); bool met(int i) const; int counted(const std::string& what) const; void statRow(int x, int y, int w, const std::string& what, const std::string& n, int row, u32 c);
 	void mapTab();
 	void records();
 	void settings();

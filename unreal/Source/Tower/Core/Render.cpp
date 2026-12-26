@@ -93,6 +93,16 @@ bool Assets::load(const u8* data, size_t size)
 		if (!r.ok) break;
 		for (size_t i = 0; i < area; i++) e.px.push_back(plane[3][i] < 128 ? 0u : 0xff000000u | static_cast<u32>(plane[2][i]) << 16 | static_cast<u32>(plane[1][i]) << 8 | plane[0][i]);
 	}
+	for (int n = r.get<u16>(); n > 0 && r.ok; n--)
+	{
+		Picture& e = views[r.name()];
+		e = Picture(); e.w = r.get<u16>(); e.h = r.get<u16>();
+		const size_t area = static_cast<size_t>(e.w) * static_cast<size_t>(e.h);
+		std::vector<u8> plane[3];
+		for (std::vector<u8>& q : plane) r.plane(q, area);
+		if (!r.ok) break;
+		for (size_t i = 0; i < area; i++) e.px.push_back(0xff000000u | static_cast<u32>(plane[2][i]) << 16 | static_cast<u32>(plane[1][i]) << 8 | plane[0][i]);
+	}
 	return r.ok;
 }
 
