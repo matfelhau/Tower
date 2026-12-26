@@ -3,7 +3,7 @@ import base64, io, json, os, re, struct, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-SHEETS = ['warrior', 'wizard', 'hunter', 'skjelett', 'vokter', 'druknet', 'bueskytter', 'gjenferd', 'klokkeren', 'gast', 'kaller', 'gravvakt', 'skalle', 'dukke', 'm_warrior', 'm_wizard', 'm_hunter', 'prisoner', 'prisonerbow', 'prisonerfri', 'false', 'jailer', 'choirmaster', 'singergold', 'singerred', 'singergreen', 'portrett', 'tex', 'props']
+SHEETS = ['warrior', 'wizard', 'hunter', 'skjelett', 'vokter', 'druknet', 'bueskytter', 'gjenferd', 'klokkeren', 'gast', 'kaller', 'gravvakt', 'skalle', 'dukke', 'm_warrior', 'm_wizard', 'm_hunter', 'prisoner', 'prisonerbow', 'prisonerfri', 'false', 'jailer', 'choirmaster', 'singergold', 'singerred', 'singergreen', 'queen', 'portrett', 'tex', 'props']
 THEMES = ['krypt', 'druknet', 'kapell', 'galleri', 'klokke']
 out = io.BytesIO()
 def w(f, *a): out.write(struct.pack('<' + f, *a))

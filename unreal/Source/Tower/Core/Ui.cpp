@@ -10,6 +10,7 @@ using namespace ink;
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
+		{"0.1.3", {"The Choirmaster: every blow lands on the beat. Silence the singers first.", "The Drowned Queen: the water rises. Find stones to stand on, or freeze it.", "Three bosses now share the top of the two hardest towers."}},
 		{"0.1.2", {"The Horde: clear a locked room fast, and win a better chest.", "Killing Spree: keep killing without a pause to grow faster and earn more souls.", "The Journal holds every enemy, Echo and place you have met.", "Fire, magic and blasts now light up the room around them."}},
 		{"0.1.1", {"The Endless Stair: a tower without a top, behind a door of its own in the Hearth.", "Nine Echoes make you stronger. Three of a kind wake something greater.", "The Bargain: take a curse, and gain two Echoes for it.", "The higher you climb, the more the dead have learned."}},
 		{"0.1.0", {"Nine abilities, three for each hero, on Q, R and F.", "Every hero has a talent tree of their own, with sixty-four talents.", "Souls spent in the old tree are yours to spend again.", "A new window for hero, talents, bestiary, map, records and settings.", "A cleaner screen in the tower, with a map of the rooms around you.", "New settings: full screen, large text, screen shake, flashes and damage numbers."}},
@@ -521,7 +522,7 @@ void Game::ui(double dt)
 	else if (mode == Mode::End)
 	{
 		R.dim(2);
-		center(cx, cy - 96, won ? (F.spec.boss == Foe::Klokkeren ? "The bell is silent" : F.spec.boss == Foe::Kormester ? "The choir is silent" : "The way is open") : "You died", Bright, 4, true);
+		center(cx, cy - 96, won ? (F.spec.boss == Foe::Klokkeren ? "The bell is silent" : F.spec.boss == Foe::Kormester ? "The choir is silent" : F.spec.boss == Foe::Dronning ? "The water is still" : "The way is open") : "You died", Bright, 4, true);
 		center(cx, cy - 38, won ? (opened.empty() ? "For a moment you see the morning." : "A new door has opened: " + opened) : "Slain by " + cause + " on floor " + std::to_string(run.i + 1), Text);
 		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time) + (run.souls ? ",  " + std::to_string(run.souls) + " souls gathered" : ""), run.souls ? Teal : Dim);
 		if (run.found) center(cx, cy + 6, std::to_string(run.found) + (run.found == 1 ? " piece" : " pieces") + " of gear " + (won ? "brought home" : "lost in the tower"), won ? Gold : Dim);

@@ -3,6 +3,7 @@
 // Kartet: rader er z (øverst er bakerst, mot tårnveggen), kolonner er x (venstre er bakerst). Odde mål, høyst 15 x 15.
 //   .     gulv
 //   mellomrom  tomrom
+//   ^     tørr stein, bare i The Sunken Court. Resten av gulvet der ligger under vannet
 //   F     gulv der en fiende helst står
 //   a-h   gulv der møbleringen kan sette noe. Alle ruter med samme bokstav får det samme.
 // Gangene fester seg midt på hver side, så midterste rad og kolonne må ende i gulv som henger sammen med resten.
@@ -626,7 +627,32 @@ const std::vector<RoomDef>& roomDefs()
 			"    .............    ",
 			"     ...........     ",
 			"        .....        "},
-			{"a=s b=lysestake c=alter"}}};
+			{"a=s b=lysestake c=alter"}},
+
+		// ------------------------------------------------ The Sunken Court
+		{"The Court", Theme::Hoffet, 0, M, false, {
+			"        .....        ",
+			"     ...........     ",
+			"    .............    ",
+			"   ..........^^...   ",
+			"  ..^^.......^^....  ",
+			" ...^^.......^^.a... ",
+			" ................... ",
+			" ................... ",
+			".....................",
+			".....................",
+			"..........^^^........",
+			"...^^^....^^^........",
+			"...^^^...............",
+			" ................... ",
+			" ...............^^^. ",
+			" ...a...........^^^. ",
+			"  .....^^^.........  ",
+			"   ....^^^........   ",
+			"    .............    ",
+			"     ...........     ",
+			"        .....        "},
+			{"a=s"}}};
 	return D;
 }
 }

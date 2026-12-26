@@ -42,7 +42,7 @@ struct Bot
 		Player& p = g.p;
 		const bool melee = p.cls == Cls::Warrior;
 		const Actor* foe = nullptr; double nd = 1e9;
-		for (const Actor& f : g.foes) { const double d = hyp(f.x - p.x, f.z - p.z); if (f.alive() && f.st != St::Idle && d < nd && sees(f)) { nd = d; foe = &f; } }
+		for (const Actor& f : g.foes) { const double d = hyp(f.x - p.x, f.z - p.z); if (f.inReach() && f.st != St::Idle && d < nd && sees(f)) { nd = d; foe = &f; } }
 		double x = 0, z = 0;
 		const bool aim = g.target(x, z);
 		if (aim && !g.open)
@@ -74,10 +74,18 @@ struct Bot
 		const auto flee = [&](double a, double b, double r) { const double dx = p.x - a, dz = p.z - b, d = std::max(hyp(dx, dz), 1e-3); if (d < r) { go(a + dx / d * (r + .8), b + dz / d * (r + .8)); } };
 		for (const Rose& r : g.song.roses) if (r.at - g.song.time < .9) flee(r.x, r.z, 1.6);
 		if (const Actor* m = g.song.on ? g.boss() : nullptr; m && m->st == St::Wind) flee(m->x, m->z, 2.6);
+		// Mot The Drowned Queen, med omtrent så lang betenkningstid som et menneske: bort fra ringen hun kommer opp i, og ut til siden når ankeret er løftet
+		if (const Actor* m = g.court.on ? g.boss() : nullptr; m && g.court.act == Court::Warn && g.court.t > .25) flee(m->x, m->z, 1.8);
+		else if (m && g.court.act == Court::Anchor && g.court.t > .3)
+		{
+			const double a = p.x - m->x, b = p.z - m->z, side = a * std::cos(m->dir) - b * std::sin(m->dir), to = side < 0 ? -1 : 1;
+			if (std::fabs(side) < 1.2 && a * std::sin(m->dir) + b * std::cos(m->dir) > -.5) go(p.x + std::cos(m->dir) * to * 1.5, p.z - std::sin(m->dir) * to * 1.5);
+		}
 		bool threat = false;
 		for (const Actor& f : g.foes) threat |= f.st == St::Wind && f.t < .12 && hyp(f.x - p.x, f.z - p.z) < f.reach + .4;
 		for (const Shot& s : g.shots) threat |= !s.mine && hyp(s.x - p.x, s.z - p.z) < 1.1;
 		for (const Ring& r : g.rings) threat |= std::fabs(hyp(p.x - r.x, p.z - r.z) - r.r) < .6;
+		for (const Surge& r : g.court.waves) threat |= p.wet && std::fabs(hyp(p.x - r.x, p.z - r.z) - r.r) < .6;
 		if (threat && q.next() < .35) g.dash();
 		if (!foe) clearPots(g, 0);
 	}
