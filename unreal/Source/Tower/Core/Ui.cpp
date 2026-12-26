@@ -10,6 +10,7 @@ using namespace ink;
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
+		{"0.2.1", {"The Forge: sell gear, and upgrade it with gold and iron.", "The Rune Table trades one property of your gear for souls.", "Two Builds: switch talents, abilities and gear at the Stone of Deeds."}},
 		{"0.2.0", {"Gear: enemies and chests drop it, and a boss always does. Press E to pick it up.", "Fill seven places with gear, and see it on your hero.", "Character shows what gets better or worse before you change anything.", "The Vault, behind the Altar Room, keeps it all. Dress any hero there.", "Die, and you lose only what you found on that climb."}},
 		{"0.1.3", {"The Choirmaster: every blow lands on the beat. Silence the singers first.", "The Drowned Queen: the water rises. Find stones to stand on, or freeze it.", "Three bosses now share the top of the two hardest towers."}},
 		{"0.1.2", {"The Horde: clear a locked room fast, and win a better chest.", "Killing Spree: keep killing without a pause to grow faster and earn more souls.", "The Journal holds every enemy, Echo and place you have met.", "Fire, magic and blasts now light up the room around them."}},
