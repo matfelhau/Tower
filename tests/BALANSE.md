@@ -21,7 +21,7 @@ Ikke vist. Tabellen gikk fra 68 til 38 % bak dør 2 uten ferdigheter, så raden 
 
 Regnes de 40 første bort, står Hunter igjen med omtrent 56 mot 49 %, og det er innenfor det tilfeldige. Buen som spennes før skuddet kan ha gjort Hunter litt svakere, men det er en gjetning.
 
-I noen få runder (høyst 4 av 200) kom boten ikke videre. De teller som tap. Én er sporet, og der vinglet boten mellom to like nære mål. Resten er ikke undersøkt.
+I noen få runder (høyst 4 av 200) kom boten ikke videre. De teller som tap. Boten vinglet mellom to like nære mål. Det er rettet i målingen av 0.0.7.
 
 ## Hvor mange sjeler gir en runde?
 Boten får omtrent 50 til 65 sjeler bak dør 1, 90 til 130 bak dør 2 og 85 til 155 bak dør 3. Den knuser bare det som står i veien, så noen som knuser alt, får mer.
@@ -29,6 +29,28 @@ Boten får omtrent 50 til 65 sjeler bak dør 1, 90 til 130 bak dør 2 og 85 til 
 Alle tjue ferdighetene koster 668 sjeler til sammen. Det er omtrent fem til sju runder bak dør 2, og med alle ferdigheter vinner boten nesten hver runde. Derfor blir spillet trolig for lett etter få runder, men det må prøves av et menneske.
 
 Kistene i The Drowned Hall gjør lite i 0.0.6 (b5464fc): Knuser man alt bak dør 2 eller 3, gir de i snitt 3 sjeler per runde, og krukkene gir 1 færre enn før. Det er regnet ut fra 300 frø per dør. Tabellen for 0.0.6 er målt før kistene ble færre og fikk én sjel i stedet for to, og boten knuser få av dem.
+
+## Lettere nærkamp i 0.0.7 (5ceed96) mot 0.0.6 (5fe9f3c)
+Målt med 100 runder per rad, uten ferdigheter. Boten går nå til det målet som er nærmest å gå til, og ingen runder satt fast. Den vinglet før mellom to like nære mål. Tabellene under er målt med den gamle boten, så de kan ikke sammenlignes helt med denne.
+
+- Warrior mister omtrent 2 færre hjerter per runde bak begge dørene. Seirene er også litt flere, men forskjellen i seire kan være tilfeldig.
+- Hunter og Wizard er helt uendret.
+- Hunter er klart svakest bak dør 3, og dør oftest mot The Bell Ringer.
+
+| Dør | Helt | Utgave | Seire | Etasje nådd | Hjerter mistet | Sjeler | Tid | Døde oftest av |
+|---|---|---|---|---|---|---|---|---|
+| 2 | hunter | 0.0.6 | 44 % | 5.0 av 5 | 9.4 | 113.2 | 4:03 | The Bell Ringer 46, Bone Archer 7, Burning Skull 1 |
+| 2 | hunter | 0.0.7 | 44 % | 5.0 av 5 | 9.4 | 113.2 | 4:03 | The Bell Ringer 46, Bone Archer 7, Burning Skull 1 |
+| 2 | warrior | 0.0.6 | 76 % | 5.0 av 5 | 11.1 | 93.3 | 3:10 | The Bell Ringer 18, Bone Archer 3, Skeleton 3 |
+| 2 | warrior | 0.0.7 | 84 % | 5.0 av 5 | 9.0 | 96.0 | 3:08 | The Bell Ringer 14, Bone Archer 1, Ghoul 1 |
+| 2 | wizard | 0.0.6 | 83 % | 5.0 av 5 | 6.0 | 122.9 | 4:04 | The Bell Ringer 16, Ghoul 1 |
+| 2 | wizard | 0.0.7 | 83 % | 5.0 av 5 | 6.0 | 122.9 | 4:04 | The Bell Ringer 16, Ghoul 1 |
+| 3 | hunter | 0.0.6 | 4 % | 4.3 av 5 | 14.1 | 105.5 | 4:31 | The Bell Ringer 62, Bone Archer 13, Wraith 7 |
+| 3 | hunter | 0.0.7 | 4 % | 4.3 av 5 | 14.1 | 105.5 | 4:31 | The Bell Ringer 62, Bone Archer 13, Wraith 7 |
+| 3 | warrior | 0.0.6 | 34 % | 4.7 av 5 | 16.6 | 91.8 | 3:28 | The Bell Ringer 50, Bone Archer 4, Ghoul 4 |
+| 3 | warrior | 0.0.7 | 44 % | 4.9 av 5 | 14.6 | 101.2 | 3:35 | The Bell Ringer 45, Bone Archer 4, Grave Caller 3 |
+| 3 | wizard | 0.0.6 | 44 % | 4.9 av 5 | 9.6 | 133.9 | 4:49 | The Bell Ringer 46, Bone Archer 8, Ghoul 1 |
+| 3 | wizard | 0.0.7 | 44 % | 4.9 av 5 | 9.6 | 133.9 | 4:49 | The Bell Ringer 46, Bone Archer 8, Ghoul 1 |
 
 ## 0.0.4 (5f7aea3)
 | Dør | Helt | Ferdigheter | Seire | Etasje nådd | Hjerter mistet | Tid | Døde oftest av |

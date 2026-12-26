@@ -52,7 +52,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.0.7";
+constexpr const char* GameVersion = "0.0.8";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
@@ -62,7 +62,6 @@ enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokker
 enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke };
 enum class Rule { Gjenreis, Tidevann, Morke, Speil };
 enum class Goal { Sjeler, Nokkel, Lys, Boss };
-enum class RoomType { Hall, Rund, Soyler, Kors, Basseng, Brygge, Skip, Arena };
 enum class Layout { Slange, Stjerne, Ring, Floke, Arena };
 enum class Move { Hugg, Skudd, Sprang, Boss, Bolge, Vifte, Vekk, Krans };
 
@@ -76,7 +75,7 @@ struct ClassDef
 struct FoeDef { const char* id; const char* name; int grade; int hp; double speed, reach, wind, rest; Move ai; double shot, size; bool fly; };
 struct ThemeDef
 {
-	const char* id; const char* name; int rule; std::vector<Goal> goals; std::vector<RoomType> rooms;
+	const char* id; const char* name; int rule; std::vector<Goal> goals;
 	std::vector<std::pair<Foe, double>> foes; bool boss; u32 flame, mote;
 };
 struct RuleDef { const char* text; };
@@ -86,7 +85,6 @@ const ClassDef& classDef(Cls c);
 const FoeDef& foeDef(Foe f);
 const ThemeDef& themeDef(Theme t);
 const RuleDef& ruleDef(Rule r);
-int roomGrade(RoomType r);
 
 /** En bestemt etasje bak en dør. rooms 0 = vanlig planløsning. crowd ganges med antall fiender per rom. */
 struct DoorFloor { const char* title; Theme theme; int rule; Goal goal; int rooms; double crowd; };
@@ -127,7 +125,7 @@ const char* goalText(Goal g);
 u32 hexColor(const char* h);
 
 // ---------------------------------------------------------------- etasjegeneratoren (Gen.cpp)
-constexpr int GridN = 96, Pitch = 18, RoomR = 7, BossR = 11;
+constexpr int GridN = 96, Pitch = 18;
 inline int at(int i, int j) { return i < 0 || j < 0 || i >= GridN || j >= GridN ? -1 : i * GridN + j; }
 
 struct Cell
@@ -137,7 +135,13 @@ struct Cell
 };
 /** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne, 3 og 4 kiste inntil veggen langs x og z. */
 struct Pot { double x, z; int kind; bool gone = false; };
-struct Room { int id = 0; RoomType type = RoomType::Hall; int cx = 0, cz = 0; bool low = false; std::vector<int> links; };
+/** Hva et rom er til i etasjen. Et rom i Rooms.cpp kan passe til flere. */
+enum Job { JobStart = 1, JobFight = 2, JobTreasure = 4, JobRest = 8, JobGoal = 16 };
+/** Et rom som data. grade: laveste vanskelighetsgrad. turn: rommet kan snus alle veier, ellers bare speiles mot høyre og venstre. Tegnene er forklart i Rooms.cpp. */
+struct RoomDef { const char* name; Theme theme; int grade, jobs; bool turn; std::vector<const char*> map, sets; };
+const std::vector<RoomDef>& roomDefs();
+/** def peker inn i roomDefs(), set er møbleringen, og turn er hvordan det er snudd: 1 speilet i x, 2 i z, 4 x og z byttet. */
+struct Room { int id = 0, def = -1, set = 0, turn = 0, job = JobStart, cx = 0, cz = 0; bool low = false; std::vector<int> links; };
 struct Wall { int i = 0, j = 0; bool fx = false, fz = false; double h = 0; int dc = -1; };
 struct FoeSpawn { Foe type; int cell; };
 struct Decor { int cell; double v, a, x, z; };
@@ -151,7 +155,7 @@ struct Fixture { const char* prop; int cell; double x = 0, z = 0; };
 struct Doorway { int i = 0, j = 0; bool fx = false; int front = -1; double x() const { return fx ? i + .5 : i; } double z() const { return fx ? j : j + .5; } };
 struct Floor
 {
-	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1;
+	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1, blocked = 0;
 	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures;
 	const char* name() const { return spec.title ? spec.title : theme().name; }
 	const ThemeDef& theme() const { return themeDef(spec.theme); }
