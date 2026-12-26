@@ -313,7 +313,7 @@ void buildCages(Floor& F, Rng& r, std::vector<char>& used)
 }
 
 /** Hvem som sitter hvor. Den første cellen har en skatt, så spaken læres uten fare, og den i det rolige rommet har en venn. */
-void fillCages(Floor& F, Rng& r, const std::vector<std::pair<Foe, double>>& pool)
+void fillCages(Floor& F, Rng& r)
 {
 	std::vector<size_t> rest; int friends = 0; bool taught = false;
 	for (size_t k = 0; k < F.cages.size(); k++)
@@ -336,13 +336,8 @@ void fillCages(Floor& F, Rng& r, const std::vector<std::pair<Foe, double>>& pool
 	}
 	for (Cage& c : F.cages)
 	{
-		double s = 0;
-		for (const auto& q : pool) s += q.second;
-		s *= r.next();
-		c.foe = pool[0].first;
-		for (const auto& q : pool) if ((s -= q.second) <= 0) { c.foe = q.first; break; }
 		const bool iron = F.bars[static_cast<size_t>(c.bars)].kind == Bars::Iron;
-		if (iron) c.foe = Foe::Vakt;
+		c.foe = iron ? Foe::Vakt : Foe::Falsk;
 		c.mute = !iron && r.next() < .25;
 		// Kister inntil veggen bak, ellers kasser
 		std::vector<int> l;
@@ -544,7 +539,7 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		F.gate = best.front;
 		for (int o = -1; o <= 1; o++) { const int n = best.fx ? at(best.i + 1, best.j + o) : at(best.i + o, best.j + 1); F.cells[static_cast<size_t>(n)].keep = true; used[static_cast<size_t>(n)] = 1; }
 	}
-	if (cages) { if (!raisePorts(F, r, sr, er, used)) return false; fillCages(F, r, pool); }
+	if (cages) { if (!raisePorts(F, r, sr, er, used)) return false; fillCages(F, r); }
 	for (const Room& m : F.rooms) F.blocked += !furnish(F, r, m, used);
 	if (T.boss) F.foes.push_back({spec.boss, mid(0, -1, -1)});
 	else

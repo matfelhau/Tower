@@ -33,6 +33,7 @@ const FoeDef& foeDef(Foe f)
 		{"kaller", "Grave Caller", 1, 4, 1.7, 7, 1, 1.9, Move::Krans, 4.4, 1, false},
 		{"gravvakt", "Tomb Guard", 1, 5, 1.5, 1.45, .65, 1.1, Move::Hugg, 8, 1.05, false},
 		{"skalle", "Burning Skull", 0, 1, 2.7, 3.4, .5, 1, Move::Sprang, 8, .8, true},
+		{"false", "False Prisoner", 0, 3, 2.7, 1.3, .55, .8, Move::Hugg, 8, 1, false},
 		{"dukke", "Training Dummy", 9, 99, 0, 0, 1, 1, Move::Hugg, 8, 1, false}};
 	return D[static_cast<int>(f)];
 }
