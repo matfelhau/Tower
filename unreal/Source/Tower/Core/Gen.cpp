@@ -309,6 +309,27 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 			q.cell = r.pick(l); q.v = r.next(); q.a = r.next() * 6.28; q.x = r.next() * .6 - .3; q.z = r.next() * .6 - .3;
 			F.decor.push_back(q);
 		}
+	// Krukker, kasser og tønner i klynger inntil kantene. Egen trekning, så resten av etasjen er den samme.
+	Rng br(spec.seed * 31u + 7u);
+	if (!T.boss) for (const Room& m : F.rooms)
+	{
+		std::vector<int> l;
+		for (const int n : roomCells(m.id))
+		{
+			const Cell& c = F.cells[static_cast<size_t>(n)];
+			if (n == F.start || n == F.gate || c.keep || used[static_cast<size_t>(n)] || hyp(c.i - F.cells[static_cast<size_t>(F.start)].i, c.j - F.cells[static_cast<size_t>(F.start)].j) < 2.5) continue;
+			const auto shut = [&](int i, int j) { const Cell* q = F.cell(at(i, j)); return !q || !q->isFree(); };
+			if (shut(c.i - 1, c.j) || shut(c.i, c.j - 1)) l.push_back(n);
+		}
+		for (int k = br.range(1, 3); k > 0 && !l.empty(); k--)
+		{
+			const int n = br.pick(l);
+			const Cell& c = F.cells[static_cast<size_t>(n)];
+			l.erase(std::remove(l.begin(), l.end(), n), l.end());
+			const int kind = br.range(0, 2);
+			for (int q = br.range(1, 3); q > 0; q--) F.pots.push_back({c.i + (q == 1 ? -.2 : .26) + br.next() * .1 - .05, c.j + (q == 2 ? .28 : -.2) + br.next() * .1 - .05, q == 1 ? kind : br.range(0, 1) ? 0 : kind});
+		}
+	}
 	F.need = spec.goal == Goal::Sjeler ? cei(static_cast<double>(F.foes.size()) * .6) : spec.goal == Goal::Lys ? static_cast<int>(F.lights.size()) : 1;
 	return true;
 }
@@ -348,13 +369,14 @@ Floor buildHub()
 	F.posts = {cell(4, 1), cell(1, 4)};
 	F.lights = {cell(1, 1)};
 	F.cells[static_cast<size_t>(F.lights[0])].solid = F.cells[static_cast<size_t>(F.lights[0])].bare = true;
-	F.stone = fix("krypt_s2", 4, -4);
+	F.stone = fix("steinZ", 2, -5, true, 0, -.27);
 	fix("krypt_d2", -4, 4, false); fix("kapell_d1", 5, -2, false); fix("kapell_d1", -2, 5, false);
 	F.altar = fix("alter", 14, 0);
 	fix("hylle", 12, -4, true, 0, -.15); fix("hylle", 14, -4, true, 0, -.15); fix("hylle", 16, -4, true, 0, -.15);
 	fix("kapell_s1", 11, -3); fix("kapell_s1", 17, -3); fix("kapell_d1", 16, 3, false); fix("kapell_d1", 11, 3, false); fix("kapell_d0", 17, 2, false);
 	fix("stativ", -2, 10, true, 0, -.1); fix("stativ", 2, 10, true, 0, -.1);
-	fix("druknet_d2", -3, 11); fix("krypt_d2", 3, 16, false); fix("krypt_d2", -3, 16, false);
+	for (const std::array<double, 3>& q : {std::array<double, 3>{-3.2, 11.2, 1}, {-3.1, 12.2, 2}, {-2.2, 16.6, 0}, {-1.5, 17, 0}, {3.2, 11.3, 2}, {3.3, 12.4, 0}, {3.1, 15.2, 1}}) F.pots.push_back({H + q[0], H + q[1], static_cast<int>(q[2])});
+	fix("krypt_d2", 3, 16, false); fix("krypt_d2", -3, 16, false);
 	Rng r(11);
 	raiseWalls(F, r);
 	for (const auto& q : std::vector<std::array<int, 3>>{{-6, 2, 1}, {-6, -2, 1}, {-2, -6, 0}}) { Doorway d; if (doorAt(F, H + q[0], H + q[1], q[2] != 0, d)) F.doors.push_back(d); }

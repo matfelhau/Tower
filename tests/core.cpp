@@ -189,12 +189,15 @@ static void bot(Game& g, Cls cls, int door)
 			for (const Shot& s : g.shots) threat |= !s.mine && hyp(s.x - p.x, s.z - p.z) < 1.1;
 			for (const Ring& r : g.rings) threat |= std::fabs(hyp(p.x - r.x, p.z - r.z) - r.r) < .6;
 			if (threat && q.next() < .35) g.dash();
+			// Rydder krukker som står i veien, slik en spiller ville gjort
+			if (!near_) for (const Pot& o : g.pots) if (hyp(o.x - p.x, o.z - p.z) < .62) { p.dir = std::atan2(o.x - p.x, o.z - p.z); g.attack(); break; }
 			g.step(1 / 30.);
 			if (t % 40 == 0) { const auto a = std::chrono::steady_clock::now(); g.draw(1 / 30.); worst = std::max(worst, static_cast<int>(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - a).count())); }
 		}
 		if (g.mode != Mode::End)
 		{
 			std::printf("  fast: tema %d mål %d åpen %d helt %.1f,%.1f\n", static_cast<int>(g.F.spec.theme), static_cast<int>(g.F.spec.goal), g.open, g.p.x, g.p.z);
+			for (const Pot& o : g.pots) if (hyp(o.x - g.p.x, o.z - g.p.z) < 2) std::printf("  krukke %.2f,%.2f\n", o.x, o.z);
 			for (const Actor& f : g.foes) std::printf("  %s %.1f,%.1f st %d hp %d\n", f.D->name, f.x, f.z, static_cast<int>(f.st), f.hp);
 		}
 		int kills = 0;
@@ -215,6 +218,7 @@ static void input(Game& g, const std::string& dir)
 	key(&Input::down); key(&Input::accept); ppm(g, dir + "/rekorder.ppm");
 	expect(g.mode == Mode::Records, "ned fra start åpner rekordene");
 	key(&Input::back); expect(g.mode == Mode::Menu, "tilbake til menyen");
+	key(&Input::down); key(&Input::down); key(&Input::accept); expect(g.mode == Mode::News && std::string(releases()[0].version) == GameVersion, "What's New viser denne utgaven"); ppm(g, dir + "/nytt.ppm"); key(&Input::back);
 	key(&Input::right); expect(g.save.cls == Cls::Wizard, "velger klasse med pil");
 	key(&Input::accept); expect(g.mode == Mode::Play && g.F.spec.hub, "våkner i den trygge etasjen"); for (int i = 0; i < 60; i++) one(Input()); ppm(g, dir + "/hub.ppm");
 	auto to = [&](int n) { const Cell& e = g.F.cells[static_cast<size_t>(n)]; g.p.x = e.i; g.p.z = e.j + 1; for (int i = 0; i < 40; i++) one(Input()); };
@@ -228,6 +232,19 @@ static void input(Game& g, const std::string& dir)
 	key(&Input::right); key(&Input::right); key(&Input::accept); expect(g.save.has(Skill::Kule), "kjøper i en annen gren");
 	key(&Input::up); key(&Input::accept); expect(!g.save.has(Skill::Ild) && g.save.souls == 14, "kjøper ikke uten nok sjeler"); ppm(g, dir + "/skill.ppm");
 	key(&Input::back); expect(g.mode == Mode::Play && g.F.spec.hub, "tilbake fra alteret");
+	{
+		// Ved alteret står kameraet stille, uansett hvor musen er
+		to(g.F.altar); Input in; in.hasMouse = in.mouseMoved = true; in.mouseX = in.mouseY = .5; for (int i = 0; i < 60; i++) one(in);
+		in.use = true; one(in); in.use = false;
+		int X0, Y0, X1, Y1; g.R.project(40, 0, 40, X0, Y0);
+		in.mouseX = .02; in.mouseY = .95; for (int i = 0; i < 60; i++) one(in);
+		g.R.project(40, 0, 40, X1, Y1); expect(X0 == X1 && Y0 == Y1, "kameraet er låst ved alteret"); key(&Input::back);
+		// Steinen står inntil veggen
+		const Cell& c = g.F.cells[static_cast<size_t>(g.F.stone)]; bool flush = false;
+		for (const Wall& w : g.F.walls) flush |= w.fz && w.i == c.i && w.j == c.j - 1;
+		for (const Fixture& f : g.F.fixtures) if (f.cell == g.F.stone) flush &= f.z < -.1 && std::string(f.prop) != "krypt_s2";
+		expect(flush, "steinen står inntil veggen");
+	}
 	{ const Room& m = g.F.rooms[2]; to(at(m.cx + 1, m.cz + 2)); ppm(g, dir + "/oving.ppm"); }
 	{ const Room& m = g.F.rooms[1]; to(at(m.cx + 1, m.cz + 1)); ppm(g, dir + "/alter.ppm"); }
 	to(g.F.doors[0].front); ppm(g, dir + "/hubdor.ppm"); key(&Input::use); for (int i = 0; i < 12; i++) one(Input()); ppm(g, dir + "/inn.ppm"); through(); expect(g.mode == Mode::Play && g.run.door == 0 && g.run.plan.size() == 4, "går inn den første døren");
@@ -269,6 +286,38 @@ static void input(Game& g, const std::string& dir)
 	for (const std::array<int, 2>& q : {std::array<int, 2>{800, 600}, {1280, 720}, {1366, 768}, {2560, 1440}, {3440, 1440}, {3840, 2160}, {200, 100}}) { g.resize(q[0], q[1]); g.showMenu(); g.tick(1 / 60., Input()); std::printf("     %dx%d: spill %dx%d x%d, tekst %dx%d x%d\n", q[0], q[1], g.R.VW, g.R.VH, g.scale(), g.U.W, g.U.H, g.uiScale()); if (q[0] == 1280) ppm(g, dir + "/liten.ppm"); }
 	g.audio.play(Sfx::Bell); g.audio.play(Sfx::Hit);
 	{
+		// Krukker knuses av slag og piler, og gir aldri framgang i målet
+		for (const double away : {.5, 1.1}) for (const Cls c : {Cls::Warrior, Cls::Hunter, Cls::Wizard})
+		{
+			g.begin(labRun(c, Theme::Krypt, Goal::Sjeler, -1, 12)); g.foes.clear(); g.pots.clear(); g.souls.clear(); g.p.inv = 1e9; g.p.dir = 0;
+			g.pots.push_back({g.p.x, g.p.z + away, 0}); const int got = g.got;
+			Input in; in.hasMouse = in.mouseMoved = true; int X, Y; g.R.project(g.pots[0].x, 0, g.pots[0].z, X, Y); in.mouseX = X / double(g.R.VW); in.mouseY = Y / double(g.R.VH); in.attack = true;
+			for (int i = 0; i < 90; i++) g.tick(1 / 60., in);
+			expect(g.pots.empty() && g.got == got, "krukken knuses");
+		}
+		int n = 0, bad = 0;
+		for (u32 seed = 1; seed <= 300; seed++) { Floor f = buildFloor(planRun(seed, 0)[seed % 4]); for (const Pot& q : f.pots) { n++; const Cell* c = f.cell(at(rnd(q.x), rnd(q.z))); bad += !c || !c->isFree() || c->keep; } }
+		expect(n > 1500 && !bad, "krukker står på gulvet og ikke i veien");
+	}
+	{
+		// En lagring fra v4 skal leses uten tap
+		Save old; old.read("class=2\nvolume=60\neffects=90\nambience=40\nsouls=87\nskill=1 heart\nskill=1 edge\ncleared=1 steps\nghostdoor=1\nghost=2 1\nruns=9\nwins=2\nbest=5\ntime=1234\nkill=77 skjelett\nslain=3 Skeleton\nplayed=9 hunter\ncount=55 arrows\nlog=hunter door 0 seed 1\n");
+		Save again; again.read(old.write());
+		for (const Save* q : {&old, &again}) expect(q->cls == Cls::Hunter && q->souls == 87 && q->has(Skill::Hjerte) && q->has(Skill::Egg) && q->done("steps") && !q->done("bell") && q->hasGhost && q->stats.runs == 9 && q->stats.wins == 2 && q->stats.kills.at("skjelett") == 77 && q->stats.count.at("arrows") == 55 && q->stats.log.size() == 1, "v4-lagring leses uten tap");
+		expect(again.write().find("version=5") == 0, "lagringen har versjonsnummer");
+	}
+	{
+		// Ingen røde streker på gulvet når en fiende er på vei til å slå
+		g.begin(labRun(Cls::Warrior, Theme::Krypt, Goal::Sjeler, -1, 12)); g.foes.clear();
+		int red = 0, wound = 0;
+		for (const Foe k : {Foe::Skjelett, Foe::Bueskytter, Foe::Gast, Foe::Vakt, Foe::Kaller})
+		{
+			g.foes.clear(); g.p.inv = 1e9; g.spawn(k, g.p.x + 1.2, g.p.z + .4, false);
+			for (int i = 0; i < 240; i++) { g.tick(1 / 60., Input()); if (g.foes[0].st != St::Wind) continue; wound++; for (const u32 c : g.R.FB) red += c == g.R.Red; }
+		}
+		expect(wound > 60 && red == 0, "angrep vises med kroppen, ikke med streker");
+	}
+	{
 		// Kameraet skal flytte seg like langt hvert bilde når helten går på skrå, målt i skjermpiksler
 		g.save.cls = Cls::Warrior; g.resize(1920, 1080); g.begin(labRun(Cls::Warrior, Theme::Krypt, Goal::Sjeler, -1, 12)); g.foes.clear();
 		const Room& m = g.F.rooms[0]; g.p.x = m.cx - 2; g.p.z = m.cz;
@@ -295,6 +344,7 @@ static void input(Game& g, const std::string& dir)
 int main(int c, char** v)
 {
 	const std::string mode = c > 1 ? v[1] : "input", arg = c > 2 ? v[2] : ".";
+	std::setvbuf(stdout, nullptr, _IOLBF, 1 << 12);
 	if (mode == "gen") return gen();
 	Game g;
 	const std::vector<u8> d = bytes("unreal/Content/Tower/tower.bin");
