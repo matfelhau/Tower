@@ -149,6 +149,10 @@ struct Item
 	/** Funnet i runden som pågår, og ikke trygt ennå. */ bool loose = false; /** Det en nyere utgave har skrevet på gjenstanden. */ std::string extra;
 	const BaseDef& def() const { return baseDefs()[static_cast<size_t>(base)]; }
 	std::string name() const; std::string icon() const; /** Sjeldenheten og hva det er, som «Epic helm». */ std::string kind() const; int stat(Stat s) const;
+	/** Hvor mange ganger den er forsterket i The Forge, og hvor mange ganger en egenskap er byttet. */ int level = 0, turned = 0; static constexpr int MostLevel = 3;
+	/** Egenskapene slik de virker, med det The Forge har lagt til. powers er slik den ble funnet. */ std::vector<std::pair<int, int>> lines() const;
+	/** Det neste nivået der minst én egenskap blir bedre, eller 0. */ int nextLevel() const; /** Den samme på et annet nivå. */ Item at(int l) const { Item i = *this; i.level = l; return i; }
+	/** Prisene i The Forge: gull den selges for, gull og jern til nivå to, og sjeler for å bytte en egenskap. */ int price() const; int goldTo(int to) const; int ironTo(int to) const; int soulsToTurn() const;
 };
 /** Alt gear, felles for heltene. Hver gjenstand finnes ett sted, og heltene låner den. */
 struct Gear
@@ -169,6 +173,10 @@ struct Gear
 	/** Det som står når en ting ikke endrer noe for helten. */ const char* same(Cls c, const Item& it) const;
 	/** Det som endrer seg for helten om old byttes med it, som plass i powerDefs() og mengde. */ std::vector<std::pair<int, int>> compare(Cls c, const Item& it, const Item* old) const;
 	/** Den beste plassen å bytte: en tom, ellers den der man taper minst. */ GearSpot best(Cls c, const Item& it) const;
+	/** Det som er solgt siden forrige runde. Det kan kjøpes tilbake for samme pris. */ std::vector<Item> sold;
+	/** En egenskap som skal byttes, og de tre man velger mellom. Den lagres, så ingen mister sjeler om spillet lukkes. */ struct Turn { int id = 0, line = 0; std::vector<std::pair<int, int>> to; } turn;
+	/** Selger. Det noen har på, og det som venter på et valg, selges ikke. Svarer med prisen, eller 0. */ int sell(int id); /** Legger det solgte tilbake i sekken. */ bool rebuy(size_t i);
+	bool raise(int id); /** Finner tre nye egenskaper å bytte med. */ bool offer(int id, int line, Rng& r); /** Bytter med nummer i av de tre, eller beholder den gamle når i er under 0. */ bool choose(int i);
 	std::string write() const;
 	/** Leser en linje. false når utgaven ikke kjenner den. */ bool read(const std::string& k, int n, const std::string& rest);
 	/** Etter siste linje: ting med et nummer som var brukt eller for høyt, får et nytt. */ void finish();
@@ -228,7 +236,7 @@ struct Cage { std::vector<int> cells; int spot = -1, bars = -1, room = -1; Inmat
 struct Floor
 {
 	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1, blocked = 0;
-	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1, desk = -1; std::vector<Fixture> fixtures; std::vector<Bars> bars; std::vector<Cage> cages;
+	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1, desk = -1, anvil = -1, runes = -1; std::vector<Fixture> fixtures; std::vector<Bars> bars; std::vector<Cage> cages;
 	/** Rommet til The Horde eller -1, portene inn til det, og plassen til kisten. */ int horde = -1; std::vector<Bars> gates; Pot prize{0, 0, 3};
 	const char* name() const { return spec.title ? spec.title : theme().name; }
 	const ThemeDef& theme() const { return themeDef(spec.theme); }
@@ -519,14 +527,14 @@ struct Input
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
 	/** Fanene i vinduet, i rekkefølgen i Ui.h. */ std::array<bool, 5> open{}; bool tabLeft = false, tabRight = false, zoom = false, use = false; std::array<bool, SlotCount> cast{}; /** Tasten 1, 2 eller 3. */ std::array<bool, 3> digit{}; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
-/** Character til og med Settings er faner i det samme vinduet. */
-enum class Mode { Menu, News, Character, Skills, Journal, Map, Records, Settings, Ask, Echoes, Play, Pause, End };
+/** Character til og med Settings er faner i det samme vinduet. Forge har sine egne faner i den samme rammen. */
+enum class Mode { Menu, News, Character, Skills, Journal, Map, Records, Settings, Forge, Ask, Echoes, Play, Pause, End };
 
 /** Taket for sjeler og alle tellere. En skadet lagring kan ha hvilket som helst tall, og ingen sum skal gå rundt og bli negativ. */
 constexpr int MostCounted = 1000000000;
 inline int bounded(long long n) { return static_cast<int>(std::max(0ll, std::min(static_cast<long long>(MostCounted), n))); }
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
-struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8, shake = 1; /** Valg i Settings. */ bool flash = true, fadeBar = true, numbers = false, large = false, /** Telleren til Killing Spree. */ spree = true; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
+struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8, shake = 1; /** Valg i Settings. */ bool flash = true, fadeBar = true, numbers = false, large = false, /** Telleren til Killing Spree. */ spree = true; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; /** Fra salg, kister og sjefer. Brukes i The Forge. */ int gold = 0, iron = 0; /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
 	/** Formatet filen kom med, 0 fra før det fantes. Linjer denne utgaven ikke kjenner, tas vare på og skrives tilbake, så en nyere utgave ikke mister noe. */
 	int version = SaveVersion; std::vector<std::string> foreign;
 	/** Ett tre per helt, felles sjeler. */
@@ -709,10 +717,10 @@ private:
 	/** Knappen for å bruke noe, på det spilleren holder i. */
 	std::string useKey() const { return padUsed ? "Y" : "E"; }
 	/** Noe som kan brukes i The Hearth. i er døren eller helten, og lock er grunnen til at den er stengt. */
-	struct Thing { enum Kind { Door, Hero, Altar, Stone, Lever, Vault } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
+	struct Thing { enum Kind { Door, Hero, Altar, Stone, Lever, Vault, Forge, Runes } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
 	static constexpr int AskW = 372, AskH = 150, PauseW = 260, PauseH = 196;
 	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
-	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 4> roomT{};
+	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 5> roomT{};
 	/** Der skiltet og helten står i grensesnittet: x, y, bredde og høyde. */ std::array<int, 4> signBox{}, heroBox{};
 	std::vector<Thing> things() const;
 	void outlines();
@@ -778,7 +786,7 @@ private:
 	// Gear på gulvet (Loot.cpp)
 	/** Egne tilfeldigheter, så kampen er lik enten det faller gear eller ikke. */
 	Rng luck{7}; /** Plassen i drops til det helten står ved. */ int atDrop = -1;
-	/** Det helten nettopp fikk. */ struct Gain { Item it; double t = 0; }; std::vector<Gain> gains;
+	/** Det helten nettopp fikk. */ struct Gain { Item it; double t = 0; }; std::vector<Gain> gains; /** Gull og jern fra kister og sjefer. */ struct Purse { int gold = 0, iron = 0; double t = 9; } purse; void earn(int gold, int iron); void purseSign(int y);
 	int tier() const { return run.endless ? 1 + run.i / 5 : std::max(0, run.door) + run.loop; }
 	/** The Endless Stair er lang, og alt man finner der beholdes. Derfor blir det færre funn jo flere man har. */ double scarce() const { const double k = 2. / (2 + run.found); return run.endless ? k * k * .5 : 1; }
 	void drop(double x, double z, Rarity least = Rarity::Common); void take(Item it); void loot(double dt); void drawDropFloor(); void drawDrops(); void dropSigns();
@@ -786,7 +794,7 @@ private:
 	int spreeTier() const; int spreeSpeed(const Player& h) const; int spreeSouls() const; int spreeDmg() const; void streak(); void spreeing(double dt); void drawSpree(); void spreeSign();
 	// The Named Dead (Named.cpp)
 	std::string called(const Actor& f) const; bool owns(const Actor& f, Might q) const; bool gifted(const Actor& f, Might q) const; int venom(const Actor& f) const; void sting(Player& h, int what); double dragged(const Player& h) const; bool slippery(double x, double z) const;
-	void christen(); bool invoke(Actor& f, double d, double face); void power(Actor& f); void haul(Chain& q, double dt); void named(double dt); void ablaze(double x, double z, int by); bool laid(Actor& f); int bearer(const Actor& f, Might q) const;
+	void christen(); bool invoke(Actor& f, double d, double face); void unleash(Actor& f); void haul(Chain& q, double dt); void named(double dt); void ablaze(double x, double z, int by); bool laid(Actor& f); int bearer(const Actor& f, Might q) const;
 	int namedFrame(const Actor& f) const; void drawNamedFloor(); void drawNamed(); void drawLink(double x0, double y0, double z0, double x1, double y1, double z1); void namedSign();
 	// The Drowned Queen (Court.cpp)
 	void tide(double dt); void queen(Actor& f, Player& h, double dt); void call(int n); void freeze(double x, double z, double r, double time); void splash(double x, double z, int n);
@@ -913,7 +921,7 @@ private:
 	void plate(int w, int h);
 	// vinduet med faner (Window.cpp)
 	/** Det som ligger under vinduet: menyen, spillet eller pausen. */ Mode behind = Mode::Menu;
-	bool windowed() const { return mode >= Mode::Character && mode <= Mode::Settings; }
+	bool windowed() const { return mode >= Mode::Character && mode <= Mode::Forge; }
 	/** Menybildet vises, ikke et spill som står på vent. */
 	bool atMenu() const { return mode == Mode::Menu || mode == Mode::News || (windowed() && behind == Mode::Menu); }
 	bool held() const { return mode == Mode::Pause || mode == Mode::Ask || mode == Mode::Echoes || (windowed() && behind != Mode::Menu); }
@@ -945,8 +953,12 @@ private:
 	// Helten, det hen har på og sekken (Wardrobe.cpp)
 	/** Vinduet er åpnet ved disken i The Vault. Der kan man kle på alle heltene. */ bool vault = false; Cls looked = Cls::Warrior; /** Helten som vises i Character. */ Cls shown() const { return vault ? looked : save.cls; }
 	void character(); /** Id-ene i sekken: det helten kan bruke først, og så det nyeste. */ std::vector<int> bag() const; void pickPiece(int id); void equip(); void gearPress(int id);
-	void wornMark(int x, int y, Cls c); void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge); void totals(int x, int y, int w, int step);
+	void wornMark(int x, int y, Cls c); void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge, bool grey = true); void totals(int x, int y, int w, int step);
 	/** Gjenstanden som er valgt, plassen den byttes inn på, og siden i sekken. */ int gearId = 0, bagPage = 0; GearSpot into = GearSpot::Weapon;
+	// The Forge (Forge.cpp)
+	/** Fanen, tingen som er valgt, egenskapen som skal byttes, siden i listen og det som er merket for salg. */ int forgeTab = 0, forgeId = 0, forgeLine = 0, forgePage = 0; std::set<int> basket; /** Listen over det som kan kjøpes tilbake, vises. */ bool buying = false;
+	void openForge(int tab); void forge(); void forgeHead(int x, int y, int w, int h); void forgePress(int id); void forgePick(int id); std::vector<int> pieces() const; void ingot(int x, int y, bool on = true);
+	void selling(); void raising(); void turning(); void turnCards(); void shelf(int w); int titled(const Item& it, int x, int y, int w); /** Heltens liv etter at gear har endret seg. was er det gear og talenter ga før. */ void refit(int was);
 	void talents();
 	void journal(); void bestiary(); void foePage(); void foundEchoes(); void places(); void namedPage(); void turn(int by); void choose(int i); bool met(int i) const; int counted(const std::string& what) const; void statRow(int x, int y, int w, const std::string& what, const std::string& n, int row, u32 c);
 	void mapTab();

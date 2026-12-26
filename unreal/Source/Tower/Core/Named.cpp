@@ -168,7 +168,7 @@ bool Game::invoke(Actor& f, double d, double face)
 }
 
 /** Kraften virker, i det satsen er over. */
-void Game::power(Actor& f)
+void Game::unleash(Actor& f)
 {
 	switch (f.move)
 	{

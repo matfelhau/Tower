@@ -31,7 +31,7 @@ const std::vector<Release>& releases()
 std::string Save::write() const
 {
 	std::ostringstream o;
-	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nshake=" << rnd(shake * 100) << "\nflash=" << flash << "\nfadebar=" << fadeBar << "\nnumbers=" << numbers << "\nspree=" << spree << "\nlarge=" << large << "\nsouls=" << bounded(static_cast<long long>(souls) + pending) << "\n";
+	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nshake=" << rnd(shake * 100) << "\nflash=" << flash << "\nfadebar=" << fadeBar << "\nnumbers=" << numbers << "\nspree=" << spree << "\nlarge=" << large << "\nsouls=" << bounded(static_cast<long long>(souls) + pending) << "\ngold=" << gold << "\niron=" << iron << "\n";
 	for (int c = 0; c < 3; c++)
 	{
 		const Talents& T = trees[static_cast<size_t>(c)];
@@ -83,6 +83,8 @@ void Save::read(const std::string& s)
 		else if (k == "numbers") numbers = n != 0;
 		else if (k == "large") large = n != 0;
 		else if (k == "souls") souls = bounded(n);
+		else if (k == "gold") gold = bounded(n);
+		else if (k == "iron") iron = bounded(n);
 		else if (k == "skill")
 		{
 			// Treet fra før 0.1.0 finnes ikke lenger. Sjelene gis tilbake, én gang per ferdighet
@@ -112,7 +114,7 @@ void Save::read(const std::string& s)
 			if (!known) foreign.push_back(l);
 		}
 		else if (k == "wear") worn.push_back({n, l}); // først når alt gear er lest
-		else if (k == "gear" || k == "nextgear") { if (!gear.read(k, n, rest)) foreign.push_back(l); }
+		else if (k == "gear" || k == "nextgear" || k == "sold" || k == "turn") { if (!gear.read(k, n, rest)) foreign.push_back(l); }
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 9999); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
 		else if (k == "ghostdoor") ghostDoor = n;
 		else if (k == "cleared") { if (!done(rest)) cleared.push_back(rest); }
@@ -218,7 +220,9 @@ void Game::layout()
 void Game::press(int id)
 {
 	auto go = [&](Mode m) { mode = m; focus = 0; };
+	if (id <= ForgeLast) { forgePress(id); return; }
 	if (id < 0) { gearPress(id); return; }
+	if (mode == Mode::Forge && id >= FirstTab && id < FirstSide) { if (forgeTab != id - FirstTab) openForge(id - FirstTab); return; }
 	if (id >= FirstSkill) { if (mayLearn()) learn(id - FirstSkill); else audio.play(Sfx::Locked, .7); return; }
 	if (id >= FirstEcho) { gain(offers[static_cast<size_t>(id - FirstEcho)]); mode = Mode::Play; buttons.clear(); climb(); return; }
 	audio.play(Sfx::Click);

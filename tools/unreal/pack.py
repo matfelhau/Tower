@@ -54,7 +54,7 @@ for size, at in json.load(open(f'{ROOT}/assets/ui/ekko.json')).items():
     im = np.asarray(Image.open(f'{ROOT}/assets/ui/ekko{size}.png').convert('RGBA'))
     icons += [(k + ('' if size == '24' else size), s, im[y:y + s, x:x + s]) for k, (x, y, s) in at.items()]
 # Gear: ikonene til menyene, og de små bildene som ligger på gulvet, med g_ foran navnet
-for n, before in (('gearikoner', ''), ('gearikoner3', ''), ('gearbakke', 'g_')):
+for n, before in (('gearikoner', ''), ('gearikoner3', ''), ('runer', ''), ('gearbakke', 'g_')):
     im = np.asarray(Image.open(f'{ROOT}/assets/ui/{n}.png').convert('RGBA'))
     icons += [(before + k, s, im[y:y + s, x:x + s]) for k, (x, y, s) in json.load(open(f'{ROOT}/assets/ui/{n}.json')).items()]
 w('H', len(icons))
