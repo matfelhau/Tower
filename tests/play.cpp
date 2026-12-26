@@ -1515,6 +1515,7 @@ static void gear()
 			r.g.p.hp = 1; r.g.p.max = 5; r.g.p.strikes = 0; Actor& f = r.foe(Foe::Skjelett, 1); f.hp = f.max = 999; int strikes = 0; while (r.g.p.hp < 2 && strikes < 99) { r.g.hitFoe(f, r.g.p, 1, 1, 0, 0); strikes++; }
 			expect(strikes == every, "og gir et hjerte akkurat da: " + std::to_string(strikes));
 		}
+		expect(make("helm", Rarity::Epic, {}).kind() == "Epic helm" && make("sword", Rarity::Rare, {}).kind() == "Rare axe", "det står hva slags ting det er");
 		{
 			// Ting fra de første etasjene er svakere enn ting høyt oppe, og ingen er over taket alene
 			Rng r(5); int low = 0, high = 0; bool over = false;

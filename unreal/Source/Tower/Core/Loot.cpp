@@ -115,13 +115,13 @@ void Game::dropSigns()
 	{
 		const Drop& d = drops[static_cast<size_t>(atDrop)]; const Item& it = d.it;
 		const BaseDef& B = it.def(); const bool mine = B.hero < 0 || B.hero == static_cast<int>(p.cls);
-		const std::string kind = std::string(rarityDef(it.rarity).name) + (mine ? "" : std::string(", for the ") + classDef(static_cast<Cls>(B.hero)).name);
+		const std::string kind = it.kind() + (mine ? "" : std::string(", for the ") + classDef(static_cast<Cls>(B.hero)).name);
 		const Item* old = save.gear.find(save.gear.on(p.cls, save.gear.best(p.cls, it)));
-		const std::vector<std::pair<int, int>> l = mine ? save.gear.compare(p.cls, it, old) : it.powers; const char* none = l.empty() ? save.gear.same(p.cls, it) : "";
+		const std::vector<std::pair<int, int>> l = mine ? save.gear.compare(p.cls, it, old) : it.powers; const char* none = l.empty() ? save.gear.same(p.cls, it) : ""; const auto& lines = l.empty() ? it.powers : l;
 		const std::string name = it.name(); const int big_ = s ? 1 : 2;
 		int w = std::max(U.textWidth(name, big_), std::max(U.textWidth(kind), 16 + U.textWidth(none))); const int row = s ? 15 : 18;
-		for (const auto& q : l) w = std::max(w, 16 + U.textWidth(powerText(powerDefs()[static_cast<size_t>(q.first)], q.second)));
-		w += 24; const int head = s ? 38 : 50, h = head + std::max(1, static_cast<int>(l.size())) * row + 28;
+		for (const auto& q : lines) w = std::max(w, 16 + U.textWidth(powerText(powerDefs()[static_cast<size_t>(q.first)], q.second)));
+		w += 24; const int head = s ? 38 : 50, h = head + (static_cast<int>(lines.size()) + l.empty()) * row + 28;
 		int X, Y, hx, hy; R.project(d.x, groundH(d.x, d.z), d.z, X, Y); R.project(p.x, p.y, p.z, hx, hy);
 		const int half = std::max(18, ux(hx + 20) - ux(hx)); // til siden for både helten og gjenstanden
 		const int left_ = std::min(ux(X), ux(hx)) - half - 8 - w, right_ = std::max(ux(X), ux(hx)) + half + 8;
@@ -132,7 +132,7 @@ void Game::dropSigns()
 		U.text(x + 12, y + 7, name, tint(it), big_, true); U.text(x + 12, y + (s ? 21 : 31), kind, Dim, 1, true);
 		int v = y + head;
 		for (const auto& q : l) { arrow(x + 12, v + 1, q.second > 0); U.text(x + 28, v, powerText(powerDefs()[static_cast<size_t>(q.first)], q.second), hexColor(q.second > 0 ? "#a8e060" : "#ff7a60"), 1, true); v += row; }
-		if (l.empty()) { U.text(x + 28, v, none, Dim, 1, true); v += row; }
+		if (l.empty()) { for (const auto& q : it.powers) { U.text(x + 28, v, powerText(powerDefs()[static_cast<size_t>(q.first)], q.second), Faint, 1, true); v += row; } U.text(x + 28, v, none, Dim, 1, true); v += row; }
 		const int cap = keycap(x + 12, v + 3, useKey()); U.text(x + 12 + cap + 8, v + 5, "Pick up", Text, 1, true);
 	}
 	// Navnene. De som ligger tett, flytter seg oppover
@@ -155,9 +155,9 @@ void Game::dropSigns()
 	for (size_t i = gains.size(); i-- > 0;)
 	{
 		const Item& it = gains[i].it; const std::string name = it.name();
-		const int w = U.textWidth(name) + 60, x = W - (s ? 12 : 16) - w + rnd(40 * (1 - clampd(gains[i].t / .15, 0, 1)));
+		const int w = std::max(U.textWidth(name), U.textWidth(it.kind())) + 60, x = W - (s ? 12 : 16) - w + rnd(40 * (1 - clampd(gains[i].t / .15, 0, 1)));
 		if (panel[2] && x < panel[0] + panel[2] && panel[0] < x + w && y < panel[1] + panel[3] && panel[1] < y + 44) break; // sammenligningen går foran
-		frame(x, y, w, 40, tint(it)); pic(it.icon(), x + 7, y + 4); U.text(x + 48, y + 6, name, tint(it), 1, true); U.text(x + 48, y + 22, rarityDef(it.rarity).name, Dim, 1, true);
+		frame(x, y, w, 40, tint(it)); pic(it.icon(), x + 7, y + 4); U.text(x + 48, y + 6, name, tint(it), 1, true); U.text(x + 48, y + 22, it.kind(), Dim, 1, true);
 		y -= 48;
 	}
 }
