@@ -19,8 +19,8 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 |---|---|---|
 | 0.04 (ferdig, het v4) | The Hearth, tre dører, 20 ferdigheter for sjeler | |
 | **0.05** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
-| **0.06** Grunnmur | Ingenting nytt å se. Kampen tåler flere helter, og utviklerpanelet er på plass | 0.05 |
-| **0.10** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | 0.06 og godkjente UI-skisser |
+| **0.06** Grunnmur | Tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.05 |
+| **0.10** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | 0.06 |
 | **0.20** Gear | Inventory, karakterpanel, felles lager og smie | 0.10 |
 | **0.30** Quests | Tracker, journal, legendary gear | 0.20 |
 | **0.40** Nye steder | Ny dør, første nye biom, ny sjef | 0.10. Bør komme etter 0.30 |
@@ -41,7 +41,8 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 ## 0.06: Grunnmur
 - [Bestemt] Kampen gjøres klar for flere helter samtidig, fordi Mathias vil ha et party.
 - Utviklerpanel for raske tester.
-- Spillet skal kjennes helt likt ut som 0.05.
+- Tydeligere treff, og ingen hakk når et lys tennes.
+- Ellers skal spillet kjennes likt ut som 0.05.
 
 **Ferdig når** testene viser at en runde går som før, og en testkamp med to helter fungerer.
 
@@ -54,8 +55,14 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] Echoes bygges én gang og prøves i den evige modusen først. Etter spilling avgjør Mathias om en mildere utgave også skal være i de vanlige dørene.
 - [Bestemt] Den evige modusen har egen dør i The Hearth og egne rekorder. Echoes stables uten grense, og fiendene blir stadig flere.
 - [Bestemt] Etter hver etasje velger du én av tre Echoes.
+- [Bestemt] Ni Echoes i tre familier (Flame, Bone, Soul). Samme en gang til blir villere, og alle tre i en familie vekker noe stort.
+- [Bestemt] Modusen heter The Endless Stair. Hver femte etasje har en sjef som gir tre Echoes. Man mister ikke gear der.
+- [Bestemt] The Bargain: hver tredje etasje kan du ta en forbannelse og få to Echoes for den.
+- [Bestemt] Den nye UI-en er godkjent, med 64 talenter der 8 gir evner.
+- [Bestemt] Hver helt får sitt eget talenttre, fordi heltene senere skal gå sammen i et party. [Forslag] Sjelene er felles.
+- Utkastet til treet er laget for ett felles tre og må gjøres om til ett per helt. Fremgangen fra tidligere utgaver skal overføres uten tap.
+- Den nye UI-en er ikke tegnet for 1280 x 720 ennå. Designteamet gjør det før den bygges ferdig.
 - [Forslag] Den evige modusen bruker etasjene som finnes. Nye biomer kommer inn etter hvert. Den må tåle svært mange fiender og effekter uten å hakke.
-- [Forslag] Start med seks evner på to taster. Det er nok til å teste om blandingene er gøy.
 
 **Ferdig når** to runder med samme helt og ulike talenter spilles tydelig forskjellig, og du får lyst til å ta en runde til i den evige modusen.
 
@@ -70,7 +77,9 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Forslag] Lagringen lages også for alle plassene, så senere puljer ikke krever ombygging.
 - [Bestemt] Alt gear samles i et felles lager i basen, The Hearth. Der kan det selges, oppgraderes, enchantes og gis til en hvilken som helst helt.
 - [Forslag] Hver gjenstand får sin egen id og tilhører lageret. Helten låner den bare. Da kan en party-modus bruke det samme lageret senere.
-- [Bestemt] The Forge: selg for gull, oppgrader med gull og materialer, og enchant med sjeler.
+- [Bestemt] The Vault: lageret i The Hearth, der hyllene fylles mens samlingen vokser.
+- [Bestemt] The Forge: selg for gull, oppgrader med gull og materialer, og enchant med sjeler. Da byttes én egenskap ut, og du velger mellom tre nye.
+- [Bestemt] To utganger: dørene viser hva som venter, en trygg vei med sjeler eller en farlig med gear.
 - [Forslag] Først lager, bytte og salg. Så oppgradering og enchanting når det er nok gear å velge mellom.
 - [Forslag] Få gjenstander som endrer hvordan du spiller, heller enn mange med litt høyere tall.
 - [Bestemt] Når du dør, mister du bare det du fant i den runden. Alt i basen er trygt.
@@ -82,11 +91,14 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] Quests kan gi bra gear og legendary gear.
 - [Forslag] Maks tre quests i trackeren.
 - [Forslag] Quests gis av figurer i The Hearth, slik at de også forteller historien.
+- [Åpent] Hvilke quests og legendaries. Mathias avviste de første forslagene, og idéteamet lager nye.
 - [Forslag] Hver legendary endrer en evne. Derfor må evnene i 0.10 sitte først.
 
 **Ferdig når** en quest får deg til å velge en annen dør eller vei enn du ellers ville gjort.
 
 ## 0.40: Nye steder
+- [Bestemt] The Twin Widows: to sjefer samtidig. Når den ene dør, arver den andre angrepene hennes. [Forslag] De bor bak den nye døren.
+- [Åpent] Hvilken dør og hvilket biom. Mathias avviste de første forslagene.
 - [Bestemt] Flere og vanskeligere dører, og biomer. Første nye dør får ett helt nytt biom, egne fiender og egen sjef.
 - [Bestemt, senere] Necromancer med ljå som fjerde klasse. [Forslag] Den kommer her.
 
@@ -95,6 +107,9 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 ## 0.50: Party
 - [Bestemt] En modus der du går inn som et party, og kan gi gear fra basen til alle.
 - [Bestemt] Først helter som spillet styrer. De har hvert sitt utstyr, nivå og talenttre.
+- [Bestemt] Du velger to helter som blir med, og bytter hvem du styrer med én tast. Flere helter gir flere fiender. Går du alene, får du flere sjeler.
+- [Bestemt] Team Strikes: hvert par helter har sitt eget felles angrep.
+- [Åpent] Hva som skjer når en venn faller. Forslaget Soul Light ble avvist.
 - [Bestemt] Deretter venner på samme skjerm, som kan bli med over nett gjennom Steam. Eget nettspill er ikke med i planen.
 - [Forslag] Partyet kommer som 0.50, etter gear og første nye sted.
 
