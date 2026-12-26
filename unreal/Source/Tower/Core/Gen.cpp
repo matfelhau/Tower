@@ -327,6 +327,14 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 			const Cell& c = F.cells[static_cast<size_t>(n)];
 			l.erase(std::remove(l.begin(), l.end(), n), l.end());
 			const int kind = br.range(0, 2);
+			if (F.spec.theme == Theme::Druknet && br.next() < .25)
+			{
+				// Kistene står rett inntil veggen, med lokket ut i rommet
+				const Cell* back = F.cell(at(c.i, c.j - 1));
+				const bool z = !back || !back->used;
+				F.pots.push_back({c.i - (z ? 0 : .2), c.j - (z ? .2 : 0), z ? 3 : 4});
+				continue;
+			}
 			for (int q = br.range(1, 3); q > 0; q--) F.pots.push_back({c.i + (q == 1 ? -.2 : .26) + br.next() * .1 - .05, c.j + (q == 2 ? .28 : -.2) + br.next() * .1 - .05, q == 1 ? kind : br.range(0, 1) ? 0 : kind});
 		}
 	}

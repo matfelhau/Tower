@@ -41,7 +41,7 @@ struct Keys
 	}
 	bool press(Input& in, const std::string& k) const
 	{
-		const std::map<std::string, bool Input::*> field = {{"dash", &Input::dash}, {"pause", &Input::pause}, {"map", &Input::map}, {"use", &Input::use}, {"up", &Input::up}, {"down", &Input::down}, {"left", &Input::left}, {"right", &Input::right}, {"accept", &Input::accept}, {"back", &Input::back}, {"click", &Input::click}};
+		const std::map<std::string, bool Input::*> field = {{"dash", &Input::dash}, {"pause", &Input::pause}, {"map", &Input::map}, {"use", &Input::use}, {"up", &Input::up}, {"down", &Input::down}, {"left", &Input::left}, {"right", &Input::right}, {"accept", &Input::accept}, {"back", &Input::back}, {"click", &Input::click}, {"usesPad", &Input::usesPad}};
 		const auto q = of.find(k);
 		if (q == of.end()) return false;
 		for (const std::string& f : q->second) if (field.count(f)) in.*field.at(f) = true;
@@ -102,16 +102,17 @@ struct Play
 		return false;
 	}
 	/** Fra ruten foran en dør og rett inn i åpningen, til etasjen skifter. */
-	bool enter(size_t door, double limit = 6)
+	bool enter(size_t door, double limit = 6, bool press = true)
 	{
 		const Doorway d = g.F.doors[door];
 		const int floor = g.run.i; const bool hub = g.F.spec.hub;
-		auto moved = [&] { return g.run.i != floor || g.F.spec.hub != hub || g.mode != Mode::Play; };
+		auto moved = [&] { return g.run.i != floor || g.F.spec.hub != hub || (g.mode != Mode::Play && g.mode != Mode::Ask); };
 		if (!walk(d.front, 60, moved)) return false;
 		for (double t = 0; t < limit && !moved(); t += 1 / 60.)
 		{
 			const double x = d.x() - (d.fx ? 1 : 0) - g.p.x, z = d.z() - (d.fx ? 0 : 1) - g.p.z, l = std::max(hyp(x, z), 1e-6);
 			Input in; in.moveX = (x - z) / l; in.moveY = -(x + z) / l; in.usesPad = true;
+			in.use = hub && press && (t < 1 / 90. || (t > .2 && g.mode == Mode::Ask)); // én gang for å spørre og én for å si ja
 			g.tick(1 / 60., in);
 		}
 		return moved();
@@ -330,6 +331,13 @@ static void dorer()
 		q.key("Enter"); q.wait(.5); expect(q.g.F.spec.hub, "Enter tar helten tilbake til The Hearth");
 		q.wait(4);
 	}
+	expect(!q.enter(0, 2, false) && q.g.F.spec.hub && q.g.mode == Mode::Play && q.g.close == 0, "å gå mot en dør starter ingen runde, men viser skiltet");
+	expect(q.g.openDoor().volume > .3, "en åpen dør høres");
+	q.key("E"); expect(q.g.mode == Mode::Ask, "E ved døren spør først"); q.wait(1); expect(q.g.mode == Mode::Ask && q.g.F.spec.hub, "og venter på svar");
+	q.key("Escape"); q.wait(1); expect(q.g.mode == Mode::Play && q.g.F.spec.hub, "Escape lar helten bli");
+	q.key("E"); q.key("D"); q.key("E"); q.wait(3); expect(!q.g.F.spec.hub, "E to ganger går inn, uansett hvilken knapp som er valgt"); q.g.enterHub(); q.wait(.5);
+	q.walk(q.g.F.doors[0].front); q.key("Gamepad_FaceButton_Top"); expect(q.g.useKey() == "Y", "kontroller: skiltet viser Y etter bare ett trykk"); q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play && q.g.F.spec.hub, "kontroller: B lar helten bli");
+	q.key("Gamepad_FaceButton_Top"); q.key("Gamepad_FaceButton_Bottom"); q.wait(3); expect(!q.g.F.spec.hub, "kontroller: Y og A går inn"); q.g.enterHub(); q.wait(.5);
 	q.enter(0); expect(!q.g.F.spec.hub && q.g.run.door == 0, "en klart dør kan spilles igjen");
 }
 
@@ -395,7 +403,7 @@ static void skjerm()
 			for (size_t i = 0; i < q.g.buttons.size(); i++) for (size_t k = 0; k < i; k++) { const Button &a = q.g.buttons[i], &b = q.g.buttons[k]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) off += std::string(" ") + where + ": overlapp"; }
 		};
 		q.g.showMenu(); fits("meny");
-		for (const auto& m : {std::pair<Mode, const char*>{Mode::Settings, "innstillinger"}, {Mode::Records, "rekorder"}, {Mode::News, "nytt"}, {Mode::Skills, "ferdigheter"}, {Mode::Pause, "pause"}, {Mode::End, "slutt"}}) { q.g.mode = m.first; fits(m.second); }
+		for (const auto& m : {std::pair<Mode, const char*>{Mode::Settings, "innstillinger"}, {Mode::Records, "rekorder"}, {Mode::News, "nytt"}, {Mode::Skills, "ferdigheter"}, {Mode::Pause, "pause"}, {Mode::Ask, "spørsmål"}, {Mode::End, "slutt"}}) { q.g.mode = m.first; fits(m.second); }
 		expect(covers && off.empty(), size + ": bildet dekker skjermen, og alle knappene er synlige" + off);
 		q.g.showMenu(); q.wait(.1); q.g.layout();
 		Button b; for (const Button& e : q.g.buttons) if (e.label == "Settings") b = e;
@@ -594,6 +602,35 @@ static void helter()
 		q.g.hurt(q.g.p, 99, "test"); q.wait(.1);
 		expect(q.g.p.cls == Cls::Hunter && !q.g.p.down && q.g.party[1].down && q.g.over <= 0 && q.g.mode == Mode::Play, "faller den ene, styrer spilleren den andre");
 		q.g.hurt(q.g.p, 99, "test"); q.wait(2); expect(q.g.mode == Mode::End, "runden er tapt når alle er nede");
+	}
+	{
+		// Våpenet er hylstret i The Hearth, men ikke i øvingsrommet og ikke i tårnet
+		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(.5); Input in; in.attack = true;
+		for (int i = 0; i < 30; i++) q.g.tick(1 / 60., in);
+		expect(q.g.p.hit <= 0 && q.g.save.stats.count.empty(), "ingen slag i The Hearth");
+		q.g.p.x = q.g.F.rooms[2].cx; q.g.p.z = q.g.F.rooms[2].cz + 1; q.wait(.2); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i øvingsrommet");
+		for (const char* n : {"h_warrior", "h_wizard", "h_hunter"}) expect(q.g.assets.sheets.count(n) && q.g.assets.sheets.at(n).a.count("idle") && q.g.assets.sheets.at(n).a.count("walk"), std::string(n) + " har figuren for The Hearth");
+		q.g.startRun(0); q.wait(.1); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i tårnet");
+	}
+	{
+		// Musen: hånd og omriss over en ting, men et klikk virker bare når helten står ved den. Rødt sikte over en fiende
+		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(1);
+		auto point = [&](double x, double y, double z, double up, bool click)
+		{
+			int X, Y; q.g.R.project(x, y, z, X, Y);
+			Input in; in.hasMouse = in.mouseMoved = true; in.click = in.attackByMouse = click; in.mouseX = (X - q.g.R.subX) / q.g.viewW; in.mouseY = (Y - up - q.g.R.subY) / q.g.viewH;
+			q.g.tick(1 / 60., in);
+		};
+		auto stone = [&](bool click) { for (const auto& a : q.g.things()) if (a.kind == Game::Thing::Stone) { point(a.x, a.y, a.z, 25, click); return q.g.hover >= 0 && q.g.things()[static_cast<size_t>(q.g.hover)].kind == Game::Thing::Stone; } return false; };
+		for (int i = 0; i < 90; i++) stone(false);
+		expect(stone(false), "musen finner steinen på avstand"); stone(true); expect(q.g.mode == Mode::Play, "et klikk på avstand gjør ingenting");
+		q.walk(q.g.F.stone + 1); for (int i = 0; i < 90; i++) stone(false);
+		stone(true); q.wait(.1); expect(q.g.mode == Mode::Records, "et klikk ved steinen åpner den");
+		q.g.enterHub(); q.g.p.x = q.g.F.rooms[2].cx; q.g.p.z = q.g.F.rooms[2].cz + 1; q.wait(.5);
+		expect(&q.g.body(q.g.p) == &q.g.assets.sheets.at("warrior"), "våpenet er fremme i øvingsrommet");
+		for (int i = 0; i < 90; i++) { const Actor& f = q.g.foes[0]; point(f.x, f.y, f.z, 25, false); }
+		expect(q.g.aimed, "siktet blir rødt over en fiende");
+		q.g.enterHub(); q.wait(.5); expect(&q.g.body(q.g.p) == &q.g.assets.sheets.at("h_warrior"), "våpenet er hylstret i The Hearth"); q.g.p.x = q.g.F.rooms[1].cx; q.g.p.z = q.g.F.rooms[1].cz; q.wait(1.5); expect(q.g.openDoor().volume == 0, "og er stille når den er lukket");
 	}
 	{
 		// Et trykk går ikke tapt i et bilde som er kortere enn et trinn, og det gjelder bare én gang

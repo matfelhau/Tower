@@ -9,7 +9,7 @@ namespace
 {
 const u32 Text = hexColor("#f3e6c8"), Dim = hexColor("#a4937f"), Gold = hexColor("#ffd36a"), Bright = hexColor("#fff3d2"), Line = hexColor("#0b0610");
 const u32 Teal = hexColor("#6af0d0"), Foe_ = hexColor("#f0503a");
-enum Id { Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, VolAll, VolMusic, VolFx, VolAmb, OpenControls, Back, Resume, ToMenu, Again, Forget, FirstSkill = 100 };
+enum Id { Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, VolAll, VolMusic, VolFx, VolAmb, OpenControls, Back, Resume, ToMenu, Again, Forget, EnterDoor, Stay, FirstSkill = 100 };
 constexpr int LineH = 14, RowH = 30;
 
 std::string mmss(double t)
@@ -30,7 +30,8 @@ std::string top(const std::map<std::string, int>& m)
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
-		{"0.0.5", {"New sound effects, and music in every part of the tower.", "The Hunter draws the bow before the arrow flies.", "Pots, crates and barrels can be smashed. Some of them hide a soul.", "Enemies no longer mark their attacks on the floor. Watch how they move.", "Doors and the light behind them are easier to tell apart.", "The view stays still at the Altar of Souls.", "The Stone of Deeds stands against the wall, and the training room is tidier.", "Progress follows you between versions, and is kept if you quit during a run."}},
+		{"0.0.6", {"A new Hunter, the Nightwood Ranger.", "Things you can use in the Hearth light up, with their name above them.", "A door asks before you go in, and light drifts out of it.", "Weapons are put away in the Hearth. The new crosshair turns red over an enemy.", "Chests stand straight and can be smashed. They always hold a soul.", "Enemies flinch when they are hit, and candles light without a hitch."}},
+		{"0.0.5", {"New sound effects, and music in every part of the tower.", "The Hunter draws the bow before the arrow flies.", "Pots, crates and barrels can be smashed. Some of them hide a soul.", "Enemies no longer mark their attacks on the floor. Watch how they move.", "Doors and the light behind them are easier to tell apart.", "Progress follows you between versions, and is kept if you quit during a run."}},
 		{"0.0.4", {"The Altar of Souls: spend souls on twenty skills.", "A larger Hearth with a training room.", "Ghouls, grave callers, grave guards and burning skulls.", "The way out of a floor is a chained door."}},
 		{"0.0.3", {"The Hearth, a safe floor with three doors.", "The First Steps, a short tower for learning."}},
 		{"0.0.2", {"Map, statistics and a simpler screen."}},
@@ -175,6 +176,11 @@ void Game::layout()
 		if (!save.skills.empty()) { const std::string f = "Forget all"; buttons.push_back({Forget, L, U.H - 40, U.textWidth(f, 2), 20, f, 2}); }
 		add(Back, "Back");
 	}
+	else if (mode == Mode::Ask)
+	{
+		const int left = (U.W - AskW) / 2 + 24, w = (AskW - 60) / 2, top_ = (U.H - AskH) / 2 + 104;
+		buttons.push_back({EnterDoor, left, top_, w, 26, "Enter", 1}); buttons.push_back({Stay, left + w + 12, top_, w, 26, "Stay", 1});
+	}
 	else if (mode == Mode::Pause) { y = cy - 44; add(Resume, "Resume"); add(OpenSettings, "Settings"); add(ToMenu, F.spec.hub ? "Main menu" : "Return to the Hearth"); }
 	else if (mode == Mode::End) { middle = true; x = U.W / 2; y = cy + 34; if (won) add(ToMenu, "Return to the Hearth"); add(Again, won ? "Climb again" : "Try again"); if (!won) add(ToMenu, "Return to the Hearth"); }
 	if (focus < 0 || focus >= static_cast<int>(buttons.size())) focus = 0;
@@ -206,6 +212,8 @@ void Game::press(int id, int)
 		if (F.spec.hub) showMenu(); else enterHub();
 		break;
 	case Again: again(); break;
+	case Stay: go(Mode::Play); break;
+	case EnterDoor: go(Mode::Play); leave(asking); break;
 	default: break;
 	}
 }
@@ -241,9 +249,10 @@ void Game::navigate()
 	}
 	if (in_.click) { if (over_ >= 0) press(buttons[static_cast<size_t>(over_)].id); return; }
 	if (in_.accept) { press(buttons[static_cast<size_t>(focus)].id); return; }
-	if (in_.back) { if (mode == Mode::Records || mode == Mode::News || mode == Mode::Settings || mode == Mode::Controls || mode == Mode::Skills) press(Back); else if (mode == Mode::Pause) press(Resume); return; }
+	if (mode == Mode::Ask && in_.use) { press(EnterDoor); return; }
+	if (in_.back) { if (mode == Mode::Ask) press(Stay); else if (mode == Mode::Records || mode == Mode::News || mode == Mode::Settings || mode == Mode::Controls || mode == Mode::Skills) press(Back); else if (mode == Mode::Pause) press(Resume); return; }
 	if (mode == Mode::Menu && (in_.left || in_.right)) { press(in_.right ? Next : Prev); return; }
-	const int d = in_.down - in_.up;
+	const int d = clampi(in_.down - in_.up + (mode == Mode::Ask ? in_.right - in_.left : 0), -1, 1);
 	if (d) { focus = (focus + d + list) % list; audio.play(Sfx::Click); }
 }
 
@@ -351,8 +360,7 @@ void Game::tower(int x, int y)
 void Game::hud()
 {
 	// Hjelp til det som er foran helten, og de første tastene i den første døren
-	std::string head = tip, line = tipB;
-	if (!F.spec.hub) { head.clear(); line.clear(); }
+	std::string line;
 	if (run.door == 0 && cardT <= 0)
 	{
 		if (!run.moved) line = "WASD to move";
@@ -360,9 +368,8 @@ void Game::hud()
 		else if (run.i == 1 && !run.dashed) line = "Right mouse button or Shift to dash away from a blow";
 	}
 	const int ty = U.H - 74;
-	if (!head.empty()) U.text((U.W - U.textWidth(head, 2)) / 2, ty, head, Bright, 2, true);
 	if (!line.empty()) U.text((U.W - U.textWidth(line)) / 2, ty + 28, line, Gold, 1, true);
-	if (F.spec.hub) return;
+	if (F.spec.hub) { hearth(); return; }
 	static const char* Heart[] = {".##.##.", "#ab#aa#", "#baaaa#", "#aaaac#", ".#aac#.", "..#c#..", "...#..."};
 	const int M = 16, y = U.H - M - 34;
 	for (int i = 0; i < p.max; i++)
@@ -403,26 +410,34 @@ void Game::hud()
 	}
 }
 
-/** Musepekeren: trådkors i spillet, pil i menyene. */
+/** Musepekeren: trådkors der man kan slåss, rødt over en fiende. Ellers pil, og hånd over det som kan trykkes på. */
 void Game::pointer()
 {
 	if (!hasMouse || (mode == Mode::Play && !mouseUsed)) return;
 	const int x = fl(mouseX * viewW * pixelScale / textScale), y = fl(mouseY * viewH * pixelScale / textScale);
-	if (mode == Mode::Play)
+	if (mode == Mode::Play && !peaceful())
 	{
-		const int gap = p.hit > .5 ? 7 : 5;
-		for (int pass = 0; pass < 2; pass++)
+		const int gap = p.hit > .5 ? 8 : 6;
+		const u32 c = aimed ? hexColor("#ff5038") : Bright;
+		for (const int g : {1, 0})
 		{
-			const int g = pass ? 0 : 1;
-			const u32 c = pass ? Bright : Line;
-			U.rect(x - gap - 6 - g, y - 1 - g, 6 + g * 2, 2 + g * 2, c); U.rect(x + gap - g, y - 1 - g, 6 + g * 2, 2 + g * 2, c);
-			U.rect(x - 1 - g, y - gap - 6 - g, 2 + g * 2, 6 + g * 2, c); U.rect(x - 1 - g, y + gap - g, 2 + g * 2, 6 + g * 2, c);
-			U.rect(x - 1 - g, y - 1 - g, 2 + g * 2, 2 + g * 2, pass ? Gold : Line);
+			auto bar = [&](int a, int b, int w, int h) { U.rect(x + a - g, y + b - g, w + g * 2, h + g * 2, g ? Line : c); };
+			bar(-1, -1, 2, 2);
+			if (!aimed) { bar(-1, -gap - 6, 2, 6); bar(-1, gap, 2, 6); bar(-gap - 6, -1, 6, 2); bar(gap, -1, 6, 2); continue; }
+			const int r = gap + 5;
+			for (const int a : {-1, 1}) for (const int b : {-1, 1}) { bar(a < 0 ? -r : r - 6, b < 0 ? -r : r - 2, 6, 2); bar(a < 0 ? -r : r - 2, b < 0 ? -r : r - 6, 2, 6); }
 		}
 		return;
 	}
-	static const char* Arrow[] = {"#", "##", "#a#", "#aa#", "#aaa#", "#aaaa#", "#aaaaa#", "#aaaaaa#", "#aaaa####", "#a#aa#", "## #aa#", "#  #aa#", "    ##"};
-	for (int b = 0; b < 13; b++) for (int a = 0; Arrow[b][a]; a++) if (Arrow[b][a] != ' ') U.rect(x + a * 2, y + b * 2, 2, 2, Arrow[b][a] == '#' ? Line : Bright);
+	static const char* const Arrow[] = {"#", "##", "#o#", "#oo#", "#ooo#", "#oooo#", "#ooooo#", "#oooooo#", "#ooooooo#", "#oooooooo#", "#ooooo#####", "#oo#xo#", "#o#.#xo#", "##..#xo#", "#....#xo#", ".....###"};
+	static const char* const Hand[] = {"....##", "...#oo#", "...#oo#", "...#oo#", "...#oo###", "...#oo#oo###", "...#oo#oo#oo##", ".###oo#oo#oo#o#", "#oo#oooooooo#o#", "#ooooooooooooo#", ".#oooooooooooo#", "..#ooooooooooo#", "..#oooooooooo#", "...#xxxxxxxx#", "...#xxxxxxxx#", "...##########"};
+	bool hand = mode == Mode::Play && hover >= 0;
+	for (const Button& b : buttons) hand |= x >= b.x - 8 && y >= b.y - 5 && x < b.x + b.w + 8 && y < b.y + b.h + 5;
+	for (int b = 0; b < 16; b++)
+	{
+		const char* row = (hand ? Hand : Arrow)[b];
+		for (int a = 0; row[a]; a++) if (row[a] != '.') U.rect(x + a - (hand ? 4 : 0), y + b, 1, 1, row[a] == '#' ? Line : row[a] == 'x' ? hexColor(hand ? "#c08a3c" : "#b09a86") : hexColor(hand ? "#ffe9b0" : "#f3e6c8"));
+	}
 }
 
 /** Rekordene: fire store tall, to lister, og alle fiendene du har slått på rekke. */
@@ -586,7 +601,8 @@ void Game::ui(double dt)
 		center(cx, cy - 38, won ? (opened.empty() ? "For a moment you see the morning." : "A new door has opened: " + opened) : "Slain by " + cause + " on floor " + std::to_string(run.i + 1), Text);
 		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time) + (run.souls ? ",  " + std::to_string(run.souls) + " souls gathered" : ""), run.souls ? Teal : Dim);
 	}
-	for (size_t i = 0; i < buttons.size(); i++) drawButton(buttons[i], static_cast<int>(i) == focus);
+	if (mode == Mode::Ask) ask();
+	else for (size_t i = 0; i < buttons.size(); i++) drawButton(buttons[i], static_cast<int>(i) == focus);
 	if (cardT > 0 && mode == Mode::Play)
 	{
 		const int y = U.H / 7;

@@ -12,13 +12,14 @@ namespace
 constexpr int WallH = 84, Tile = 192;
 constexpr float Far = 1e9f;
 
-struct Look { const char* bg; double amb; double mul[3]; double add[3]; const char* flame; const char* stone; };
+/** figure er styrken på lyset figurene får i tillegg til fakler og lys. Mørke gulv trenger lyse figurer, og det lyse galleriet trenger mørke. */
+struct Look { const char* bg; double amb; double mul[3]; double add[3]; const char* flame; const char* stone; double figure; };
 const Look Looks[] = {
-	{"#09060f", .19, {1.16, 1, .80}, {10, 2, -4}, "fire", "stone"},
-	{"#041114", .22, {1.0, 1.10, .78}, {4, 8, -6}, "fg", "w_d"},
-	{"#06050f", .20, {1.26, 1.04, .66}, {14, 6, -8}, "fire", "w_c"},
-	{"#2a1022", .23, {.90, 1.08, 1.04}, {0, 6, 6}, "soul", "f_g"},
-	{"#0d0306", .20, {1.24, .88, .76}, {12, -2, -6}, "fr", "w_b"}};
+	{"#09060f", .19, {1.16, 1, .80}, {10, 2, -4}, "fire", "stone", 1.4},
+	{"#041114", .22, {1.0, 1.10, .78}, {4, 8, -6}, "fg", "w_d", 1.5},
+	{"#06050f", .20, {1.26, 1.04, .66}, {14, 6, -8}, "fire", "w_c", 1.7},
+	{"#2a1022", .23, {.90, 1.08, 1.04}, {0, 6, 6}, "soul", "f_g", .7},
+	{"#0d0306", .20, {1.24, .88, .76}, {12, -2, -6}, "fr", "w_b", 1.2}};
 const double SoulMul[3] = {.62, 1.10, 1.12}, SoulAdd[3] = {-6, 10, 10};
 
 struct Reader
@@ -157,11 +158,18 @@ void Renderer::put(int X, int Y, double z, int mt, int tn, double x, double y, d
 {
 	if (X < c0 || X >= c1 || Y < r0 || Y >= r1) return;
 	const size_t p = static_cast<size_t>(Y - WY) * static_cast<size_t>(WW) + static_cast<size_t>(X - WX);
-	if (z >= WZ[p]) return;
-	WZ[p] = static_cast<float>(z);
+	bool covered = false;
+	if (fresh)
+	{
+		// Et nytt lys fargelegger bare flaten som alt er synlig, og bare så langt lyset når. Bak pynt endres bare styrken på lyset.
+		if (static_cast<float>(z) != WB[p] || !reaches(x, y, zz)) return;
+		covered = WB[p] != WZ[p];
+	}
+	else if (z >= WZ[p]) return;
+	else WZ[p] = static_cast<float>(z);
 	const double b = dither(X, Y);
 	const int n = RL[static_cast<size_t>(mt)];
-	if (EMI[static_cast<size_t>(mt)]) { WC[p] = LUT[static_cast<size_t>((mt * 16 + clampi(fl(tn / 255. * n), 0, n - 1)) * 16)]; WL[p] = 255; return; }
+	if (EMI[static_cast<size_t>(mt)]) { if (!covered) WC[p] = LUT[static_cast<size_t>((mt * 16 + clampi(fl(tn / 255. * n), 0, n - 1)) * 16)]; WL[p] = 255; return; }
 	double v = AMB + AMB * .5 * ny, warm = 0, cold = 0;
 	for (const Light& l : close)
 	{
@@ -174,6 +182,7 @@ void Renderer::put(int X, int Y, double z, int mt, int tn, double x, double y, d
 		(l.soul ? cold : warm) += f;
 	}
 	WL[p] = static_cast<u8>(clampd((warm + cold) * 430 * mul, 0, 255));
+	if (covered) return;
 	v *= mul;
 	v += (tn / 110. - 1) * clampd(.35 + v, .3, 1.1);
 	const int i = clampi(fl(clampd(v, 0, .999) * n + b * .42), 0, n - 1), w = clampi(fl(warm * 2.6 + b * .5), 0, 3), s = clampi(fl(cold * 2.8 + b * .5), 0, 3);
@@ -238,6 +247,7 @@ void Renderer::boxTop(double x0, double x1, double z0, double z1, double y)
 
 void Renderer::tile(const Cell& c)
 {
+	if (fresh && hyp(c.i - fresh->x, c.j - fresh->z) > fresh->r + .8) return;
 	const int i = c.i, j = c.j, X0 = (i - j) * 24, Y0 = (i + j - 1) * 12 - rnd(c.h * KY);
 	if (X0 + 24 < c0 || X0 - 24 >= c1 || Y0 >= r1 || Y0 + 110 < r0) return;
 	pickLights(i, j, 1.2);
@@ -265,6 +275,7 @@ void Renderer::wallBox(const Wall& w, double x0, double x1, double z0, double z1
 
 void Renderer::wall(const Wall& w)
 {
+	if (fresh && hyp(w.i - fresh->x, w.j - fresh->z) > fresh->r + .8) return;
 	const int i = w.i, j = w.j, X = (i - j) * 24, Y = (i + j) * 12;
 	if (X + 30 < c0 || X - 30 >= c1 || Y + 90 < r0 || Y - 100 >= r1) return;
 	pickLights(i + .4, j + .4, 1.6);
@@ -321,6 +332,7 @@ void Renderer::prop(const Prop& q)
 	const Frame& f = S.f[static_cast<size_t>(q.frame)];
 	const int X0 = rnd((q.x - q.z) * 24) + f.ox, Y0 = rnd((q.x + q.z) * 12 - q.y * KY) + f.oy;
 	if (X0 + f.w < c0 || X0 >= c1 || Y0 + f.h < r0 || Y0 >= r1) return;
+	if (fresh && !reaches(q.x + .15, q.y + .8, q.z + .15)) return;
 	const double zf = depth(q.x, q.y, q.z);
 	table(q.x + .15, q.y + .8, q.z + .15, .6);
 	for (int b = std::max(0, r0 - Y0); b < f.h && Y0 + b < r1; b++)
@@ -331,7 +343,7 @@ void Renderer::prop(const Prop& q)
 			if (m == 255) continue;
 			const double d = zf + S.g[p + static_cast<size_t>(S.W / 2)] / 55. - 2.2 - .02; // høyre halvdel av arket er dybde
 			const size_t o = static_cast<size_t>(Y0 + b - WY) * static_cast<size_t>(WW) + static_cast<size_t>(X0 + a - WX);
-			if (d >= WZ[o]) continue;
+			if (fresh ? static_cast<float>(d) != WZ[o] : d >= WZ[o]) continue;
 			WZ[o] = static_cast<float>(d);
 			WC[o] = m == 250 ? Ink0 : m >= 64 ? ecol(m - 64) : pcol(m, S.g[p], S.b[p]);
 		}
@@ -341,7 +353,7 @@ void Renderer::bake(double x0, double y0, double x1, double y1)
 {
 	c0 = std::max(WX, fl(x0)); c1 = std::min(WX + WW, fl(x1)); r0 = std::max(WY, fl(y0)); r1 = std::min(WY + WHt, fl(y1));
 	if (c0 >= c1 || r0 >= r1) return;
-	for (int Y = r0; Y < r1; Y++)
+	for (int Y = r0; Y < r1 && !fresh; Y++)
 	{
 		const std::ptrdiff_t p = static_cast<std::ptrdiff_t>(Y - WY) * WW - WX;
 		std::fill(WC.begin() + p + c0, WC.begin() + p + c1, BG);
@@ -350,6 +362,7 @@ void Renderer::bake(double x0, double y0, double x1, double y1)
 	}
 	for (const Cell& c : F->cells) if (c.used) tile(c);
 	for (const Wall& w : F->walls) wall(w);
+	for (int Y = r0; Y < r1 && !fresh; Y++) { const std::ptrdiff_t p = static_cast<std::ptrdiff_t>(Y - WY) * WW - WX; std::copy(WZ.begin() + p + c0, WZ.begin() + p + c1, WB.begin() + p + c0); }
 	for (const Prop& q : props) prop(q);
 }
 
@@ -357,7 +370,9 @@ void Renderer::addLight(const Light& l)
 {
 	lights.push_back(l);
 	const int X = rnd((l.x - l.z) * 24), Y = rnd((l.x + l.z) * 12);
+	fresh = &l;
 	bake(X - l.r * 34 - 24, Y - l.r * 17 - 100, X + l.r * 34 + 24, Y + l.r * 17 + 90);
+	fresh = nullptr;
 }
 
 void Renderer::addProp(const std::string& n, double x, double y, double z, int cell)
@@ -390,7 +405,7 @@ void Renderer::build(Floor& floor)
 	for (const Wall& w : floor.walls) { grow(w.i, w.j); wallSet[static_cast<size_t>(at(w.i, w.j))] = 1; }
 	WX = a - 40; WY = b - 120; WW = c - a + 80; WHt = d - b + 240;
 	const size_t area = static_cast<size_t>(WW) * static_cast<size_t>(WHt);
-	WC.assign(area, BG); WZ.assign(area, Far); WL.assign(area, 0);
+	WC.assign(area, BG); WZ.assign(area, Far); WB.assign(area, Far); WL.assign(area, 0);
 
 	const double H[] = {58, 66, 74, 84};
 	int n = 0;
@@ -425,7 +440,7 @@ void Renderer::build(Floor& floor)
 	{
 		const Cell& e = floor.cells[static_cast<size_t>(q.cell)];
 		const int kind = fl(q.v * 4);
-		addProp(id + "_d" + std::to_string(k == Theme::Kapell && kind == 2 ? 0 : kind), e.i + q.x, e.h, e.j + q.z, q.cell);
+		addProp(id + "_d" + std::to_string((k == Theme::Kapell || k == Theme::Druknet) && kind == 2 ? 0 : kind), e.i + q.x, e.h, e.j + q.z, q.cell);
 	}
 	for (const Doorway& q : floor.doors) addProp(q.fx ? "porX" : "porZ", q.x(), 0, q.z(), -1);
 	for (const Fixture& q : floor.fixtures) { const Cell& e = floor.cells[static_cast<size_t>(q.cell)]; addProp(q.prop, e.i + q.x, e.h, e.j + q.z, -1); }
@@ -475,24 +490,26 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	const double zf = depth(x, y, z) - .36;
 	const int keepRemap = REMAP;
 	REMAP = -1;
-	table(x, y + 1, z, 1);
+	table(x, y + 1, z, o.fade ? std::max(1.6, Looks[themeI].figure) : Looks[themeI].figure); // gjenferdet er gjennomsiktig og må alltid lyse
 	const std::vector<u32>& pale = A->ramp("ghost");
 	for (int b = std::max(0, -Y0); b < f.h && Y0 + b < VH; b++)
 	{
 		const int Y = Y0 + b;
 		const double zz = zf - .5 * std::max(0, fy - Y) / KY;
-		for (int a = std::max(0, -X0); a < f.w && X0 + a < VW; a++)
+		const int side = o.lean != 0 ? rnd(o.lean * clampd((fy - Y) / 48., 0, 1.3)) : 0;
+		for (int a = std::max(0, -X0 - side); a < f.w && X0 + side + a < VW; a++)
 		{
 			const size_t q = static_cast<size_t>((f.y + b) * S.W + f.x + a);
 			const int m = S.r[q];
 			if (m == 255) continue;
-			const int X = X0 + a, p = Y * VW + X;
+			const int X = X0 + side + a, p = Y * VW + X;
 			const size_t P = static_cast<size_t>(p);
 			if (o.dissolve > 0 && dither(X >> 1, Y >> 1) + .5 < o.dissolve + (static_cast<double>(b) / f.h - .5) * .3) continue;
 			const bool odd = (X + Y) & 1, em = m < 64 && EMI[static_cast<size_t>(m)];
 			if (o.fade && b > f.h * .62 && odd) continue;
 			if (zz > ZB[P]) { if (o.xray && odd) { if (lifting) under.push_back({P, FB[P]}); FB[P] = m == 250 ? Ink0 : mix(o.xray, FB[P]); } continue; }
-			u32 c = m == 250 ? (o.rim ? o.rim : Ink0) : o.flash ? o.flash : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]);
+			u32 c = m == 250 ? (o.rim ? o.rim : Ink0) : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]);
+			if (o.flash && m < 64) c = mix(mix(c, o.flash), o.flash);
 			if (o.ghost && m != 250 && !em) c = mix(c, pale[S.g[q] > 110 ? 5 : 4]);
 			if (lifting) under.push_back({P, FB[P]});
 			if (o.half) { if (odd) continue; c = mix(c, o.half); }
@@ -502,6 +519,47 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 		}
 	}
 	REMAP = keepRemap;
+}
+
+void Renderer::outline(const Sheet& S, int fi, double x, double y, double z, u32 c)
+{
+	const Frame& f = S.f[static_cast<size_t>(fi)];
+	int fx, fy;
+	project(x, y, z, fx, fy);
+	const int X0 = fx + f.ox - 3, Y0 = fy + f.oy - 3, w = f.w + 6, h = f.h + 6;
+	if (X0 + w < 0 || X0 >= VW || Y0 + h < 0 || Y0 >= VH) return;
+	// Utsiden fylles fra hjørnet: 0 er figuren og hullene i den, 1 er utsiden, 2 er den lyse kanten
+	std::vector<u8> m(static_cast<size_t>(w * h), 0); std::vector<int> todo{0};
+	auto solid = [&](int a, int b) { return a >= 3 && b >= 3 && a < w - 3 && b < h - 3 && S.r[static_cast<size_t>((f.y + b - 3) * S.W + f.x + a - 3)] != 255; };
+	m[0] = 1;
+	auto each = [&](int n, auto fn) { const int a = n % w; if (a > 0) fn(n - 1); if (a < w - 1) fn(n + 1); if (n >= w) fn(n - w); if (n < w * (h - 1)) fn(n + w); };
+	while (!todo.empty()) { const int n = todo.back(); todo.pop_back(); each(n, [&](int q) { if (!m[static_cast<size_t>(q)] && !solid(q % w, q / w)) { m[static_cast<size_t>(q)] = 1; todo.push_back(q); } }); }
+	const double zf = depth(x, y, z) - .36;
+	for (const int want : {0, 2})
+		for (int n = 0; n < w * h; n++)
+		{
+			if (m[static_cast<size_t>(n)] != 1) continue;
+			bool by = false;
+			each(n, [&](int q) { by |= m[static_cast<size_t>(q)] == want; });
+			if (!by) continue;
+			m[static_cast<size_t>(n)] = want ? 3 : 2;
+			const int X = X0 + n % w, Y = Y0 + n / w;
+			if (X >= 0 && Y >= 0 && X < VW && Y < VH && zf - .5 * std::max(0, fy - Y) / KY - 1.6 < ZB[static_cast<size_t>(Y * VW + X)]) FB[static_cast<size_t>(Y * VW + X)] = want ? Ink0 : c;
+		}
+}
+
+bool Renderer::touches(const Sheet& S, int fi, double x, double y, double z, double X, double Y) const
+{
+	const Frame& f = S.f[static_cast<size_t>(fi)];
+	int fx, fy;
+	project(x, y, z, fx, fy);
+	const int a = fl(X) - fx - f.ox, b = fl(Y) - fy - f.oy;
+	if (a < 0 || b < 0 || a >= f.w || b >= f.h) return false;
+	auto solid = [&](int q) { return S.r[static_cast<size_t>((f.y + b) * S.W + f.x + q)] != 255; };
+	bool left = false, right = false;
+	for (int q = 0; q <= a; q++) left |= solid(q);
+	for (int q = a; q < f.w; q++) right |= solid(q);
+	return left && right;
 }
 
 void Renderer::flame(double x, double y, double z, double s, double t, double i, const char* rn)

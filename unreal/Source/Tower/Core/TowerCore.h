@@ -52,7 +52,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.0.5";
+constexpr const char* GameVersion = "0.0.6";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 5;
@@ -114,7 +114,7 @@ struct Cell
 	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false, bare = false; int room = -1;
 	bool isFree() const { return used && !solid; }
 };
-/** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne. */
+/** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne, 3 og 4 kiste inntil veggen langs x og z. */
 struct Pot { double x, z; int kind; bool gone = false; };
 struct Room { int id = 0; RoomType type = RoomType::Hall; int cx = 0, cz = 0; bool low = false; std::vector<int> links; };
 struct Wall { int i = 0, j = 0; bool fx = false, fz = false; double h = 0; int dc = -1; };
@@ -165,7 +165,8 @@ struct Light { double x, y, z, i, r; bool soul; };
 struct Prop { int frame; double x, y, z; int cell; };
 struct Flame { double x, y, z, s; int cell; };
 struct Ink { u32 c = 0; int mode = 0; }; // 0 ingenting, 1 halv, 2 hel, 3 mørk
-struct ActorStyle { u32 flash = 0, half = 0, xray = 0, rim = 0; double dissolve = 0; bool fade = false, ghost = false; };
+/** flash er fargen figuren lyser opp mot, og lean er hvor mange piksler hodet kastes til siden. */
+struct ActorStyle { u32 flash = 0, half = 0, xray = 0, rim = 0; double dissolve = 0, lean = 0; bool fade = false, ghost = false; };
 
 inline u32 mix(u32 a, u32 b) { return (((a & 0xfefefe) >> 1) + ((b & 0xfefefe) >> 1)) | 0xff000000u; }
 
@@ -213,6 +214,10 @@ public:
 	void shadow(double x, double z, double h, double r);
 	int frame(const Sheet& s, const char* anim, double dir, int i) const;
 	void actor(const Sheet& s, int fi, double x, double y, double z, const ActorStyle& o);
+	/** Én lys piksel rundt figuren og én mørk utenfor. Hull i figuren regnes med. */
+	void outline(const Sheet& s, int fi, double x, double y, double z, u32 c);
+	/** Om (X, Y) i spillbildet er på figuren. */
+	bool touches(const Sheet& s, int fi, double x, double y, double z, double X, double Y) const;
 	void flame(double x, double y, double z, double s, double t, double i, const char* ramp = nullptr);
 	/** Døråpningen med fløyer. open 0..1, chains 0..1 er lenkene som faller av. */
 	void door(const Doorway& d, double t, double open, double chains);
@@ -238,10 +243,13 @@ private:
 	bool lifting = false; std::vector<std::pair<size_t, u32>> under;
 	Floor* F = nullptr; std::vector<Light> lights, close; std::vector<Prop> props;
 	int WX = 0, WY = 0, WW = 0, WHt = 0, c0 = 0, c1 = 0, r0 = 0, r1 = 0, cxp = 0, cyp = 0; double AMB = 0; int REMAP = -1, themeI = 0, flameRamp = 0, stoneMat = 0; u32 BG = 0;
-	std::vector<u32> WC, LUT; std::vector<float> WZ; std::vector<u8> WL; std::vector<std::pair<int, u32>> glowing; std::array<u8, 256> EMI{}; std::vector<int> RL;
+	std::vector<u32> WC, LUT; /** WZ er dybden i etasjen, WB er dybden uten pynt. */ std::vector<float> WZ, WB; std::vector<u8> WL; std::vector<std::pair<int, u32>> glowing; std::array<u8, 256> EMI{}; std::vector<int> RL;
 	struct Dia { int x, y, u, v; double a, b; }; std::vector<Dia> dia; std::array<double, 256> NX{}, NY{}, NZ{}, TV{}; std::array<u8, 256> TW{}; std::array<int, 256> sinT{};
 	const Sheet *tex = nullptr, *propSheet = nullptr;
 
+	/** Lyset som legges til akkurat nå. Tomt når hele etasjen tegnes. */
+	const Light* fresh = nullptr;
+	bool reaches(double x, double y, double z) const { const double a = fresh->x - x, b = fresh->y - y, c = fresh->z - z; return a * a + b * b + c * c < fresh->r * fresh->r; }
 	void theme(Theme t);
 	void pickLights(double x, double z, double r);
 	void put(int X, int Y, double z, int mt, int tn, double x, double y, double zz, double nx, double ny, double nz, double mul, double fade);
@@ -342,7 +350,7 @@ struct Input
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
 	bool map = false, use = false; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
-enum class Mode { Menu, Records, News, Settings, Controls, Skills, Play, Pause, End };
+enum class Mode { Menu, Records, News, Settings, Controls, Skills, Ask, Play, Pause, End };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
 struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
@@ -364,7 +372,7 @@ struct Player
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; }; // kind 0 bein, 1 kule, 2 pil
@@ -414,8 +422,8 @@ public:
 
 private:
 	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
-	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false; double mouseX = .5, mouseY = .5;
-	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened;
+	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false, padUsed = false; double mouseX = .5, mouseY = .5;
+	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
 	/** Et fast trinn i kampen, i sekunder. */
@@ -426,6 +434,23 @@ private:
 	/** Tilfeldigheter som bare vises: gnister, støv og risting. */
 	double spark() { return sparks.next(); }
 	void passOn();
+	/** I The Hearth er våpenet hylstret, unntatt i øvingsrommet. */
+	bool peaceful() const { return F.spec.hub && lastRoom != 2; }
+	/** Knappen for å bruke noe, på det spilleren holder i. */
+	std::string useKey() const { return padUsed ? "Y" : "E"; }
+	/** Noe som kan brukes i The Hearth. i er døren eller helten, og lock er grunnen til at den er stengt. */
+	struct Thing { enum Kind { Door, Hero, Altar, Stone } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
+	static constexpr int AskW = 372, AskH = 150;
+	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
+	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
+	std::vector<Thing> things() const;
+	const Sheet& body(Cls c, bool rest) const;
+	const Sheet& body(const Player& h) const { return body(h.cls, peaceful() && h.dash <= 0 && h.hit <= 0); }
+	void outlines();
+	void hearth();
+	void sign(const Thing& a, bool near_);
+	void ask();
+	int keycap(int x, int y, const std::string& s, bool show = true);
 	bool stand(double x, double z, double r = .26);
 	bool has(Rule r) const { return F.spec.has(r); }
 	double groundH(double x, double z) { const Cell* c = cellAt(x, z); return c ? c->h : 0; }
@@ -448,6 +473,7 @@ private:
 	void release(Player& h);
 	void tally(const char* what, int n = 1) { if (!run.lab) save.stats.count[what] += n; }
 	/** Hvordan noe på etasjen høres fra der helten står. Høyre på skjermen er +x og -z. */
+	Spot openDoor() const;
 	Spot near(double x, double z) const { return {clampd(1.15 - hyp(x - p.x, z - p.z) / 11, 0, 1), clampd((x - p.x - z + p.z) / 14, -.75, .75)}; }
 	void score();
 	void shoot(double x, double z, double dir, double sp, Shot s);
@@ -476,6 +502,7 @@ private:
 	void setHero(Cls c);
 	void say(const std::string& a, const std::string& b, const std::string& c = "") { cardA = a; cardB = b; cardC = c; cardT = b.empty() ? 1.5 : 3.6; }
 	int foeFrame(const Actor& f) const;
+	ActorStyle foeStyle(const Actor& f) const;
 	int heroFrame(const Player& h) const;
 	void smash(Pot& q, double dx, double dz, bool mine = true);
 	/** Knuser alt innenfor r. half er halve buen rundt dir. */
