@@ -745,7 +745,7 @@ private:
 	void strike(Actor& f, Player& h, double d, double face);
 	void bossPick(Actor& f, const Player& h);
 	void world(double dt);
-	void hub();
+	void hub(); std::pair<std::string, std::string> roomLabel() const;
 	// The Endless Cells (Cells.cpp)
 	std::vector<Speech> speech;
 	/** Alarmen i vaktrommet har gått. */
@@ -923,7 +923,7 @@ private:
 	// Helten, det hen har på og sekken (Wardrobe.cpp)
 	/** Vinduet er åpnet ved disken i The Vault. Der kan man kle på alle heltene. */ bool vault = false; Cls looked = Cls::Warrior; /** Helten som vises i Character. */ Cls shown() const { return vault ? looked : save.cls; }
 	void character(); /** Id-ene i sekken: det helten kan bruke først, og så det nyeste. */ std::vector<int> bag() const; void pickPiece(int id); void equip(); void gearPress(int id);
-	void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge); void totals(int x, int y, int w, int step);
+	void wornMark(int x, int y, Cls c); void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge); void totals(int x, int y, int w, int step);
 	/** Gjenstanden som er valgt, plassen den byttes inn på, og siden i sekken. */ int gearId = 0, bagPage = 0; GearSpot into = GearSpot::Weapon;
 	void talents();
 	void journal(); void bestiary(); void foePage(); void foundEchoes(); void places(); void turn(int by); void choose(int i); bool met(int i) const; int counted(const std::string& what) const; void statRow(int x, int y, int w, const std::string& what, const std::string& n, int row, u32 c);

@@ -1545,6 +1545,14 @@ static void gear()
 		const int stout = G.add(make("ring", Rarity::Common, {{"hearts", 1}})), hat = G.add(make("hat", Rarity::Rare, {{"crit", 2}})); G.wear(Cls::Warrior, GearSpot::Ring1, stout);
 		q.g.enterHub(); q.wait(.5); const int max = q.g.p.max; const Cell& desk = q.g.F.cells[static_cast<size_t>(q.g.F.desk)]; q.g.p.x = desk.i; q.g.p.z = desk.j + 1.3; q.wait(1);
 		q.key("E"); q.wait(.1); expect(q.g.mode == Mode::Character && q.g.vault && q.g.shown() == Cls::Warrior, "E ved disken åpner lageret");
+		for (const auto& z : {std::pair<int, int>{1920, 1080}, {1280, 720}})
+		{
+			Play w; w.g.save = q.g.save; w.g.resize(z.first, z.second); w.g.enterHub(); w.wait(.5); const Cell& at_ = w.g.F.cells[static_cast<size_t>(w.g.F.desk)];
+			bool over_ = true; for (const auto& o : {std::pair<double, double>{-1.2, 1.4}, {-.7, 1.5}, {0, 1.3}, {.8, 1.5}}) { w.g.p.x = at_.i + o.first; w.g.p.z = at_.j + o.second; w.wait(4); int X, Y; w.g.R.project(at_.i, 0, at_.j - .35, X, Y); const int x = rnd((X - w.g.R.subX) * w.g.pixelScale / w.g.textScale); over_ &= w.g.signBox[2] > 0 && w.g.signBox[0] - 8 < x && w.g.signBox[0] + w.g.signBox[2] + 8 > x; }
+			expect(over_, "skiltet står over disken i " + std::to_string(z.first));
+			w.key("E"); w.g.press(HeroAfter); w.g.gearId = stout; w.g.into = GearSpot::Ring1; std::vector<std::array<int, 4>> notes; w.g.U.notes = &notes; w.g.tick(1 / 60., Input()); w.g.U.notes = nullptr;
+			bool inside = true; for (const auto& n : notes) inside &= n[0] + n[2] <= w.g.pane.X + w.g.pane.W + 2; expect(inside, "teksten om hvem som har ringen på, får plass");
+		}
 		q.g.press(HeroAfter); expect(q.g.shown() == Cls::Wizard && q.g.save.cls == Cls::Warrior, "man kan se på en annen helt uten å bytte til den");
 		const std::vector<int> l = q.g.bag(); const int place = static_cast<int>(std::find(l.begin(), l.end(), hat) - l.begin()); q.wait(.1);
 		expect(q.g.pick <= FirstSpot + SpotCount, "Enter rett etter åpning bytter ikke helt"); q.g.pickPiece(q.g.pick = FirstBag + place); q.key("Enter");
