@@ -281,8 +281,11 @@ bool Game::laid(Actor& f)
 	}
 	for (const Actor& e : foes) if (&e != &f && e.named == f.named && e.alive()) return true; // speilbildet står ennå
 	const std::string id = namedDef(f.named).id;
-	for (const Blaze& q : roster.trail) burst(q.x, .2, q.z, Fire2, 2, 1);
-	roster.trail.clear(); roster.chains.clear();
+	// Bare det som er dens eget: en annen navngitt kan fortsatt leve
+	const auto own = [&](const auto& q) { return q.who == f.named; };
+	for (const Blaze& q : roster.trail) if (own(q)) burst(q.x, .2, q.z, Fire2, 2, 1);
+	roster.trail.erase(std::remove_if(roster.trail.begin(), roster.trail.end(), own), roster.trail.end());
+	roster.chains.erase(std::remove_if(roster.chains.begin(), roster.chains.end(), own), roster.chains.end());
 	tally("named"); tally("slain.named." + id);
 	const Cell& c = F.cells[static_cast<size_t>(f.safe)];
 	Pot chest{}; chest.kind = 3; chest.x = c.i; chest.z = c.j; chest.loot = ChestSouls; chest.rich = true; chest.glow = mightDef(namedDef(f.named).first).color;

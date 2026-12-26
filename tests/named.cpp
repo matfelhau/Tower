@@ -159,6 +159,21 @@ static void powers(Game& g)
 }
 
 /** Hvert par i en full kamp: kreftene virker sammen, navnet telles én gang, og etterpå er alt borte. */
+/** To navngitte samtidig: den som faller, tar bare med seg sine egne angrep (sak 226). */
+static void two(Game& g)
+{
+	hall(g);
+	const int a = which(Might::Hook, Might::Flame), b = (a + 1) % NamedCount;
+	const int i = rouse(g, a, 3, 0), j = rouse(g, b, -3, 0);
+	g.roster.trail.clear(); g.roster.chains.clear();
+	for (const int k : {i, j}) { const Actor& f = g.foes[static_cast<size_t>(k)]; g.roster.trail.push_back({f.x, f.z, 0, f.named}); g.roster.chains.push_back({f.x, f.z, f.dir, .5, 0, f.named, -1, false}); }
+	const auto left = [&](int who) { return g.roster.trail.size() == 1 && g.roster.chains.size() == 1 && g.roster.trail[0].who == who && g.roster.chains[0].who == who; };
+	g.laid(g.foes[static_cast<size_t>(j)]);
+	expect(left(a), "den som lever, beholder kroken og ildsporet når den andre faller");
+	g.laid(g.foes[static_cast<size_t>(i)]);
+	expect(g.roster.trail.empty() && g.roster.chains.empty(), "og de forsvinner når den selv faller");
+}
+
 static void pairs(Game& g)
 {
 	for (int i = 0; i < NamedCount; i++)
@@ -201,7 +216,7 @@ int main(int n, char** a)
 	const std::string only = n > 1 ? a[1] : "";
 	if (only.empty() || only == "navn") names(g);
 	if (only.empty() || only == "etasjer") floors(g);
-	if (only.empty() || only == "krefter") powers(g);
+	if (only.empty() || only == "krefter") powers(g); two(g);
 	if (only.empty() || only == "par") pairs(g);
 	std::printf(failed ? "%d feil\n" : "alt i orden\n", failed);
 	return failed ? 1 : 0;
