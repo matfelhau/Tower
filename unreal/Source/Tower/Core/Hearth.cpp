@@ -106,6 +106,14 @@ int Game::keycap(int x, int y, const std::string& s, bool show)
 	return w;
 }
 
+/** Navnet på rommet, og linjen under. */
+std::pair<std::string, std::string> Game::roomLabel() const
+{
+	if (lastRoom < 0) return {};
+	const std::string under = lastRoom == 1 ? std::to_string(save.souls) + (save.souls == 1 ? " soul" : " souls") : lastRoom == 2 ? "Practice" : lastRoom == 3 ? std::to_string(save.gear.items.size()) + (save.gear.items.size() == 1 ? " piece" : " pieces") : "Safe";
+	return {RoomName[lastRoom], under};
+}
+
 /** Skiltet rett over tingen: navnet, og hva knappen gjør når helten står nær nok. */
 void Game::sign(const Thing& a, bool near_)
 {
@@ -122,11 +130,12 @@ void Game::sign(const Thing& a, bool near_)
 	// Plassen til helten, litt romslig og uten å følge hvert skritt, så skiltet står i ro
 	int px, py; R.project(p.x, p.y, p.z, px, py);
 	const int hx0 = ux(px - 20) - 4, hx1 = ux(px + 20) + 4, hy0 = uy(py - 60), hy1 = uy(py + 4);
-	auto fits = [&](int a_, int b) { return !(F.spec.hub && a_ + w + 8 > W - 150 && b < 66) && b >= (cardT > 0 ? 110 : 8) && b + h + 8 <= H && a_ >= 6 && a_ + w + 6 <= W && (a_ - 3 >= hx1 || a_ + w + 3 <= hx0 || b - 9 >= hy1 || b + h + 9 <= hy0); };
+	const auto room = roomLabel(); const int corner = std::max(U.textWidth(room.first), U.textWidth(room.second)) + 46; // navnet på rommet oppe til høyre
+	auto fits = [&](int a_, int b) { return !(F.spec.hub && a_ + w > W - corner && b < 66) && b >= (cardT > 0 ? 110 : 8) && b + h + 8 <= H && a_ >= 6 && a_ + w + 6 <= W && (a_ - 3 >= hx1 || a_ + w + 3 <= hx0 || b - 9 >= hy1 || b + h + 9 <= hy0); };
 	const int mid = clampi(tip - w / 2, 6, W - w - 6);
 	// Helst midt over tingen, ellers til siden for helten, og til slutt under eller over begge to
 	int x = mid, y = over_;
-	for (const auto& q : {std::pair<int, int>{mid, over_}, {hx1 + 6, over_}, {hx0 - w - 6, over_}, {mid, under}, {hx1 + 6, under}, {hx0 - w - 6, under}, {mid, hy0 - h - 12}, {mid, hy1 + 12}, {hx1 + 6, hy0}, {hx0 - w - 6, hy0}})
+	for (const auto& q : {std::pair<int, int>{mid, over_}, {std::max(std::min(mid, W - corner - w), tip - w + 12), over_}, {hx1 + 6, over_}, {hx0 - w - 6, over_}, {mid, under}, {hx1 + 6, under}, {hx0 - w - 6, under}, {mid, hy0 - h - 12}, {mid, hy1 + 12}, {hx1 + 6, hy0}, {hx0 - w - 6, hy0}})
 		if (fits(q.first, q.second)) { x = q.first; y = q.second; break; }
 	signBox = {x, y, w, h}; heroBox = {hx0, hy0, hx1 - hx0, hy1 - hy0};
 	const bool below = y > over_ + h; const int cx = clampi(tip, x + 9, x + w - 9), mx = x + w / 2; const u32 e = locked ? hexColor("#8a3a34") : near_ ? Edge : Rust;
@@ -147,7 +156,7 @@ void Game::hearth()
 	const int i = hover >= 0 ? hover : close;
 	if (mode == Mode::Play && leaving < 0 && i >= 0 && i < static_cast<int>(l.size())) sign(l[static_cast<size_t>(i)], i == close);
 	if (lastRoom < 0 || !F.spec.hub) return;
-	const std::string name = RoomName[lastRoom], under = lastRoom == 1 ? std::to_string(save.souls) + (save.souls == 1 ? " soul" : " souls") : lastRoom == 2 ? "Practice" : lastRoom == 3 ? std::to_string(save.gear.items.size()) + (save.gear.items.size() == 1 ? " piece" : " pieces") : "Safe";
+	const auto [name, under] = roomLabel();
 	const int w = std::max(U.textWidth(name), U.textWidth(under)) + 22, right = fl(viewW * pixelScale / textScale) - 16;
 	U.rect(right - w, 16, w, 40, hexColor("#0d0811")); U.rect(right - 2, 16, 2, 40, Edge);
 	U.text(right - 12 - U.textWidth(name), 22, name, Gold);

@@ -56,6 +56,14 @@ void Game::arrow(int x, int y, bool up)
 	U.rect(x + 3, y + (up ? 5 : 0), 3, 4, c);
 }
 
+/** Hode og skuldre i fargen til helten som har tingen på seg. */
+void Game::wornMark(int x, int y, Cls c)
+{
+	const u32 k = classDef(c).color; const std::array<int, 4> rows[] = {{3, 0, 4, 1}, {2, 1, 6, 3}, {3, 4, 4, 1}, {1, 6, 8, 1}, {0, 7, 10, 3}};
+	for (const auto& r : rows) U.rect(x + r[0] - 1, y + r[1] - 1, r[2] + 2, r[3] + 2, Line);
+	for (const auto& r : rows) U.rect(x + r[0], y + r[1], r[2], r[3], k);
+}
+
 void Game::itemCell(int x, int y, int side_, const Item* it, u32 edge)
 {
 	box(x, y, side_, side_, edge, it ? blend(tint(*it), hexColor("#120c15"), .82) : hexColor("#130d17"));
@@ -193,7 +201,9 @@ void Game::character()
 		const Item* e = k < static_cast<int>(l.size()) ? G.find(l[static_cast<size_t>(k)]) : nullptr;
 		const bool hot = e && hit(FirstBag + i, x, y, cs, cs, e->name());
 		itemCell(x, y, cs, e, !e ? hexColor("#2a1f2c") : e->id == eyed ? Bright : hot ? Gold : blend(tint(*e), Line, usable(*e, c) ? .35 : .65));
-		if (e && G.better(c, *e)) arrow(x + cs - 12, y + 3, true);
+		Cls of; GearSpot there;
+		if (e && G.wearer(e->id, of, there)) wornMark(x + cs - 13, y + 3, of); // tas den, mister en annen helt den
+		else if (e && G.better(c, *e)) arrow(x + cs - 12, y + 3, true);
 	}
 
 	// Kortene under: det man har på til venstre, og det man ser på til høyre
@@ -242,6 +252,7 @@ void Game::character()
 	else if (old) { const int y = card(*old, bx, yy, kh, "Wearing", Dim, Rule_, false); powers(*old, bx, y, 9); }
 	else { box(bx, yy, kw, kh, Rule_, hexColor("#17101b")); para(bx + 10, yy + 9, kw - 18, fits ? std::string("Nothing worn here yet.") : std::string("Only the ") + classDef(static_cast<Cls>(it->def().hero)).name + " can use this.", Dim, 16); }
 	int y = card(*it, rx, yy, kh, held_ ? std::string("Worn by the ") + classDef(who).name : "New", Bright, tint(*it), true);
+	if (s && held_) { wornMark(rx + 6, y - 1, who); U.text(rx + 20, y, std::string("On the ") + classDef(who).name, Gold, 1, true); y += step; }
 	if (!fits) powers(*it, rx, y, 9);
 	else
 	{
