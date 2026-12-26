@@ -10,6 +10,7 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 |---|---|---|
 | Spill, kart, UI-kode, Unreal | `unreal/Source/` unntatt lyddelene under | Utviklerteam |
 | Figurer og miljø | `tools/pixel/`, `assets/*.js` | Utviklerteam |
+| Ny grafikk til Echoes, gear, The Vault og The Forge | Nye filer: `tools/pixel/echoes.py`, `tools/pixel/gear.py`, `tools/pixel/vault.py` | Designteam. Felles filer i `tools/pixel/` endres fortsatt bare av utviklerteamet. |
 | Lyd og musikk | `tools/sound/`, `assets/sounds.npz`, `Core/Audio.cpp`, og `class Audio`, `enum Sfx` og `SfxNames` i `Core/TowerCore.h` | Lydteam |
 | Tester | `tests/` og `.github/`, unntatt `tests/core.cpp` | Testteam |
 | Kjernetesten | `tests/core.cpp` | Utviklerteam til 0.05 er slått sammen, deretter testteam. Nye tester legges i egne filer. |

@@ -433,6 +433,17 @@ static void lagring()
 		// Hver linje i What's New får plass på den smaleste skjermen
 		Play q; std::string wide; q.g.resize(1280, 720); for (const Release& r : releases()) for (const char* l : r.news) if (q.g.U.W / 14 + q.g.U.textWidth(std::string("- ") + l, 1) > q.g.U.W - 20) wide += std::string(" ") + l;
 		expect(wide.empty(), "What's New får plass" + wide);
+		int y = 720 / q.g.uiScale() / 2 - 104; for (int i = 0; i < 2; i++) y += 34 + static_cast<int>(releases()[static_cast<size_t>(i)].news.size()) * 14;
+		expect(y - 10 <= 720 / q.g.uiScale() - 48, "både denne og forrige utgave vises i What's New");
+	}
+	{
+		// Gåing er stille. Et slag i luften høres, så testen vet at lyden er på
+		static const std::string snd = file("unreal/Content/Tower/sound.bin");
+		Play q; expect(q.g.audio.load(reinterpret_cast<const u8*>(snd.data()), snd.size()), "leser sound.bin");
+		q.g.save = Save(); q.g.enterHub(); q.wait(.5); q.g.audio.voices.clear();
+		const double was = q.g.p.stride; q.g.useBot = true; q.g.botX = 1; q.wait(.6); q.g.botX = -1; q.wait(.6);
+		expect(q.g.p.stride != was && q.g.audio.voices.empty(), "ingen steglyd");
+		q.g.audio.play(Sfx::Swing); expect(!q.g.audio.voices.empty(), "andre lyder spilles");
 	}
 	{
 		// Hver fiende viser at et slag kommer før det gjør skade
