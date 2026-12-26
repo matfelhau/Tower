@@ -502,10 +502,10 @@ int Renderer::frame(const Sheet& s, const char* anim, double dir, int i) const
 	return a.first + pmod(rnd(dir / (Tau / a.dirs)), a.dirs) * a.len + clampi(i, 0, a.len - 1);
 }
 
-/** Hvor stor del av figuren som er skjult av det som alt er tegnet, fra 0 til 1. */
 /** Dybden til en linje i figuren, målt fra føttene. Det som er nedenfor føttene, ligger på gulvet nærmere kamera, og følger det. */
 static double lineDepth(int below) { return below > 0 ? Renderer::DX / 12 * below : .5 * below / Renderer::KY; }
 
+/** Hvor stor del av figuren som er skjult av det som alt er tegnet, fra 0 til 1. */
 double Renderer::covered(const Sheet& S, int fi, double x, double y, double z) const
 {
 	const Frame& f = S.f[static_cast<size_t>(fi)];
