@@ -461,8 +461,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 	if (!mine) return;
 	tally("broken");
 	// En kiste har alltid noe i seg
-	const int n = run.lab ? 0 : q.kind > 2 ? 2 : rand() < .22;
-	for (int i = 0; i < n; i++) souls.push_back({q.x + i * .3, q.z, -i * .12, false, false, true});
+	if (!run.lab && (q.kind > 2 || rand() < .22)) souls.push_back({q.x, q.z, 0, false, false, true});
 }
 
 void Game::smashAll(double x, double z, double r, double dir, double half)

@@ -255,7 +255,8 @@ void ATowerController::PlayerTick(float DeltaTime)
 	In.accept = Hit({EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom});
 	In.back = Hit({EKeys::Escape, EKeys::BackSpace, EKeys::Gamepad_FaceButton_Right});
 	In.click = Hit({EKeys::LeftMouseButton});
-	In.usesPad = bPadAttack || FMath::Abs(PadX) + FMath::Abs(PadY) > 0.3;
+	In.usesPad = Hit({EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right})
+		|| bPadAttack || FMath::Abs(PadX) + FMath::Abs(PadY) > 0.3;
 
 	// Musen måles i spillets egne piksler, for bildet kan stikke noen piksler utenfor vinduet.
 	float MouseX = 0, MouseY = 0;

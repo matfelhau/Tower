@@ -41,7 +41,7 @@ struct Keys
 	}
 	bool press(Input& in, const std::string& k) const
 	{
-		const std::map<std::string, bool Input::*> field = {{"dash", &Input::dash}, {"pause", &Input::pause}, {"map", &Input::map}, {"use", &Input::use}, {"up", &Input::up}, {"down", &Input::down}, {"left", &Input::left}, {"right", &Input::right}, {"accept", &Input::accept}, {"back", &Input::back}, {"click", &Input::click}};
+		const std::map<std::string, bool Input::*> field = {{"dash", &Input::dash}, {"pause", &Input::pause}, {"map", &Input::map}, {"use", &Input::use}, {"up", &Input::up}, {"down", &Input::down}, {"left", &Input::left}, {"right", &Input::right}, {"accept", &Input::accept}, {"back", &Input::back}, {"click", &Input::click}, {"usesPad", &Input::usesPad}};
 		const auto q = of.find(k);
 		if (q == of.end()) return false;
 		for (const std::string& f : q->second) if (field.count(f)) in.*field.at(f) = true;
@@ -336,7 +336,7 @@ static void dorer()
 	q.key("E"); expect(q.g.mode == Mode::Ask, "E ved døren spør først"); q.wait(1); expect(q.g.mode == Mode::Ask && q.g.F.spec.hub, "og venter på svar");
 	q.key("Escape"); q.wait(1); expect(q.g.mode == Mode::Play && q.g.F.spec.hub, "Escape lar helten bli");
 	q.key("E"); q.key("D"); q.key("E"); q.wait(3); expect(!q.g.F.spec.hub, "E to ganger går inn, uansett hvilken knapp som er valgt"); q.g.enterHub(); q.wait(.5);
-	q.walk(q.g.F.doors[0].front); q.key("Gamepad_FaceButton_Top"); q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play && q.g.F.spec.hub, "kontroller: B lar helten bli");
+	q.walk(q.g.F.doors[0].front); q.key("Gamepad_FaceButton_Top"); expect(q.g.useKey() == "Y", "kontroller: skiltet viser Y etter bare ett trykk"); q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play && q.g.F.spec.hub, "kontroller: B lar helten bli");
 	q.key("Gamepad_FaceButton_Top"); q.key("Gamepad_FaceButton_Bottom"); q.wait(3); expect(!q.g.F.spec.hub, "kontroller: Y og A går inn"); q.g.enterHub(); q.wait(.5);
 	q.enter(0); expect(!q.g.F.spec.hub && q.g.run.door == 0, "en klart dør kan spilles igjen");
 }
