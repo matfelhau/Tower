@@ -111,12 +111,12 @@ void Game::openWindow(Mode m)
 	if (!windowed()) behind = mode;
 	if (!tabFits(m)) return;
 	in_.back = in_.pause = in_.tabLeft = in_.tabRight = in_.zoom = in_.accept = false; in_.open = {}; // samme trykk skal ikke gjøre noe mer i vinduet
-	mode = m; pick = 0; reading = false; nodeOver = -1; grab = false; drag = 0; panT = 0; buttons.clear();
+	vault = false; mode = m; pick = 0; reading = false; nodeOver = -1; grab = false; drag = 0; panT = 0; buttons.clear();
 	if (behind == Mode::Play) saveDirty = true;
 	audio.play(Sfx::Click);
 }
 
-void Game::shutWindow() { mode = behind; focus = 0; pick = 0; drag = 0; buttons.clear(); }
+void Game::shutWindow() { vault = false; mode = behind; focus = 0; pick = 0; drag = 0; buttons.clear(); }
 
 /** Mus, taster og kontroller i vinduet. Fanene byttes med Q og E eller skulderknappene. */
 void Game::steer()

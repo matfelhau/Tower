@@ -227,7 +227,7 @@ struct Cage { std::vector<int> cells; int spot = -1, bars = -1, room = -1; Inmat
 struct Floor
 {
 	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1, blocked = 0;
-	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures; std::vector<Bars> bars; std::vector<Cage> cages;
+	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1, desk = -1; std::vector<Fixture> fixtures; std::vector<Bars> bars; std::vector<Cage> cages;
 	/** Rommet til The Horde eller -1, portene inn til det, og plassen til kisten. */ int horde = -1; std::vector<Bars> gates; Pot prize{0, 0, 3};
 	const char* name() const { return spec.title ? spec.title : theme().name; }
 	const ThemeDef& theme() const { return themeDef(spec.theme); }
@@ -237,7 +237,8 @@ struct Floor
 };
 Floor buildFloor(const FloorSpec& spec);
 /** Den trygge etasjen: dørene, de andre heltene (posts) og steinen med rekorder. */
-Floor buildHub();
+/** pieces er hvor mye gear som er samlet. Hyllene i The Vault fylles etter det. */ Floor buildHub(int pieces = 0, bool legend = false);
+/** Hvor fulle hyllene er: 0 er tomme, 1 halvfulle og 2 fulle. */ int shelved(int pieces);
 std::vector<int> flood(const std::vector<Cell>& cells, int from);
 /** Rutene slik de er når portene er åpne, og cellene også hvis cells er sant. */
 std::vector<Cell> unbarred(const Floor& F, bool cells);
@@ -689,10 +690,10 @@ private:
 	/** Knappen for å bruke noe, på det spilleren holder i. */
 	std::string useKey() const { return padUsed ? "Y" : "E"; }
 	/** Noe som kan brukes i The Hearth. i er døren eller helten, og lock er grunnen til at den er stengt. */
-	struct Thing { enum Kind { Door, Hero, Altar, Stone, Lever } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
+	struct Thing { enum Kind { Door, Hero, Altar, Stone, Lever, Vault } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
 	static constexpr int AskW = 372, AskH = 150, PauseW = 260, PauseH = 196;
 	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
-	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
+	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 4> roomT{};
 	/** Der skiltet og helten står i grensesnittet: x, y, bredde og høyde. */ std::array<int, 4> signBox{}, heroBox{};
 	std::vector<Thing> things() const;
 	void outlines();
@@ -919,6 +920,7 @@ private:
 	void right(int x, int y, const std::string& s, u32 c, int scale = 1);
 	void middle(int x, int y, const std::string& s, u32 c, int scale = 1);
 	// Helten, det hen har på og sekken (Wardrobe.cpp)
+	/** Vinduet er åpnet ved disken i The Vault. Der kan man kle på alle heltene. */ bool vault = false; Cls looked = Cls::Warrior; /** Helten som vises i Character. */ Cls shown() const { return vault ? looked : save.cls; }
 	void character(); /** Id-ene i sekken: det helten kan bruke først, og så det nyeste. */ std::vector<int> bag() const; void pickPiece(int id); void equip(); void gearPress(int id);
 	void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge); void totals(int x, int y, int w, int step);
 	/** Gjenstanden som er valgt, plassen den byttes inn på, og siden i sekken. */ int gearId = 0, bagPage = 0; GearSpot into = GearSpot::Weapon;
