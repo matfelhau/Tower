@@ -431,7 +431,8 @@ void Game::journal()
 		const int fi = R.frame(S, n && hot ? "walk" : "idle", .785, n ? fl(uiT * (hot ? 9 : 3.2) + i) : 0); const Frame& f = S.f[static_cast<size_t>(fi)];
 		U.clip(x + 2, y + 2, cw - 4, ch - 4);
 		const int feet = y + ch - 28;
-		figure(S, fi, x + cw / 2, feet, !s && f.h * 2 < ch - 40 && f.w * 2 < cw + 10 ? 2 : 1, n == 0);
+		const int k_ = !s && f.h * 2 < ch - 40 && f.w * 2 < cw + 10 ? 2 : 1, wide = f.w * k_ > cw - 4 ? (f.ox * 2 + f.w) * k_ / 2 : 0; // de brede midtstilles, så ingen mister bare den ene siden
+		figure(S, fi, x + cw / 2 - wide, feet, k_, n == 0);
 		U.clip();
 		if (n) middle(x + cw / 2, y + ch - 18, big(n), on ? Bright : Dim);
 	}
@@ -441,7 +442,7 @@ void Game::journal()
 	const int fi = R.frame(S, n ? "walk" : "idle", .785, n ? fl(uiT * 9) % 8 : 0), feet = pane.Y + (s ? 124 : 186); const Frame& f = S.f[static_cast<size_t>(R.frame(S, "idle", .785, 0))];
 	int k = s ? 2 : 3; while (k > 1 && (f.h * k > feet - pane.Y + 10 || f.w * k > info + 8)) k--;
 	U.clip(rx - 6, pane.Y - 6, info + 12, pane.H); figure(S, fi, rx + info / 2, feet, k, n == 0); U.clip();
-	int y = feet + (s ? 14 : 20);
+	int y = feet + (s ? 18 : 28);
 	for (const std::string& l : U.wrap(n ? d.name : "Not met yet", s ? info : info / 2)) { U.text(rx, y, l, s ? Gold : Bright, s ? 1 : 2, true); y += s ? 16 : 24; }
 	if (n) { U.text(rx, y, "Slain " + big(n), s ? Dim : Gold, 1, true); para(rx, y + (s ? 22 : 24), info, Pages[i].text, Text, s ? 15 : 17); }
 	U.text(rx, pane.Y + pane.H - 12, std::to_string(met) + " of " + std::to_string(PageCount) + " met", Dim, 1, true);

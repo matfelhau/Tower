@@ -561,8 +561,14 @@ static void evner()
 	{ Play q; q.room(); give(q, {"reap", "focus1", "focus2"}); q.g.cast(q.g.p, 0); expect(std::fabs(q.g.p.cool[static_cast<size_t>(Ability::Reap)] - 10 * .86) < .01, "ventetiden blir kortere"); }
 	for (const bool wiz : {true, false})
 	{
-		Play q; q.room(wiz ? Cls::Wizard : Cls::Hunter); give(q, {wiz ? "lance" : "fan"}); q.g.p.dir = Tau / 4; still(q, .2); q.g.cast(q.g.p, 0); q.wait(.4);
-		expect(lost(q.g.foes[0]) > 0, wiz ? "Soul Lance treffer en fiende helt inntil" : "Blade Fan treffer en fiende helt inntil");
+		int hits_ = 0, all = 0;
+		for (const double d : {.03, .2, .45}) for (int i = 0; i < 16; i++, all++)
+		{
+			const double a = i * Tau / 16;
+			Play q; q.room(wiz ? Cls::Wizard : Cls::Hunter); give(q, {wiz ? "lance" : "fan"}); q.g.p.dir = a; still(q, d * std::sin(a), d * std::cos(a)); q.g.cast(q.g.p, 0); for (int n = 0; n < 24; n++) q.g.step(1 / 60.); // grovere trinn enn spillets egne: skuddet skal ikke kunne hoppe over noen
+			hits_ += lost(q.g.foes[0]) > 0;
+		}
+		expect(hits_ == all, std::string(wiz ? "Soul Lance" : "Blade Fan") + " treffer en fiende helt inntil, i alle retninger (" + std::to_string(hits_) + " av " + std::to_string(all) + ")");
 	}
 	for (const bool wiz : {true, false})
 	{

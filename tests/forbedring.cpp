@@ -176,7 +176,6 @@ static void doorlight(Game& g)
 	expect(kept == 3, "heltene beholder fargene foran en åpen dør");
 }
 
-/** The Endless Cells: spaken åpner cellen, og den som sitter der, kommer ut som venn, fiende eller skatt. */
 /** En fiende som står helt oppå helten, treffes av alle våpen. */
 static void hugged(Game& g)
 {
@@ -196,6 +195,62 @@ static void hugged(Game& g)
 	}
 }
 
+/** Vennen kommer alltid fram, også forbi hjørner som så vidt stikker inn i veien. */
+static void companion(Game& g)
+{
+	Rng r(5); int lost = 0, idle = 0, tries = 0;
+	auto open = [&] { for (size_t k = 0; k < g.F.bars.size(); k++) { g.latches[k].pulled = g.latches[k].open = g.latches[k].freed = true; for (const int n : g.F.bars[k].tiles) g.F.cells[static_cast<size_t>(n)].solid = false; } };
+	auto spot = [&](double& x, double& z) { do { const Cell& c = r.pick(g.F.cells); x = c.i + r.next() - .5; z = c.j + r.next() - .5; } while (!g.stand(x, z, .26)); };
+	for (u32 seed = 60; seed < 72; seed++) for (int n = 0; n < 40; n++)
+	{
+		if (!n) { room(g, Theme::Celler, Goal::Sjeler, seed); g.useBot = false; open(); }
+		g.foes.clear(); g.shots.clear(); g.pots.clear(); while (g.heroes > 1) g.party[static_cast<size_t>(--g.heroes)] = Player();
+		spot(g.p.x, g.p.z); g.p.inv = 1e9;
+		Player& h = g.join(n % 2 ? Cls::Hunter : Cls::Warrior); h.guest = true; h.hp = h.max = 4; h.inv = 1e9; spot(h.x, h.z);
+		if (seed == 67 && !n) { h.x = 32.49; h.z = 28.37; g.p.x = 10.29; g.p.z = 51.91; }
+		tries++;
+		if (n % 4 == 3)
+		{
+			// En fiende som står stille i nærheten, skal angripes
+			Actor* f = nullptr;
+			for (int i = 0; i < 200 && !f; i++) { const double x = h.x + r.next() * 10 - 5, z = h.z + r.next() * 10 - 5; bool see = g.stand(x, z, .26); const double d = hyp(x - h.x, z - h.z); for (double s = .3; s < d; s += .3) see &= g.stand(h.x + (x - h.x) / d * s, h.z + (z - h.z) / d * s, .2); if (see && d > 2) f = &g.foes[static_cast<size_t>(g.spawn(Foe::Skjelett, x, z))]; }
+			if (!f) continue;
+			g.p.x = h.x; g.p.z = h.z; f->st = St::Rest; f->t = 99; f->hp = f->max = 50;
+			for (int i = 0; i < 420 && f->hp == 50; i++) g.step(1 / 60.);
+			idle += f->hp == 50;
+			continue;
+		}
+		for (int i = 0; i < 60 * 40 && hyp(h.x - g.p.x, h.z - g.p.z) > 3; i++) g.step(1 / 60.);
+		lost += hyp(h.x - g.p.x, h.z - g.p.z) > 3;
+	}
+	expect(!lost, ("vennen kommer alltid fram til deg, hang fast " + std::to_string(lost) + " av " + std::to_string(tries)).c_str());
+	expect(!idle, ("vennen når fram til fienden den ser, ikke " + std::to_string(idle) + " ganger").c_str());
+	// Sjelene vennen plukker opp, er dine
+	room(g, Theme::Celler, Goal::Sjeler, 60); g.useBot = false; g.p.hp = 2; g.p.soul = 8; const int had = g.run.souls;
+	Player& h = g.join(Cls::Warrior); h.guest = true; h.hp = h.max = 4; h.x = g.p.x + 2; h.z = g.p.z; h.hp = 3;
+	Soul q{}; q.x = h.x; q.z = h.z; q.t = 1; g.souls.push_back(q); for (int i = 0; i < 30; i++) g.step(1 / 60.);
+	expect(g.souls.empty() && g.p.hp == 3 && h.hp == 3 && g.run.souls >= had, "sjelene vennen plukker opp, heler deg");
+}
+
+/** Står helten bak noe høyt, lyser omrisset i heltens farge, også i mørket. */
+static void covered(Game& g)
+{
+	room(g, Theme::Kapell, Goal::Lys, 11); g.useBot = false; g.fade = 0;
+	const u32 mine = classDef(g.p.cls).color; double most = 0, least = 1; int lit = 0, stray = 0;
+	for (const Cell& c : g.F.cells)
+	{
+		if (!c.isFree() || !g.stand(c.i, c.j) || (most > .8 && least < .05)) continue;
+		g.p.x = g.p.ox = g.lookX = c.i; g.p.z = g.p.oz = g.lookZ = c.j; g.p.y = g.p.oy = c.h; g.step(1 / 60.); g.draw(0);
+		const double v = g.R.covered(g.figure(g.p), g.heroFrame(g.p), g.p.x, g.p.y, g.p.z);
+		int n = 0; for (const u32 q : g.R.hero.px) n += (q & 0xffffff) == (mine & 0xffffff);
+		if (v > most) { most = v; lit = n; }
+		if (v < least) { least = v; stray = n; }
+	}
+	expect(most > .8 && lit > 60, "omrisset lyser når helten er skjult i mørket");
+	expect(least < .05 && stray < 10, "og er borte når helten er synlig");
+}
+
+/** The Endless Cells: spaken åpner cellen, og den som sitter der, kommer ut som venn, fiende eller skatt. */
 static void prison(Game& g)
 {
 	std::ifstream sf("unreal/Content/Tower/sound.bin", std::ios::binary);
@@ -301,6 +356,8 @@ int main()
 	volley(g);
 	doorlight(g);
 	hugged(g);
+	covered(g);
+	companion(g);
 	prison(g);
 	return failed;
 }
