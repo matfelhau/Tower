@@ -286,8 +286,8 @@ static void veier()
 			const std::vector<FloorSpec> plan = planDoor(d, s * 41);
 			for (size_t i = 0; i < plan.size(); i++)
 			{
-				const bool boss = plan[i].goal == Goal::Boss, want = d.grade && !boss && i + 1 < plan.size() && plan[i + 1].goal != Goal::Boss;
-				wrong += plan[i].fork != want && (i + 1 < plan.size() || !d.endless); forks += want;
+				const bool boss = plan[i].goal == Goal::Boss, may = d.grade && !boss && i + 1 < plan.size() && plan[i + 1].goal != Goal::Boss, want = d.endless ? plan[i].fork : may; // The Endless Stair har dem sjeldnere, se gruppen stair
+				wrong += plan[i].fork != want || (want && !may); forks += want;
 				if (boss) continue;
 				for (const Road r : {Road::None, Road::Souls, Road::Gear})
 				{
@@ -349,7 +349,7 @@ static void veier()
 	for (const int door : {1, 3}) for (const Road r : {Road::Souls, Road::Gear})
 	{
 		// Hele veien: velge dør, komme fram, og få det skiltet lovet
-		Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.startRun(door); const std::string at_ = std::string(door > 2 ? "The Endless Stair" : "The Bell Tower") + (r == Road::Gear ? ", farlig: " : ", trygg: "); q.g.foes.clear(); q.g.p.inv = 1e9;
+		Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.startRun(door); if (door > 2) for (u32 k_ = 1; !q.g.F.spec.fork; k_++) q.g.begin(q.g.runFor(door, k_)); const std::string at_ = std::string(door > 2 ? "The Endless Stair" : "The Bell Tower") + (r == Road::Gear ? ", farlig: " : ", trygg: "); q.g.foes.clear(); q.g.p.inv = 1e9;
 		const size_t k = r == Road::Gear; q.wait(.1); expect(q.g.F.doors.size() == 2 && q.g.F.doors[k].road == r, at_ + "første etasje har to dører");
 		const Doorway d = q.g.F.doors[k]; auto stand_ = [&](double o) { q.g.p.x = d.x() + (d.fx ? o : 0); q.g.p.z = d.z() + (d.fx ? 0 : o); };
 		stand_(1.4); q.wait(.2); expect(q.g.nearWay() == static_cast<int>(k) && q.g.signBox[2] > 0, at_ + "skiltet vises før dørene er åpne"); stand_(.5); q.wait(.5); expect(q.g.leaving < 0 && q.g.run.i == 0, at_ + "en stengt dør slipper ingen inn");
@@ -1414,6 +1414,31 @@ static void stair()
 		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(.2);
 		expect(q.g.F.doors.size() == 4 && q.g.F.doors[3].stair && q.g.unlocked(door), "The Endless Stair har egen, åpen dør");
 		q.enter(3, 8); expect(!q.g.F.spec.hub && q.g.run.endless && q.g.run.echoes && q.g.run.i == 0, "og man kommer inn i tårnet uten topp");
+	}
+	{
+		// To dører én gang på hver tiende etasje, aldri rett under sjefen, og ikke alltid på samme sted (sak 215)
+		int wrong = 0; std::set<int> spots;
+		for (u32 k = 1; k <= 60; k++) for (int ten = 0; ten < 4; ten++) { int n = 0; for (int i = 0; i < 10; i++) if (stairFloor(k * 313, ten * 10 + i).fork) { n++; spots.insert(i); wrong += i % 5 > 2; } wrong += n != 1; }
+		expect(!wrong && spots.size() == 6, "The Endless Stair har to dører én gang på hver tiende etasje: " + std::to_string(wrong) + " feil");
+	}
+	{
+		// Alt gear beholdes her. Den som slår alle, åpner alt og alltid velger den farlige veien, skal ikke drukne i det (sak 215)
+		Play q; double found = 0; int chests = 0, forks = 0, dull = 0; constexpr int Runs = 12;
+		for (int k = 0; k < Runs; k++)
+		{
+			q.g.save = Save(); q.g.begin(q.g.runFor(door, 1000u + static_cast<u32>(k) * 17)); q.g.luck = Rng(static_cast<u32>(k) * 7919 + 5);
+			for (int i = 0; i < 30; i++)
+			{
+				q.g.run.i = i; q.g.enter(); q.g.leaving = -1; q.g.p.inv = 1e9; q.g.mode = Mode::Play;
+				for (size_t n = 0; n < q.g.foes.size() && n < 200; n++) if (q.g.foes[n].alive() && q.g.foes[n].type != Foe::Tyv) { q.g.p.hp = q.g.p.max; q.g.kill(q.g.foes[n]); }
+				for (Pot& o : q.g.pots) if (!o.gone) { const size_t was = q.g.drops.size(); const bool road = o.road == Road::Gear; o.shut = 0; q.g.smash(o, 0, 1); if (road) { chests++; dull += q.g.drops.size() != was + 1 || q.g.drops.back().it.rarity < Rarity::Rare; } }
+				const std::vector<Drop> l = q.g.drops; q.g.drops.clear(); for (const Drop& o : l) q.g.take(o.it);
+				q.g.gains.clear(); q.g.over = q.g.win = 0; if (q.g.F.spec.fork) { forks++; q.g.takeRoad(Road::Gear); }
+			}
+			found += q.g.run.found;
+		}
+		found /= Runs; const std::string much = std::to_string(found).substr(0, 4);
+		expect(found > 9 && found < 13.2, "rundt 12 ting på 30 etasjer når man tar alt og alltid velger den farlige veien: " + much); expect(chests == forks && chests && !dull, "og kisten på den farlige veien holder det skiltet lover");
 	}
 	{
 		bool same = true, bosses = true, varied = true, rules = true;

@@ -660,7 +660,7 @@ enum class Gift { One, Three, Bargain };
 struct Fuse { double x, z, t; };
 struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; /** Rørt av utviklerpanelet. */ bool dev = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan;
 	/** Runden gir en Echo etter hver etasje. */ bool echoes = false; /** Hvor mange ganger hver er valgt. Resten teller mot neste gang de virker. */ std::array<int, EchoCount> echo{}; int marrow = 0, grown = 0, tolls = 0, raised = 0;
-	/** Det heltene hadde på da runden startet, og hvor mye gear som ble funnet. */ Gear::Worn wore{}; int found = 0;
+	/** Det heltene hadde på da runden startet, og hvor mye gear som ble funnet. */ Gear::Worn wore{}; int found = 0; /** Kister åpnet på The Dangerous Way. */ int vowed = 0;
 	/** The Endless Stair: rekorden da runden startet, det hardeste treffet, og forbannelsene man har tatt. */ bool endless = false; int best = 0, top = 0; std::array<int, CurseCount> curse{};
 	int level(Echo e) const { return echo[static_cast<size_t>(e)]; }
 	int cursed(Curse c) const { return curse[static_cast<size_t>(c)]; }
@@ -805,7 +805,7 @@ private:
 	Rng luck{7}; /** Plassen i drops til det helten står ved. */ int atDrop = -1;
 	/** Det helten nettopp fikk. */ struct Gain { Item it; double t = 0; }; std::vector<Gain> gains; /** Gull og jern fra kister og sjefer. */ struct Purse { int gold = 0, iron = 0; double t = 9; } purse; void earn(int gold, int iron); void purseSign(int y);
 	int tier() const { return run.endless ? 1 + run.i / 5 : std::max(0, run.door) + run.loop; }
-	/** The Endless Stair er lang, og alt man finner der beholdes. Derfor blir det færre funn jo flere man har. */ double scarce() const { const double k = 2. / (2 + run.found); return run.endless ? k * k * .5 : 1; }
+	/** The Endless Stair er lang, og alt man finner der beholdes. Derfor blir det færre funn jo flere man har. En kiste fra The Dangerous Way teller som tre. */ double scarce() const { const double k = 2. / (2 + run.found + 2 * run.vowed); return run.endless ? k * k * .5 : 1; }
 	void drop(double x, double z, Rarity least = Rarity::Common); void take(Item it); void loot(double dt); void drawDropFloor(); void drawDrops(); void dropSigns();
 	// Killing Spree (Spree.cpp)
 	int spreeTier() const; int spreeSpeed(const Player& h) const; int spreeSouls() const; int spreeDmg() const; void streak(); void spreeing(double dt); void drawSpree(); void spreeSign();

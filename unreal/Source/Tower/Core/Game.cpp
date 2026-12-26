@@ -615,7 +615,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 	if (!mine) return;
 	tally("broken");
 	if (q.kind > 2) { Rng own(F.spec.seed + static_cast<u32>(rnd(q.x * 97) * 389 + rnd(q.z * 97))); const int g = 3 + 2 * std::min(tier(), 8) + own.range(0, 4); const bool rich = q.glow && q.road != Road::Souls; earn(rich ? g * 3 : g, rich || own.next() < .5 ? 1 : 0); } // egne tall, så det ikke endrer hva slags gear som faller
-	if (q.road == Road::Gear) drop(q.x, q.z, Rarity::Rare);
+	if (q.road == Road::Gear) { run.vowed++; drop(q.x, q.z, Rarity::Rare); }
 	else if (q.kind > 2 && q.road == Road::None && ((q.glow && !run.endless) || luck.next() < .7 * scarce())) drop(q.x, q.z, q.rich ? Rarity::Rare : Rarity::Common);
 	// En kiste har alltid noe i seg
 	if (!run.lab && (q.kind > 2 || rand() < .22)) for (int i = 0; i < q.loot; i++) souls.push_back({q.x + (i ? spark() - .5 : 0), q.z + (i ? spark() * .8 : 0), -i * .05, false, false, true});

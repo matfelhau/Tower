@@ -836,7 +836,8 @@ FloorSpec stairFloor(u32 seed, int i)
 	if (part > 1 && !T.boss) if (const Rule more = mixed[static_cast<size_t>((n + 1) % 4)]; !s.has(more)) s.rules.push_back(more);
 	s.goal = T.boss ? Goal::Boss : s.has(Rule::Morke) ? Goal::Lys : q.pick(T.goals);
 	s.boss = part % 2 ? Foe::Klokkeren : Foe::Vokter;
-	s.fork = n < 3; // etasjen under sjefen har én dør, og sjefen også
+	// To dører én gang på hver tiende etasje, siden alt gear beholdes her. Aldri rett under sjefen. Egen trekning, så resten av etasjen er den samme
+	const int pick = Rng(seed * 61u + static_cast<u32>(i / 10) * 9973u + 7u).range(0, 5); s.fork = i % 10 == pick / 3 * 5 + pick % 3;
 	s.grade = part ? 2 : 1; s.depth = i; s.crowd = std::min(2.2, .9 + .06 * i);
 	s.seed = static_cast<u32>(q.range(1, 1000000000));
 	return s;
