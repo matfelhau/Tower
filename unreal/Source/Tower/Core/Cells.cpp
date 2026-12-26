@@ -132,12 +132,23 @@ void Game::ally(Player& h)
 	if (h.down) return;
 	const ClassDef& C = classDef(h.cls);
 	const Actor* foe_ = nullptr; double best = 8;
-	const auto clear = [&](double x, double z) { const double d = hyp(x - h.x, z - h.z); for (double s = .3; s < d; s += .3) if (!stand(h.x + (x - h.x) / d * s, h.z + (z - h.z) / d * s, .2)) return false; return true; };
+	// Vennen trenger .26 til hver side for å gå, men ser en fiende gjennom en litt smalere åpning
+	const auto clear = [&](double x, double z, double r) { const double d = hyp(x - h.x, z - h.z); for (double s = .3; s < d; s += .3) if (!stand(h.x + (x - h.x) / d * s, h.z + (z - h.z) / d * s, r)) return false; return true; };
 	for (const Actor& f : foes)
 	{
 		const double d = hyp(f.x - h.x, f.z - h.z);
-		if (f.alive() && f.type != Foe::Dukke && f.st != St::Rise && f.st != St::Pile && (f.st != St::Idle || d < 4) && d < best && clear(f.x, f.z)) { best = d; foe_ = &f; }
+		if (f.alive() && f.type != Foe::Dukke && f.st != St::Rise && f.st != St::Pile && (f.st != St::Idle || d < 4) && d < best && clear(f.x, f.z, .2)) { best = d; foe_ = &f; }
 	}
+	const Cell* c = cellAt(h.x, h.z);
+	// Rett fram når det er fri bane, ellers til den naboruten som er nærmest målet
+	const auto toward = [&](double x, double z, const std::vector<int>& steps, double& gx, double& gz)
+	{
+		gx = x; gz = z;
+		if (!c || steps.empty() || clear(x, z, .26)) return;
+		int least = steps[static_cast<size_t>(at(c->i, c->j))];
+		for (const int m : {at(c->i + 1, c->j), at(c->i - 1, c->j), at(c->i, c->j + 1), at(c->i, c->j - 1)})
+			if (m >= 0 && steps[static_cast<size_t>(m)] >= 0 && steps[static_cast<size_t>(m)] < least) { least = steps[static_cast<size_t>(m)]; gx = m / GridN; gz = m % GridN; }
+	};
 	const double away = hyp(p.x - h.x, p.z - h.z);
 	if (foe_ && away < 10)
 	{
@@ -146,20 +157,18 @@ void Game::ally(Player& h)
 		h.ctl.attack = best < near_ + (C.melee ? .3 : 1);
 		const double go = best > near_ ? 1 : !C.melee && best < 3 ? -.8 : 0;
 		h.ctl.x = dx * go; h.ctl.z = dz * go;
+		if (const Cell* e = go > 0 && !clear(foe_->x, foe_->z, .26) ? cellAt(foe_->x, foe_->z) : nullptr)
+		{
+			double gx, gz; toward(foe_->x, foe_->z, flood(F.cells, at(e->i, e->j)), gx, gz);
+			const double l = std::max(hyp(gx - h.x, gz - h.z), .01);
+			h.ctl.x = (gx - h.x) / l; h.ctl.z = (gz - h.z) / l;
+		}
 		// Et kast til siden når slaget er på vei
 		if (foe_->st == St::Wind && foe_->t < .2 && best < foe_->reach + .3 && foe_->move == Move::Hugg && h.dcd <= -1.5) { h.ctl.dash = true; h.ctl.x = dz; h.ctl.z = -dx; h.ctl.attack = false; }
 		return;
 	}
-	if (away < 2) return;
-	const Cell* c = cellAt(h.x, h.z);
-	if (!c) return;
-	double gx = p.x, gz = p.z;
-	if (!clear(p.x, p.z))
-	{
-		int least = paths[0][static_cast<size_t>(at(c->i, c->j))];
-		for (const int m : {at(c->i + 1, c->j), at(c->i - 1, c->j), at(c->i, c->j + 1), at(c->i, c->j - 1)})
-			if (m >= 0 && paths[0][static_cast<size_t>(m)] >= 0 && paths[0][static_cast<size_t>(m)] < least) { least = paths[0][static_cast<size_t>(m)]; gx = m / GridN; gz = m % GridN; }
-	}
+	if (away < 2 || !c) return;
+	double gx, gz; toward(p.x, p.z, paths[0], gx, gz);
 	const double l = std::max(hyp(gx - h.x, gz - h.z), .01), k = std::min(1., away - 1.6);
 	h.ctl.x = (gx - h.x) / l * k; h.ctl.z = (gz - h.z) / l * k;
 }

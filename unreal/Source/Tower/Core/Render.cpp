@@ -491,6 +491,22 @@ int Renderer::frame(const Sheet& s, const char* anim, double dir, int i) const
 	return a.first + pmod(rnd(dir / (Tau / a.dirs)), a.dirs) * a.len + clampi(i, 0, a.len - 1);
 }
 
+/** Hvor stor del av figuren som er skjult av det som alt er tegnet, fra 0 til 1. */
+double Renderer::covered(const Sheet& S, int fi, double x, double y, double z) const
+{
+	const Frame& f = S.f[static_cast<size_t>(fi)];
+	int fx, fy, all = 0, gone = 0;
+	project(x, y, z, fx, fy);
+	const double zf = depth(x, y, z) - .36;
+	for (int b = 0; b < f.h; b++) for (int a = 0; a < f.w; a++)
+	{
+		const int X = fx + f.ox + a, Y = fy + f.oy + b;
+		if (X < 0 || Y < 0 || X >= VW || Y >= VH || S.r[static_cast<size_t>((f.y + b) * S.W + f.x + a)] == 255) continue;
+		all++; gone += zf - .5 * std::max(0, fy - Y) / KY > 1e-3 + ZB[static_cast<size_t>(Y * VW + X)];
+	}
+	return all ? static_cast<double>(gone) / all : 0;
+}
+
 void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const ActorStyle& o)
 {
 	const Frame& f = S.f[static_cast<size_t>(fi)];
@@ -506,6 +522,8 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	table(x, y + 1, z, o.fade ? std::max(1.6, Looks[themeI].figure) : Looks[themeI].figure); // gjenferdet er gjennomsiktig og må alltid lyse
 	for (double& v : TV) if (v > .5) v = .5 + .26 * (1 - std::exp((.5 - v) / .26)); // sterkt lys skal ikke bleke figurene hvite
 	const std::vector<u32>& pale = A->ramp("ghost");
+	// Er mye av helten skjult, for eksempel bak en søyle, lyser omrisset i heltens farge. Det synes også i mørket.
+	const bool lost = o.xray && covered(S, fi, x, y, z) > .35;
 	for (int b = std::max(0, -Y0); b < h && Y0 + b < VH; b++)
 	{
 		const int Y = Y0 + b;
@@ -521,7 +539,15 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 			if (o.dissolve > 0 && dither(X >> 1, Y >> 1) + .5 < o.dissolve + (static_cast<double>(b) / h - .5) * .3) continue;
 			const bool odd = (X + Y) & 1, em = m < 64 && EMI[static_cast<size_t>(m)];
 			if (o.fade && b > h * .62 && odd) continue;
-			if (zz > ZB[P]) { if (o.xray && odd) { if (lifting) under.push_back({P, FB[P]}); FB[P] = m == 250 ? Ink0 : mix(o.xray, FB[P]); } continue; }
+			if (zz > ZB[P])
+			{
+				const bool edge = lost && m == 250;
+				if (!o.xray || (!odd && !edge)) continue;
+				if (lifting) under.push_back({P, FB[P]});
+				FB[P] = edge ? o.xray : m == 250 ? Ink0 : mix(o.xray, FB[P]);
+				if (edge) glowing.push_back({p, FB[P]});
+				continue;
+			}
 			u32 c = m == 250 ? (o.rim ? o.rim : Ink0) : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]);
 			if (o.flash && m < 64) c = mix(mix(c, o.flash), o.flash);
 			if (o.dark) c = m == 250 ? hexColor("#4a4258") : mix(mix(c, Ink0), Ink0);

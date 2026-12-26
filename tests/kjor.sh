@@ -16,12 +16,12 @@ compile() {
 	"${CXX:-g++}" -std=c++17 -O2 -Iunreal/Source/Tower/Core -pthread $private -c "$2" -o "$1/$(dirname "$2" | tr '/' '_')_$(basename "$2" .cpp).o"
 }
 export -f compile
-tests=(core play dev forbedring codex_souls codex_lang)
+tests=(core play dev forbedring codex_souls codex_lang codex_input)
 printf '%s\n' "${tests[@]/%/.cpp}" | sed 's|^|tests/|' | cat - <(printf '%s\n' "${src[@]}") | xargs -P "$(nproc)" -I{} bash -c 'compile "$0" "$1"' "$out" {} || { echo "Bygget feilet"; exit 1; }
 for t in "${tests[@]}"; do "${CXX:-g++}" "$out/tests_$t.o" "$out"/unreal_*.o -o "$out/$t" -pthread || { echo "Bygget feilet"; exit 1; }; done
 
 mkdir "$out/bilder"
-jobs=("core gen" "core audio" "core input $out/bilder" "dev" "forbedring" "codex_souls 1 3" "codex_souls 4 6" "codex_souls 7 9" "codex_souls 10 12" "codex_lang")
+jobs=("core gen" "core audio" "core input $out/bilder" "dev" "forbedring" "codex_souls 1 3" "codex_souls 4 6" "codex_souls 7 9" "codex_souls 10 12" "codex_lang" "codex_input")
 for g in fiender utgang sjefer dorer kontroll skjerm vindu lagring helter likt kister opprydding evner echoes; do jobs+=("play $g"); done
 for d in 0 1 2; do for h in warrior wizard hunter; do jobs+=("core bot $h $d"); done; done
 
