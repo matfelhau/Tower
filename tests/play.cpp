@@ -1517,6 +1517,13 @@ static void gear()
 		}
 		expect(make("helm", Rarity::Epic, {}).kind() == "Epic helm" && make("sword", Rarity::Rare, {}).kind() == "Rare axe", "det står hva slags ting det er");
 		{
+			// Pilen på rutene i sekken lover aldri for mye
+			Gear W; auto put2 = [&](GearSpot s, Item it) { W.wear(Cls::Wizard, s, W.add(std::move(it))); };
+			expect(W.better(Cls::Wizard, make("hat", Rarity::Common, {{"crit", 2}})) && !W.better(Cls::Wizard, make("helm", Rarity::Common, {{"crit", 2}})), "pil på det helten kan bruke, ikke på det andre");
+			put2(GearSpot::Head, make("hat", Rarity::Rare, {{"crit", 2}, {"armor", 2}}));
+			expect(W.better(Cls::Wizard, make("hat", Rarity::Rare, {{"crit", 3}, {"armor", 2}})) && !W.better(Cls::Wizard, make("hat", Rarity::Rare, {{"crit", 3}})) && !W.better(Cls::Wizard, make("hat", Rarity::Rare, {{"crit", 2}, {"armor", 2}})), "bare når noe blir bedre og ingenting dårligere");
+		}
+		{
 			// Ting fra de første etasjene er svakere enn ting høyt oppe, og ingen er over taket alene
 			Rng r(5); int low = 0, high = 0; bool over = false;
 			for (int i = 0; i < 4000; i++) for (const int tier : {0, 8}) for (const auto& p : rollItem(r, Cls::Warrior, tier, Rarity::Epic).powers) { const PowerDef& d = powerDefs()[static_cast<size_t>(p.first)]; over = over || p.second > d.cap || p.second < 1; if (d.stat == Stat::Reach) (tier ? high : low) += p.second; }
