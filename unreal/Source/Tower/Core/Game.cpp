@@ -106,8 +106,9 @@ void Game::score()
 	if (mode == Mode::Play && !home) for (const Actor& f : foes) if (f.alive() && f.st != St::Idle && f.st != St::Pile && f.type != Foe::Dukke) n += near(f.x, f.z).volume;
 	if (mode == Mode::Play) danger = n > 0;
 	const bool dead = p.hp <= 0 && (over > 0 || mode == Mode::End);
-	audio.setMusic(dead ? Audio::Silence : home ? Audio::Hearth : F.spec.goal == Goal::Boss && !open ? (arriveT < 0 || (arriving() && arriveT < 1) ? Audio::Silence : F.spec.boss == Foe::Kormester ? song.on ? Audio::Chapel : Audio::Silence : Audio::Boss) : F.spec.theme == Theme::Celler ? Audio::Cells : Audio::Floors);
+	audio.setMusic(dead ? Audio::Silence : home ? Audio::Hearth : F.spec.goal == Goal::Boss && !open ? (arriveT < 0 || (arriving() && arriveT < 1) ? Audio::Silence : F.spec.boss == Foe::Kormester ? song.on ? Audio::Chapel : Audio::Silence : F.spec.boss == Foe::Dronning ? Audio::Drowned : Audio::Boss) : F.spec.theme == Theme::Celler ? Audio::Cells : Audio::Floors);
 	audio.setTension(n / 2.5);
+	audio.setWater((court.level - 1) / 2.);
 	audio.setDoor(openDoor());
 }
 
@@ -148,7 +149,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	if (realRun) saveDirty = true; // sjelene fra etasjen før er trygge selv om spillet stopper
 	water = has(Rule::Tidevann) ? -1 : -9;
 	R.build(F);
-	horde = Horde(); spree = Streak(); song = Song(); latches.assign(F.bars.size(), Latch()); speech.clear(); alarmed = false;
+	horde = Horde(); spree = Streak(); song = Song(); court = Court(); latches.assign(F.bars.size(), Latch()); speech.clear(); alarmed = false;
 	pots = F.pots;
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
 	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; training = false; lastRoom = -9; roomT.fill(-99); close = hover = -1;
@@ -207,7 +208,7 @@ int Game::spawn(Foe type, double x, double z, bool rise)
 		f.part = static_cast<int>(std::count_if(foes.begin(), foes.end(), [](const Actor& e) { return e.type == Foe::Sanger; })) % 3;
 		f.sheet = &assets.sheets.at(Dress[f.part]);
 	}
-	f.x = x; f.z = z; f.y = 0;
+	f.x = x; f.z = z; f.y = type == Foe::Dronning ? CourtFloor - 4.6 : 0; f.under = type == Foe::Dronning;
 	f.hp = f.max = D.hp + run.loop * (type == Foe::Minne || D.ai == Move::Boss ? 8 : 1) + stairLife(type);
 	f.st = rise ? St::Rise : St::Idle; f.t = rise ? .7 : rand() * 2;
 	f.dir = rand() * Tau; f.ph = rand() * 9; f.safe = std::max(0, at(rnd(x), rnd(z)));
@@ -303,7 +304,7 @@ bool Game::lit(const Actor& f) const
 
 void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double knock)
 {
-	if (!f.alive() || f.st == St::Rise) return;
+	if (!f.inReach() || f.st == St::Rise) return;
 	const double l = std::max(hyp(dx, dz), 1e-6);
 	const Sfx sound = dmg > 1 ? Sfx::Crush : h.cls == Cls::Warrior ? Sfx::Hit : Sfx::Stick;
 	if (f.type == Foe::Dukke) { f.flash = .1; audio.play(Sfx::Stick); burst(f.x, 1, f.z, Fire1, 7, 2.5); kick(.06, .03); return; }
@@ -346,7 +347,7 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	burst(f.x, f.y + .8 * f.sz, f.z, f.type == Foe::Druknet ? hexColor("#8fe0b0") : f.type == Foe::Gjenferd ? hexColor("#c4ceff") : BoneCol, dmg > 1 ? 14 : 8);
 	audio.play(sound);
 	if (skill(h, Stat::Burn) && f.burn <= 0) { f.burn = 1.4; f.fire = stat(h, Stat::Burn); f.burnBy = who(h); }
-	if (skill(h, Stat::Frost)) { f.cold = 2; f.chill = stat(h, Stat::Frost) > 1 ? .2 : .6; }
+	if (skill(h, Stat::Frost)) { freeze(f.x, f.z, 1.1, 1.6); f.cold = 2; f.chill = stat(h, Stat::Frost) > 1 ? .2 : .6; }
 	if (skill(h, Stat::Execute) && f.hp == 1 && f.max > 2) f.hp = 0;
 	// Liv av treff går langsomt med vilje. Dette er den eneste kilden til liv per treff, så taket er ett hjerte per femten
 	if (skill(h, Stat::Lifesteal) && !quiet && ++h.strikes >= 18 - 3 * stat(h, Stat::Lifesteal)) { h.strikes = 0; heal(h, 1); }
@@ -499,7 +500,7 @@ double Game::aim(const Player& h)
 	for (const Actor& f : foes)
 	{
 		const double d = hyp(f.x - h.x, f.z - h.z), a = std::atan2(f.x - h.x, f.z - h.z);
-		if (!f.alive() || d > range) continue;
+		if (!f.inReach() || d > range) continue;
 		const double s = d + std::fabs(wrapAngle(a - h.dir)) * 1.2;
 		if (s < best) { best = s; dir = a; }
 	}
@@ -643,7 +644,7 @@ std::vector<size_t> Game::around(const Player& h, double r, double half) const
 	for (size_t i = 0; i < foes.size(); i++)
 	{
 		const double x = foes[i].x - h.x, z = foes[i].z - h.z, d = hyp(x, z);
-		if (foes[i].alive() && d < r + (foes[i].sz - 1) * .5 && (d < .6 || std::fabs(wrapAngle(std::atan2(x, z) - h.dir)) < half) && !barred(h.x, h.z, foes[i].x, foes[i].z)) l.push_back(i);
+		if (foes[i].inReach() && d < r + (foes[i].sz - 1) * .5 && (d < .6 || std::fabs(wrapAngle(std::atan2(x, z) - h.dir)) < half) && !barred(h.x, h.z, foes[i].x, foes[i].z)) l.push_back(i);
 	}
 	return l;
 }
@@ -702,6 +703,7 @@ bool Game::cast(Player& h, int slot)
 	{
 		audio.play(Sfx::Freeze, here);
 		const std::vector<size_t> l = around(h, 2.7);
+		freeze(h.x, h.z, 3.2, 6);
 		if (more) hit(l, more, 0);
 		for (const size_t i : l) if (Actor& f = foes[i]; f.alive()) { f.cold = 4; f.chill = .2; meet(f); if (!grand(f)) { f.stun = 1.8; if (f.st == St::Wind || f.st == St::Rest) { f.st = St::Rest; f.t = 1.8; } } }
 		break;
@@ -817,7 +819,7 @@ void Game::player(Player& h, double dt)
 	if (over > 0 || h.down) return;
 	double mx, mz;
 	moveDir(h, mx, mz);
-	const double mv = hyp(mx, mz), sp = C.speed * (1 + (stat(h, Stat::Speed) + spreeSpeed(h)) / 100.) * (h.wet ? .55 : 1) * (h.hit > .3 ? .45 : 1);
+	const double mv = hyp(mx, mz), sp = C.speed * (1 + (stat(h, Stat::Speed) + spreeSpeed(h)) / 100.) * (h.wet ? wading(h) : 1) * (h.hit > .3 ? .45 : 1);
 	if (h.dash > 0)
 	{
 		h.dash -= dt;
@@ -914,6 +916,7 @@ void Game::foe(Actor& f, double dt)
 	if (f.st == St::Rise) { if (f.t <= 0) f.st = St::Chase; return; }
 	if (over > 0 || mode != Mode::Play) { f.st = St::Idle; return; }
 	if (f.type == Foe::Kormester || f.part >= 0) { chorus(f, h, dt); return; }
+	if (f.type == Foe::Dronning) { queen(f, h, dt); return; }
 	const int i = rnd(f.x), j = rnd(f.z), n = at(i, j), pd = n < 0 ? -1 : dist_[static_cast<size_t>(n)];
 	if (f.st == St::Idle)
 	{
@@ -1048,7 +1051,8 @@ static double past(double x, double z, double x0, double z0, double x1, double z
 void Game::world(double dt)
 {
 	ft += dt;
-	if (has(Rule::Tidevann))
+	if (F.spec.theme == Theme::Hoffet) tide(dt);
+	else if (has(Rule::Tidevann))
 	{
 		const double ph = std::fmod(ft + 9, 16);
 		water = (ph < 6 ? -.95 : ph < 8 ? lerp(-.95, -.04, (ph - 6) / 2) : ph < 14 ? -.04 : lerp(-.04, -.95, (ph - 14) / 2)) + std::sin(ft * 1.4) * .015;
@@ -1103,7 +1107,7 @@ void Game::world(double dt)
 		{
 			// Sjelen svinger mot den nærmeste fienden
 			const Actor* to = nullptr; double least = 9;
-			for (const Actor& f : foes) if (const double d = hyp(f.x - s.x, f.z - s.z); f.alive() && f.st != St::Rise && f.type != Foe::Dukke && d < least) { least = d; to = &f; }
+			for (const Actor& f : foes) if (const double d = hyp(f.x - s.x, f.z - s.z); f.inReach() && f.st != St::Rise && f.type != Foe::Dukke && d < least) { least = d; to = &f; }
 			if (to) { const double want = std::atan2(to->x - s.x, to->z - s.z); s.dir += clampd(wrapAngle(want - s.dir), -dt * 14, dt * 14); s.vx = std::sin(s.dir) * 9; s.vz = std::cos(s.dir) * 9; }
 		}
 		const double fromX = s.x, fromZ = s.z;
@@ -1132,7 +1136,7 @@ void Game::world(double dt)
 			{
 				Actor& f = foes[i];
 				const int id = static_cast<int>(i);
-				if (!f.alive() || std::count(s.struck.begin(), s.struck.end(), id) || past(f.x, f.z, fromX, fromZ, s.x, s.z) >= .5 * std::max(1., f.sz)) continue;
+				if (!f.inReach() || std::count(s.struck.begin(), s.struck.end(), id) || past(f.x, f.z, fromX, fromZ, s.x, s.z) >= .5 * std::max(1., f.sz)) continue;
 				s.struck.push_back(id);
 				quiet += s.echo; hitFoe(f, party[static_cast<size_t>(s.by)], s.dmg, s.vx, s.vz, s.knock); quiet -= s.echo;
 				if (s.pierce-- > 0) continue;
@@ -1485,6 +1489,7 @@ int Game::foeFrame(const Actor& f) const
 {
 	const Sheet& s = *f.sheet;
 	if (arriving() && f.type == F.spec.boss) return arrivalFrame(f);
+	if (court.on && f.alive() && f.type == Foe::Dronning) return queenFrame(f);
 	if (song.on && f.alive() && (f.part >= 0 || f.type == Foe::Kormester)) return songFrame(f);
 	const bool dies = s.a.count("die") > 0;
 	const double q = t + f.ph;
@@ -1605,7 +1610,7 @@ void Game::draw(double dt)
 
 	if (!menu)
 	{
-		for (const Actor& f : foes) if (f.alive() && f.st != St::Pile) R.shadow(f.x, f.z, groundH(f.x, f.z), .36 * f.sz);
+		for (const Actor& f : foes) if (f.inReach() && f.st != St::Pile) R.shadow(f.x, f.z, groundH(f.x, f.z), .36 * f.sz);
 		for (const Pot& o : pots) R.shadow(o.x, o.z, groundH(o.x, o.z), .30);
 		if (over <= 0) for (const Player* h : standing()) R.shadow(h->x, h->z, groundH(h->x, h->z), .36);
 		// Skjoldet følger helten og slukner med siste bein
@@ -1650,7 +1655,7 @@ void Game::draw(double dt)
 	if (!menu)
 	{
 		const Actor* under = nullptr;
-		if (mode == Mode::Play && hasMouse && mouseUsed && !peaceful()) for (const Actor& f : foes) if (f.alive() && f.st != St::Pile && R.touches(*f.sheet, foeFrame(f), f.x, f.y, f.z, pointerX, pointerY)) under = &f;
+		if (mode == Mode::Play && hasMouse && mouseUsed && !peaceful()) for (const Actor& f : foes) if (f.inReach() && f.st != St::Pile && R.touches(*f.sheet, foeFrame(f), f.x, f.y, f.z, pointerX, pointerY)) under = &f;
 		aimed = under;
 		for (const Actor& f : foes)
 		{
@@ -1748,6 +1753,7 @@ void Game::draw(double dt)
 	}
 	bits.erase(std::remove_if(bits.begin(), bits.end(), [](const Bit& b) { return b.l <= 0; }), bits.end());
 	if (has(Rule::Tidevann)) R.water(water, t);
+	if (F.spec.theme == Theme::Hoffet && !menu) drawCourt();
 	if ((has(Rule::Morke) || F.spec.unlit) && !menu) R.dark();
 	if (song.on && !menu) drawSong();
 	R.eyes();

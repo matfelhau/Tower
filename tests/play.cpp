@@ -83,8 +83,15 @@ struct Play
 		wait(.3);
 	}
 	Actor& foe(Foe f, double dx, double dz = 0) { return g.foes[static_cast<size_t>(g.spawn(f, g.p.x + dx, g.p.z + dz))]; }
-	/** Ett angrep som er ferdig før funksjonen er tilbake. */
-	void strike(const Actor& f) { while (g.p.cd > 0) wait(.02); g.p.dir = std::atan2(f.x - g.p.x, f.z - g.p.z); g.attack(); wait(.25); }
+	/** Ett angrep som er ferdig før funksjonen er tilbake. Fienden kan dø og bli fjernet mens vi venter, og da slås det ikke. */
+	void strike(const Actor& f)
+	{
+		while (g.p.cd > 0) wait(.02);
+		if (std::none_of(g.foes.begin(), g.foes.end(), [&](const Actor& a) { return &a == &f; })) return;
+		g.p.dir = std::atan2(f.x - g.p.x, f.z - g.p.z);
+		g.attack();
+		wait(.25);
+	}
 	/** Går til en rute med spaken eller tastene, aldri ved å flytte helten direkte. */
 	bool walk(int cell, double limit = 60, const std::function<bool()>& stop = [] { return false; })
 	{
@@ -285,10 +292,11 @@ static void sjefer()
 				const Room& m = q.g.F.rooms[0]; const double a = i / 60. * .5, r = i % 1200 < 600 ? 4 : 1.8;
 				q.g.p.x = b->x + std::sin(a) * r; q.g.p.z = b->z + std::cos(a) * r;
 				if (!q.g.cellAt(q.g.p.x, q.g.p.z)) { q.g.p.x = m.cx; q.g.p.z = m.cz; }
-				const size_t before = q.g.shots.size();
+				const auto own = [&] { return static_cast<size_t>(std::count_if(q.g.shots.begin(), q.g.shots.end(), [&](const Shot& e) { return !e.mine && e.why == b->D->name; })); }; // pilene til bueskytterne teller ikke
+				const size_t before = own();
 				q.g.step(1 / 60.);
 				if (b->st == St::Wind) moves.insert(static_cast<int>(b->move));
-				rings = std::max(rings, q.g.rings.size()); if (b->move == Move::Vifte && b->st == St::Rest) fan = std::max(fan, q.g.shots.size() - std::min(before, q.g.shots.size()));
+				rings = std::max(rings, q.g.rings.size()); if (b->move == Move::Vifte && b->st == St::Rest) fan = std::max(fan, own() - std::min(before, own()));
 				most = std::max(most, q.g.foes.size()); still &= q.g.cellAt(b->x, b->z) != nullptr;
 			}
 			expect(fan == (half ? 9u : 7u), std::string("viften har ") + (half ? "ni" : "sju") + " kuler " + (half ? "når sjefen er halvveis nede" : "i starten") + " (målt " + std::to_string(fan) + ")");
@@ -439,7 +447,7 @@ static void skjerm()
 // ---------------------------------------------------------------- vinduet med faner
 /** Alt er møtt, funnet og besøkt, med store tall. */
 // Oppslagsverket: antall fiender (også ditt gamle jeg, som ikke har noen side), sider, sjefer og steder, og siden til The Bell Ringer
-constexpr int Foes = static_cast<int>(Foe::Dukke), Leaves = Foes - 1, Masters = 3, Places = static_cast<int>(Theme::Koret) + 1, Bell = Leaves - Masters + 1, Leafs = Leaves * 2 + 15 + Places; // Leafs er alle sidene til sammen
+constexpr int Foes = static_cast<int>(Foe::Dukke), Leaves = Foes - 1, Masters = 4, Places = static_cast<int>(Theme::Hoffet) + 1, Bell = Leaves - Masters + 1, Leafs = Leaves * 2 + 15 + Places; // Leafs er alle sidene til sammen
 static void fillJournal(Stats& S)
 {
 	for (int i = 0; i < Foes; i++) { const std::string id = foeDef(static_cast<Foe>(i)).id; S.kills[id] = 12345; S.deaths[foeDef(static_cast<Foe>(i)).name] = 1234; S.count["dealt.foe." + id] = 1234567; S.count["taken.foe." + id] = 12345; S.count["first.foe." + id] = 20813; S.count["seen." + id + ".galleri"] = 9; S.count["fastest.boss." + id] = 5999; }

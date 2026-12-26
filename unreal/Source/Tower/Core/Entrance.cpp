@@ -18,6 +18,7 @@ const Entrance& entrance(Foe f)
 	static const Entrance D[] = {
 		{Foe::Klokkeren, "He never stopped ringing for the dead", Sfx::Ringer, .9, 1.0, {.9}, false},
 		{Foe::Kormester, "The dead still sing for him", Sfx::Maestro, .1, 1.0, {.9}, false},
+		{Foe::Dronning, "She took the sea down with her", Sfx::Queen, .1, 1.0, {}, false},
 		{Foe::Vokter, "No key has ever left this hall", Sfx::Warden, .1, 1.15, {.1, .6, 1.1}, true}};
 	for (const Entrance& e : D) if (e.who == f) return e;
 	static const Entrance Plain{Foe::Dukke, "", Sfx::Roar, .3, .6, {}, false};
@@ -57,6 +58,7 @@ bool Game::arrive(double dt)
 		kick(e.beats.size() > 1 ? .25 : .7, 0);
 		burst(b->x + std::sin(b->dir) * .8, .15, b->z + std::cos(b->dir) * .8, hexColor("#a08a78"), e.beats.size() > 1 ? 16 : 60, e.beats.size() > 1 ? 3 : 7);
 	}
+	if (b->type == Foe::Dronning) { b->under = false; b->y = CourtFloor - 4.6 * clampd(1 - now / .8, 0, 1); if (at_(.3) || at_(1.1)) splash(b->x, b->z, 40); } // hun stiger opp av vannet
 	if (now >= Length - (arriveFrom > 0 ? Length - arriveFrom - Shortcut : 0)) greet(*b);
 	return true;
 }
@@ -101,6 +103,7 @@ int Game::arrivalFrame(const Actor& f) const
 		if (q < hit) return R.frame(s, "atk", f.dir, clampi(fl((q - .25) / (hit - .25) * 4), 0, 3));
 		if (q < hit + .6) return R.frame(s, "atk", f.dir, std::min(7, 4 + fl((q - hit) / .6 * 4)));
 	}
+	if (f.type == Foe::Dronning) return R.frame(s, q < .8 ? "dive" : "cast", f.dir, q < .8 ? 5 - std::min(4, fl(q * 5)) : q < 1.6 ? 3 + fl(q * 6) % 3 : 7);
 	return R.frame(s, "idle", f.dir, fl(t * 3.2) % 4);
 }
 

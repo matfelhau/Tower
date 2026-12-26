@@ -39,7 +39,7 @@ static void where()
 		}
 		bad += planDoor(doorDefs()[0], seed).back().boss != Foe::Vokter;
 	}
-	expect(!bad && with > 320 && with < 480, "han venter øverst i halvparten av rundene bak dør 2 og 3, og aldri bak den første (" + std::to_string(with) + " av 800)");
+	expect(!bad && with > 210 && with < 330, "han venter øverst i en tredel av rundene bak dør 2 og 3, og aldri bak den første (" + std::to_string(with) + " av 800)");
 	const Floor F = buildFloor(plan().back());
 	int singers = 0; for (const FoeSpawn& f : F.foes) singers += f.type == Foe::Sanger;
 	expect(singers == 3 && F.foes.size() == 4 && F.lights.size() == 4, "tre sangere, dirigenten og fire lys i salen");
