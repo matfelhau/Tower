@@ -139,10 +139,10 @@ bool GearLook::dress(const std::string& hero, const Sheet& base, const std::vect
 	return true;
 }
 
-bool GearLook::portrait(const std::string& hero, const std::vector<std::string>& worn, Sheet& out) const
+bool GearLook::portrait(const std::string& hero, const std::vector<std::string>& worn, Sheet& out, bool large) const
 {
 	Sheet s;
-	if (!build("portrait_", hero, 6, worn, s)) return false;
+	if (!build(large ? "large_" : "portrait_", hero, 6, worn, s)) return false;
 	out = std::move(s);
 	return true;
 }

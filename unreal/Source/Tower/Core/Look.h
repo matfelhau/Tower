@@ -14,8 +14,8 @@ public:
 	/** Lager arket til en helt. base er heltens vanlige ark, og gir bevegelsene. worn er navn på lag, det samme som Item::icon(), for eksempel "warrior_helm_epic".
 	    Gear som er felles for heltene, heter "alle_belt_rare". Våpen, hode, bryst og føtter uten gear får "common", som er klærne helten alltid har hatt. Er noe galt, svarer den false og out er uendret. */
 	bool dress(const std::string& hero, const Sheet& base, const std::vector<std::string>& worn, Sheet& out) const;
-	/** Det store bildet av helten i Character: seks bilder, i samme rekkefølge som heltens seks i arket «portrett». */
-	bool portrait(const std::string& hero, const std::vector<std::string>& worn, Sheet& out) const;
+	/** Det store bildet av helten i Character: seks bilder, i samme rekkefølge som heltens seks i arket «portrett». large er samme bilde halvannen gang så stort, tegnet for seg. */
+	bool portrait(const std::string& hero, const std::vector<std::string>& worn, Sheet& out, bool large = false) const;
 
 private:
 	bool build(const std::string& before, const std::string& hero, size_t shots, const std::vector<std::string>& worn, Sheet& s) const;

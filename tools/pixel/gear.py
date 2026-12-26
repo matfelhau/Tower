@@ -258,13 +258,13 @@ def shot(h,q,an,d,i):
     """Ett bilde av ett lag, med dybde. q=None gir hele figuren slik den er i dag."""
     SEL[0]=q;P=export.hero(FIG[h],an,i);SEL[0]=None
     return near(export.raw(P,d*np.pi/4,1.,170,170,85,125,rad=1.75,hgt=2.75,depth=True),q) if P else None
-def big(h,q,i):
-    """Det store bildet i Character, tegnet som pj() i export.py. Dybden flyttes litt, så det som er nærmest, får plass i én byte."""
+def big(h,q,i,k=1.):
+    """Det store bildet i Character, tegnet som pj() i export.py. k=1.5 gir den store utgaven, til skjermer der ett punkt i vinduet er to piksler. Dybden flyttes litt, så det som er nærmest, får plass i én byte."""
     SEL[0]=q;P=export.hero(FIG[h],'idle',i);SEL[0]=None
     if not P:return None
-    def far(b,*a,**k):draw(b,*a,**k);b.z+=1.2
+    def far(b,*a,**kw):draw(b,*a,**kw);b.z+=1.2 if k==1 else 2.4
     old=export.draw;export.draw=far
-    try:return near(export.raw(P,.62,2.6,460,460,230,350,rad=2.,hgt=2.9,depth=True),q)
+    try:return near(export.raw(P,.62,2.6*k,int(460*k),int(460*k),int(230*k),int(350*k),rad=2.,hgt=2.9,depth=True),q)
     finally:export.draw=old
 def key(r):
     """Dybden som avgjør hva som er foran. Konturen ligger litt bak figuren."""
@@ -288,7 +288,7 @@ def hide(r,body):
 def job(a):
     h,an,d,i=a;L=[shot(h,q,an,d,i) for q in LAYERS];return [L[0]]+[hide(r,L[0]) for r in L[1:]]
 def job_big(a):
-    h,i=a;L=[big(h,q,i) for q in LAYERS];return [L[0]]+[hide(r,L[0]) for r in L[1:]]
+    h,i,k=a;L=[big(h,q,i,k) for q in LAYERS];return [L[0]]+[hide(r,L[0]) for r in L[1:]]
 def pack(h,R):
     """R: ett sett lag per bilde, i samme rekkefølge som bildene i assets/<helt>.js."""
     used=[(j,q) for j,q in enumerate(LAYERS) if any(r[j] for r in R)];out=bytearray(b'GEAR'+struct.pack('<HH',len(used),len(R)))
@@ -317,7 +317,7 @@ if __name__=='__main__':
     if len(pick)<len(names):q=parts(open(path,'rb').read());n=len(HEROES);out.update(zip(HEROES,q));out['portrett']=b''.join(q[n:])
     with Pool() as p:
         for n in sorted(pick,key=lambda n:n!='portrett'): # det raske først, så en feil synes med en gang
-            if n=='portrett':R=p.map(job_big,[(h,i) for h in HEROES for i in range(6)],chunksize=1);out[n]=b''.join(pack('portrait_'+h,R[j*6:j*6+6]) for j,h in enumerate(HEROES))
+            if n=='portrett':N=[(s+h,h,k) for s,k in(('portrait_',1.),('large_',1.5)) for h in HEROES];R=p.map(job_big,[(h,i,k) for _,h,k in N for i in range(6)],chunksize=1);out[n]=b''.join(pack(m,R[j*6:j*6+6]) for j,(m,_,_) in enumerate(N))
             else:out[n]=pack(n,p.map(job,[(n,an,d,i) for an,(c,k) in ANIM[n].items() for d in range(k) for i in range(c)],chunksize=4))
             print(n,len(out[n])//1024,'kB',round(time.time()-t),'s',flush=True)
     b=b''.join(out[n] for n in names);open(path,'wb').write(b);print('gear.bin',len(b)//1024,'kB')

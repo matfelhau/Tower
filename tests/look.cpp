@@ -38,7 +38,7 @@ int main(int c, char** v)
 	expect(all, "alle våpen, hjelmer, brystplater og støvler har et lag med samme navn som ikonet");
 	static const char* More[] = {"shoulder", "cape", "gloves", "belt", "legs", "wrist"};
 	all = true;
-	for (const char* h : {"warrior", "wizard", "hunter"}) for (const char* m : More) for (const char* g : Grades) for (const char* p : {"", "portrait_"}) all &= L.has(std::string(p) + h + "_" + m + "_" + g);
+	for (const char* h : {"warrior", "wizard", "hunter"}) for (const char* m : More) for (const char* g : Grades) for (const char* p : {"", "portrait_", "large_"}) all &= L.has(std::string(p) + h + "_" + m + "_" + g);
 	expect(all, "skuldre, kappe, hansker, belte, bein og håndledd har lag til alle heltene");
 
 	double slowest = 0, most = 0;
@@ -72,6 +72,10 @@ int main(int c, char** v)
 			ok = true;
 			for (int m = 1; m < 16; m++) ok &= L.portrait(id, wear(m % 4, m / 4, (m % 4 + m / 4) % 4, (m % 4 + m / 2) % 4), s) && sound(s, mine) && s.r != big.r;
 			expect(ok, (id + ": det store bildet viser blandet gear").c_str());
+			// Den store utgaven: samme figur, halvannen gang så høy
+			Sheet huge; ok = L.portrait(id, {}, huge, true) && huge.f.size() == 6;
+			for (size_t k = 0; ok && k < 6; k++) ok = std::abs(huge.f[k].h - big.f[k].h * 1.5) < 6 && std::abs(huge.f[k].w - big.f[k].w * 1.5) < 6;
+			expect(ok, (id + ": den store utgaven er halvannen gang så stor").c_str());
 		}
 		{
 			// Hver av de nye plassene synes for seg, og alle ti kan bæres samtidig

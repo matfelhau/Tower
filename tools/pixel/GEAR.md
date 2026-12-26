@@ -17,12 +17,12 @@ look.dress("warrior", assets.sheets.at("warrior"), {"warrior_helm_epic", "warrio
 - Skuldrene og kappen som hører til brystplaten, er egne lag (`own_shoulder`, `own_cape`). Spillet bytter dem ut når helten har egne skuldre eller egen kappe på.
 - Arket har de samme bildene i samme rekkefølge som `assets/<helt>.js`, så `heroFrame()` og alle bevegelsene virker uendret. Størrelsen på arket kan variere.
 - Har helten ikke gear som synes, kan spillet bruke det vanlige arket og hoppe over `dress`.
-- `look.portrait("warrior", worn, s)` lager det store bildet i Character på samme måte. Arket får seks bilder, i samme rekkefølge som heltens seks i arket `portrett`. Velg størrelsen på skjermen etter det vanlige bildet, ellers kan helten hoppe i størrelse når et høyt våpen tas på.
+- `look.portrait("warrior", worn, s)` lager det store bildet i Character på samme måte. Arket får seks bilder, i samme rekkefølge som heltens seks i arket `portrett`. Velg størrelsen på skjermen etter det vanlige bildet, ellers kan helten hoppe i størrelse når et høyt våpen tas på. Med `true` til slutt får du samme bilde halvannen gang så stort.
 - Er noe galt med filen, svarer `load` eller `dress` false. Da kan spillet tegne det vanlige arket.
 
 ## Formatet
 
-Tall er little endian. Filen har seks deler etter hverandre: først én per helt, og så én per helt til det store bildet, der navnene på lagene begynner med `portrait_`. Hver del ser slik ut:
+Tall er little endian. Filen har ni deler etter hverandre: først én per helt, så én per helt til det store bildet (navnene på lagene begynner med `portrait_`), og til slutt den store utgaven av det (`large_`). Hver del ser slik ut:
 
 | Felt | Type |
 |---|---|
