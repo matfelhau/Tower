@@ -1248,6 +1248,23 @@ static void stair()
 		Save s; s.read(q.g.save.write()); expect(s.stats.count["top.door.stair"] == 7 && s.ghostDoor == door && s.ghostDepth == 6, "og den er der etter lagring");
 		q.key("Enter"); expect(q.g.mode == Mode::Play && q.g.run.endless && q.g.run.i == 0 && q.g.run.best == 7 && std::all_of(q.g.run.echo.begin(), q.g.run.echo.end(), [](int n) { return !n; }), "Climb again starter nederst, uten Echoes og med rekorden");
 	}
+	{
+		// Rekorden og livslinjen til sjefen, og overskriftene i handelen, har hver sin plass (sak 168)
+		std::string bad;
+		for (const auto& z : Screens) for (const bool large : {false, true})
+		{
+			Play q; q.g.save = Save(); q.g.save.large = large; q.g.resize(z[0], z[1]); if (large && !q.g.roomForLarge) continue;
+			climb(q, 124); q.g.run.best = 125; q.g.arriveT = 2;
+			auto alone = [&](const std::string& word)
+			{
+				std::vector<Canvas::Drawn> l; q.g.U.drawn = &l; q.g.tick(1 / 60., Input()); q.g.U.drawn = nullptr; bool found = false;
+				for (const Canvas::Drawn& a : l) if (a.s == word) { found = true; for (const Canvas::Drawn& b : l) if (&a != &b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) { bad += " " + word + " " + std::to_string(z[0]) + (large ? "L" : "") + " over " + (b.s.empty() ? std::to_string(b.x - a.x) + "," + std::to_string(b.y - a.y) + " " + std::to_string(b.w) + "x" + std::to_string(b.h) : b.s); break; } }
+				if (!found) bad += " mangler " + word + " " + std::to_string(z[0]);
+			};
+			alone("Best 125"); q.g.offer(Gift::Bargain); q.wait(.5); alone("You suffer"); alone("You gain");
+		}
+		expect(bad.empty(), "ingenting ligger over rekorden eller overskriftene i handelen" + bad.substr(0, 400));
+	}
 	for (const auto& s : {std::pair<int, int>{1280, 720}, {1280, 800}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {800, 600}})
 	{
 		std::string bad; Play q; q.g.save = Save(); q.g.resize(s.first, s.second); climb(q, 14);
