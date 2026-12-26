@@ -6,7 +6,7 @@ Oversikt per 26. desember 2026. [Idépanelet](https://claude.ai/artifact/6gVwhsc
 Echoes, Echoes som stables, The Endless Stair, The Bargain, Two exits, The Vault, The Forge, The Party, Team Strikes, The Twin Widows, The Frozen War, Fusions, The Endless Cells, The Endless Ball, The Singing Mine, The Bone Foundry, Living Light, Korte oppdrag, Åtte legendaries, The Named Dead, The Horde, The Grave Robber, Boss Entrances, Soul Gems, Two Builds, Get Up!, Weapon Types, The Necromancer, The Templar, Killing Spree, The Butcher, Beyond the Tree, Behind the Wall, The Storm Outside, The King Below, Faces by the Fire, Last Memories, The Hollow King, The Bone Wyrm, The Drowned Queen, The Choirmaster, The Relay (fra Codex). Detaljene står i [PLAN.md](../PLAN.md).
 
 ## Venter på svar
-Ingen akkurat nå.
+The Descent, The Blood Abbey, Mimics, Gargoyles, The Brood, Deadly Rooms, Taken from the Fallen, The Flask og Tower of the Day. De bygges ikke før Mathias har godkjent dem.
 
 ## Avvist
 Mathias har ikke skrevet hvorfor.
