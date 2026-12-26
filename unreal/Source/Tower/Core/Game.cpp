@@ -176,7 +176,7 @@ void Game::hitFoe(Actor& f, int dmg, double dx, double dz, double knock)
 	}
 	if (lit(f)) dmg *= 2;
 	if (f.st == St::Pile) { f.hp = 0; kill(f); return; }
-	f.hp -= dmg; f.flash = .12;
+	f.hp -= dmg; f.flash = .07; f.jolt = 1; f.joltX = (dx - dz) / l * (f.type == Foe::Klokkeren ? 1.5 : dmg > 1 ? 12 : 8);
 	const double w = f.type == Foe::Klokkeren ? .08 : f.sz > 1.3 ? .35 : f.type == Foe::Druknet ? .6 : 1;
 	f.kx = dx / l * knock * w; f.kz = dz / l * knock * w;
 	burst(f.x, f.y + .8 * f.sz, f.z, f.type == Foe::Druknet ? hexColor("#8fe0b0") : f.type == Foe::Gjenferd ? hexColor("#c4ceff") : BoneCol, dmg > 1 ? 14 : 8);
@@ -471,7 +471,7 @@ void Game::foe(Actor& f, double dt)
 {
 	const FoeDef& D = *f.D;
 	const double dx = p.x - f.x, dz = p.z - f.z, d = std::max(hyp(dx, dz), .01);
-	f.flash -= dt; f.walking = false; f.atk = std::max(0., f.atk - dt * 4);
+	f.flash -= dt; f.jolt = std::max(0., f.jolt - dt * 5); f.walking = false; f.atk = std::max(0., f.atk - dt * 4);
 	if (f.st == St::Dead) { f.t -= dt; return; }
 	if (f.type == Foe::Dukke) return;
 	if (f.burn > 0)
@@ -994,6 +994,20 @@ int Game::foeFrame(const Actor& f) const
 	return R.frame(s, "idle", f.dir, fl(q * 3.2) % 4);
 }
 
+/** Hvordan fienden ser ut akkurat nå. Et treff lyser den opp og kaster hodet bort fra slaget. */
+ActorStyle Game::foeStyle(const Actor& f) const
+{
+	const bool dies = f.sheet->a.count("die") > 0;
+	ActorStyle o;
+	if (f.st == St::Dead) o.dissolve = !dies ? 1 - f.t / .5 : f.type == Foe::Klokkeren ? clampd(.6 - f.t, 0, 1) * 1.6 : f.t < .12 ? .6 : 0;
+	else if (f.st == St::Rise && !dies) o.dissolve = f.t / .7;
+	o.flash = f.flash > 0 ? R.White : 0;
+	o.lean = f.joltX * f.jolt * f.jolt;
+	o.rim = f.cold > 0 ? hexColor("#6ab8e8") : f.elite ? hexColor("#e6b33e") : 0;
+	o.fade = f.type == Foe::Gjenferd; o.ghost = f.type == Foe::Minne;
+	return o;
+}
+
 int Game::heroFrame() const
 {
 	const Sheet& s = assets.sheets.at(classDef(p.cls).id);
@@ -1074,17 +1088,11 @@ void Game::draw(double dt)
 	{
 		for (const Actor& f : foes)
 		{
-			const bool ghost = f.type == Foe::Gjenferd, floats = f.D->fly, dies = f.sheet->a.count("die") > 0;
-			ActorStyle o;
-			if (f.st == St::Dead) o.dissolve = !dies ? 1 - f.t / .5 : f.type == Foe::Klokkeren ? clampd(.6 - f.t, 0, 1) * 1.6 : f.t < .12 ? .6 : 0;
-			else if (f.st == St::Rise && !dies) o.dissolve = f.t / .7;
-			o.flash = f.flash > 0 ? R.White : 0;
-			o.rim = f.cold > 0 ? hexColor("#6ab8e8") : f.elite ? hexColor("#e6b33e") : 0;
-			o.fade = ghost; o.ghost = f.type == Foe::Minne;
+			const bool floats = f.D->fly;
 			// Forvarselet er i kroppen: fienden tar sats bakover, skjelver litt, og kaster seg fram når slaget kommer
 			const double w = f.st == St::Wind ? 1 - f.t / f.wl : 0, sats = f.st == St::Wind ? -.20 * std::min(1., w * 1.8) * f.sz + (w > .6 ? std::sin(t * 60) * .025 : 0) : f.atk * .24;
 			const double bx = std::sin(f.dir) * sats, bz = std::cos(f.dir) * sats;
-			R.actor(*f.sheet, foeFrame(f), f.x + bx, f.y + (floats ? .12 + std::sin(t * 3 + f.ph) * .05 : 0), f.z + bz, o);
+			R.actor(*f.sheet, foeFrame(f), f.x + bx, f.y + (floats ? .12 + std::sin(t * 3 + f.ph) * .05 : 0), f.z + bz, foeStyle(f));
 			if (f.type == Foe::Minne && f.alive() && rand() < dt * 9) { const double a = rand() - .5, b = rand() - .5; bits.push_back({f.x + a * .6, .3, f.z + b * .6, 0, .9, 0, .9, hexColor("#8df0cc"), 1, true}); }
 		}
 		static const char* const PotName[] = {"krukke", "kasse", "tonne"};
