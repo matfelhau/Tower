@@ -1381,7 +1381,7 @@ void Game::enterHub()
 bool Game::atDoor(const Doorway& d) const
 {
 	const double out = d.fx ? p.x - d.x() : p.z - d.z(), side = d.fx ? p.z - d.z() : p.x - d.x();
-	return out < .64 && std::fabs(side) < .55;
+	return out > -.3 && out < .64 && std::fabs(side) < .55; // bak døren er det vegg, men langt bak den kan det ligge andre rom
 }
 
 void Game::leave(int door)
