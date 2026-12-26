@@ -493,7 +493,7 @@ void Game::records()
 		{
 			const auto& q = foot[static_cast<size_t>(i)]; const u32 col = i == 2 && !worst.empty() ? Red : i == 3 ? Gold : Text;
 			if (s) { U.text(x, y + i * 17, q.first, Dim, 1, true); right(x + w, y + i * 17, q.second, col); }
-			else { U.text(x + i * w / feet_, y, q.first, Dim, 1, true); U.text(x + i * w / feet_, y + 18, q.second, col, 1, true); }
+			else { const int a = x + (feet_ == 4 ? i * w * 23 / 100 + (i == 3 ? w * 7 / 100 : 0) : i * w / feet_); U.text(a, y, q.first, Dim, 1, true); U.text(a, y + 18, q.second, col, 1, true); } // navnet på en navngitt er langt
 		}
 	}
 	else if (c == 1)

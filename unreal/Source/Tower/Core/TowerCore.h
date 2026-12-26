@@ -64,7 +64,7 @@ enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke, Celler, Koret, Hoffe
 enum class Rule { Gjenreis, Tidevann, Morke, Speil, Fanger };
 enum class Goal { Sjeler, Nokkel, Lys, Boss };
 enum class Layout { Slange, Stjerne, Ring, Floke, Arena };
-enum class Move { Hugg, Skudd, Sprang, Boss, Bolge, Vifte, Vekk, Krans };
+enum class Move { Hugg, Skudd, Sprang, Boss, Bolge, Vifte, Vekk, Krans, /** Kreftene til The Named Dead. */ Kast, Frys, Rop };
 
 struct ClassDef
 {
@@ -207,7 +207,7 @@ struct Cell
 /** To utganger: den trygge veien til en kiste med sjeler, eller den farlige til en med gear. */
 enum class Road { None, Souls, Gear };
 /** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne, 3 og 4 kiste inntil veggen langs x og z. */
-struct Pot { double x, z; int kind; bool gone = false; /** Sjeler i en kiste. */ int loot = 1; /** Skinn på gulvet rundt, 0 er ingen. */ u32 glow = 0; /** Kisten som ble lovet over døren. */ Road road = Road::None; };
+struct Pot { double x, z; int kind; bool gone = false; /** Sjeler i en kiste. */ int loot = 1; /** Skinn på gulvet rundt, 0 er ingen. */ u32 glow = 0; /** Kisten som ble lovet over døren. */ Road road = Road::None; /** Gear fra kisten er minst rare. */ bool rich = false; /** Kan ikke åpnes før tiden er kommet hit. */ double shut = 0; };
 /** Hva et rom er til i etasjen. Et rom i Rooms.cpp kan passe til flere. */
 enum Job { JobStart = 1, JobFight = 2, JobTreasure = 4, JobRest = 8, JobGoal = 16 };
 /** Hvordan et rom kan snus: bare speiles mot høyre og venstre, alle veier, eller bytte om de to bakveggene så det som står inntil dem, fortsatt gjør det. */
@@ -561,6 +561,7 @@ struct Control { double x = 0, z = 0, dir = 0; bool attack = false, dash = false
 struct Player
 {
 	/** Plassen i trinnet før, for myk bevegelse mellom trinnene. */ double ox = 0, oy = 0, oz = 0;
+	/** Tiden igjen helten går saktere, etter slag fra venner av en navngitt. */ double mired = 0, numb = 0;
 	Control ctl; /** Falt i denne etasjen. */ bool down = false; /** En fange som er satt fri. Den styrer seg selv og blir med ut etasjen. */ bool guest = false;
 	Cls cls = Cls::Warrior; double push = 0; double x = 0, y = 0, z = 0, cd = 0, dcd = 0, inv = 0, dash = 0, dir = Tau / 8, last = -9, hit = 0, mv = 0, lx = 0, lz = 0, fx = 0, fz = 0, tx = 0, tz = 0;
 	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
@@ -574,16 +575,32 @@ struct Player
 	/** second er ventetiden på det andre av to dash, dance tiden etter et dash, og resten teller treff mot neste hjerte. */
 	double second = 0, dance = 0; int crits = 0, strikes = 0;
 };
+/** Kreftene til The Named Dead (Named.cpp). text er det den gjør selv, friends det vennene får. */
+enum class Might { Flame, Wall, Mirror, Hook, Winter, Horn };
+struct MightDef { const char* first; const char* second; const char* text; const char* friends; u32 color; };
+struct NamedDef { const char* id; const char* name; Foe base; Might first, second; };
+constexpr int NamedCount = 15;
+const MightDef& mightDef(Might q); const NamedDef& namedDef(int i); std::string namedName(int i);
+/** Det et slag fra en av vennene setter igjen i helten. */
+enum { Mired = 1, Numb = 2 };
+/** Ild og is på gulvet, kroken, og de som er på vei opp. t er tiden siden den kom, hero den som henger i kroken. */
+struct Blaze { double x, z, t; int who; };
+struct Rime { double x, z, t; };
+struct Chain { double x, z, dir, len, t; int who, hero; bool gone; };
+struct Riser { Foe type; double x, z; };
+struct Roster { bool any = false; std::vector<Blaze> trail; std::vector<Rime> rime; std::vector<Chain> chains; std::vector<Riser> risers; };
 enum class Trick { None, Shield, Burst, Pack };
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
 	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; /** Hvor mange ganger til ilden biter. */ int embers = 0; /** Har brent siden helten sist traff den. Da kan ikke ilden hoppe hit igjen, ellers ville to fiender tent hverandre for alltid. */ bool charred = false; /** Trikset den har lært i The Endless Stair, og hvor mange slag beinskjoldet tåler. */ Trick trick = Trick::None; int ward = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false; /** Hvor lenge en falsk fange fortsatt forvandler seg. */ double show = 0;
 	/** En av flokken i The Horde. */ bool horde = false; /** Stemmen til en sanger i koret (Choir::Voice), ellers -1. */ int part = -1; /** Sjefen er under vannet og kan ikke treffes. */ bool under = false;
+	/** Plassen i namedDef, ellers -1. due er ventetiden på kroken, isen og ropet, half at halve livet er brukt, wake der sporet sist ble tent. */ int named = -1, calls = 0; std::array<double, 3> due{}; bool twin = false, half = false; double wakeX = 0, wakeZ = 0;
+	/** Reist av en navngitt, så den slipper ingenting. warded: har fått skjoldet sitt. */ bool shade = false, warded = false;
 	bool alive() const { return st != St::Dead; }
 	bool inReach() const { return alive() && !under; }
 };
-struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; /** Sendt av en Echo og ikke av helten selv. */ bool echo = false; }; // kind 0 bein, 1 kule, 2 pil, 6 note
+struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; /** Sendt av en Echo og ikke av helten selv. */ bool echo = false; /** Mired og Numb. */ int venom = 0; }; // kind 0 bein, 1 kule, 2 pil, 6 note
 struct Soul { double x, z, t; bool key, gone; /** Fra noe som ble knust. Teller ikke mot målet. */ bool loose = false; };
 /** Gear på gulvet. Den spretter fra (fx, fz) til (x, z) mens t er under Fly. */
 struct Drop { static constexpr double Fly = .45; double x, z, fx, fz; Item it; double t = 0; };
@@ -653,7 +670,7 @@ public:
 	Run run; std::deque<Actor> foes;
 	bool quit = false, saveDirty = false; /** Settes av laget rundt: om spillet dekker skjermen. flipFull ber om et bytte. */ bool full = false, flipFull = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
 	/** Dørene og portene i F.bars. */ std::vector<Latch> latches; /** Robotspilleren drar bare i spakene til portene, med mindre denne er sann. */ bool botOpens = false;
-	Horde horde; Streak spree; Song song; Court court;
+	Horde horde; Streak spree; Song song; Court court; Roster roster;
 	/** Et skudd kan sende nye mens listen gås gjennom, så plassene må stå fast. */ std::deque<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; std::vector<Drop> drops; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
@@ -685,6 +702,7 @@ public:
 	bool goal(double& x, double& z);
 	void loadFloor(const FloorSpec& spec, bool realRun);
 	int spawn(Foe type, double x, double z, bool rise = false);
+	/** Reiser en av de navngitte (Named.cpp). Svarer med plassen i foes. */ int rouse(int which, double x, double z);
 	Cell* cellAt(double x, double z) { return F.cell(at(rnd(x), rnd(z))); }
 	bool wallAt(double x, double z);
 	void pause(bool on);
@@ -784,6 +802,10 @@ private:
 	void drop(double x, double z, Rarity least = Rarity::Common); void take(Item it); void loot(double dt); void drawDropFloor(); void drawDrops(); void dropSigns();
 	// Killing Spree (Spree.cpp)
 	int spreeTier() const; int spreeSpeed(const Player& h) const; int spreeSouls() const; int spreeDmg() const; void streak(); void spreeing(double dt); void drawSpree(); void spreeSign();
+	// The Named Dead (Named.cpp)
+	std::string called(const Actor& f) const; bool owns(const Actor& f, Might q) const; bool gifted(const Actor& f, Might q) const; int venom(const Actor& f) const; void sting(Player& h, int what); double dragged(const Player& h) const; bool slippery(double x, double z) const;
+	void christen(); bool invoke(Actor& f, double d, double face); void unleash(Actor& f); void haul(Chain& q, double dt); void named(double dt); void ablaze(double x, double z, int by); bool laid(Actor& f); int bearer(const Actor& f, Might q) const;
+	int namedFrame(const Actor& f) const; void drawNamedFloor(); void drawNamed(); void drawLink(double x0, double y0, double z0, double x1, double y1, double z1); void namedSign();
 	// The Drowned Queen (Court.cpp)
 	void tide(double dt); void queen(Actor& f, Player& h, double dt); void call(int n); void freeze(double x, double z, double r, double time); void splash(double x, double z, int n);
 	bool iced(double x, double z) const; double wading(const Player& h) const; int queenFrame(const Actor& f) const; void drawCourt();
@@ -895,7 +917,7 @@ private:
 	/** Knuser alt innenfor r. half er halve buen rundt dir. */
 	void smashAll(double x, double z, double r, double dir = 0, double half = 9);
 	/** Skyver noen utenom det som står på gulvet. Svarer med det som var i veien. */
-	Pot* aside(double& x, double& z, double r);
+	Pot* aside(double& x, double& z, double r); void pass(Actor& f, double tx, double tz, double v, double dt);
 	void lightUp();
 	void drawEffect(Effect& e, double dt);
 	void drawMotes(double dt);
@@ -921,9 +943,10 @@ private:
 	/** small: teksten er stor i forhold til skjermen, så innholdet må være tettere. */
 	struct Pane { int x = 0, y = 0, w = 0, h = 0, X = 0, Y = 0, W = 0, H = 0; bool small = false; } pane;
 	bool tight() const { return shownW() < 846 || shownH() < 476; }
+	/** Skriften på det store skiltet. Lange navn blir mindre, så de ikke går over kartet. */ int titleSize(const std::string& s) const;
 	bool roomForLarge = false;
 	/** Knappen som er valgt nå, talentet som er valgt og det musen er over, underfanen i hver fane, og fienden i Bestiary. */
-	int pick = 0, node = 0, nodeOver = -1; /** Det som er valgt på hver side i journalen, og om siden til en fiende er åpen. */ std::array<int, 3> leaf{}; bool reading = false; std::array<int, TowerTabs> page{};
+	int pick = 0, node = 0, nodeOver = -1; /** Det som er valgt på hver side i journalen, og om siden til en fiende er åpen. */ std::array<int, 4> leaf{}; bool reading = false; std::array<int, TowerTabs> page{};
 	double panX = 0, panY = 0, goalX = 0, goalY = 0, panT = 0; bool whole = false, grab = false; int grabX = 0, grabY = 0;
 	/** En fiende er våken i nærheten. */ bool danger = false;
 	struct Number { double x, y, z, t; int n; }; std::vector<Number> hits;
@@ -951,7 +974,7 @@ private:
 	/** Oppsettet som får navn, eller -1, og det som er skrevet. */ int naming = -1; std::string draft; struct Card { std::string key; Sheet s; }; std::array<Card, 2> cards_;
 	void builds(); void buildHead(int x, int y, int w, int h); void buildCard(int i, int x, int y, int w, int h); void buildPress(int id); bool writing(); void buildMark(int right_, int y, int room);
 	void talents();
-	void journal(); void bestiary(); void foePage(); void foundEchoes(); void places(); void turn(int by); void choose(int i); bool met(int i) const; int counted(const std::string& what) const; void statRow(int x, int y, int w, const std::string& what, const std::string& n, int row, u32 c);
+	void journal(); void bestiary(); void foePage(); void foundEchoes(); void places(); void namedPage(); void turn(int by); void choose(int i); bool met(int i) const; int counted(const std::string& what) const; void statRow(int x, int y, int w, const std::string& what, const std::string& n, int row, u32 c);
 	void mapTab();
 	void records();
 	void settings();

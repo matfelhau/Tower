@@ -144,6 +144,7 @@ void Game::lightUp()
 		default: break;
 		}
 	}
+	for (size_t i = 0; i < roster.trail.size(); i += 5) R.lamp(roster.trail[i].x, .4, roster.trail[i].z, 2.4, fire, .8 * clampd(3.4 - roster.trail[i].t, 0, 1));
 	for (const Shot& s : shots)
 	{
 		if (s.kind == 5) R.lamp(s.x, s.y, s.z, 2.4, soul, .9);
