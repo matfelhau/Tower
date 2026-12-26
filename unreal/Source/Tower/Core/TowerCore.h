@@ -417,6 +417,8 @@ struct Soul { double x, z, t; bool key, gone; /** Fra noe som ble knust. Teller 
 struct Candle { double x, z, h, v; bool on; };
 struct Ring { double x, z, r; bool gone; };
 struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
+/** En evne i bruk, sett fra tegningen: der helten sto, målet, retningen og hvor lenge siden den startet. */
+struct Spell { Ability a; int by; double x, z, dir, tx, tz, t; };
 struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
 struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; /** Rørt av utviklerpanelet. */ bool dev = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
 
@@ -462,7 +464,7 @@ public:
 	void pause(bool on);
 
 private:
-	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
+	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Bit> bits; std::vector<Effect> fx; /** Evnene som tegnes nå (AbilityFx.h). */ std::vector<Spell> spells; std::vector<std::array<double, 3>> motes;
 	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false, padUsed = false; double mouseX = .5, mouseY = .5;
 	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;

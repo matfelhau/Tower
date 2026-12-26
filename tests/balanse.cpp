@@ -71,6 +71,7 @@ struct Bot
 			else if (!g.open && !lighting) g.botX = g.botZ = 0;
 			p.dir = std::atan2(foe->x - p.x, foe->z - p.z);
 			g.attack();
+			if (nd < 2.4) for (int i = 0; i < SlotCount; i++) if (q.next() < .1) g.cast(p, i);
 		}
 		bool threat = false;
 		for (const Actor& f : g.foes) threat |= f.st == St::Wind && f.t < .12 && hyp(f.x - p.x, f.z - p.z) < f.reach + .4;
@@ -83,7 +84,7 @@ struct Bot
 
 int main(int c, char** v)
 {
-	if (c < 5) { std::puts("balanse <helt> <dør> <ingen|alle> <runder>"); return 2; }
+	if (c < 5) { std::puts("balanse <helt> <dør> <ingen|alle|antall sjeler> <runder>"); return 2; }
 	const std::string hero = v[1], skills = v[3];
 	const int door = std::atoi(v[2]) - 1, runs = std::atoi(v[4]);
 	std::ifstream f("unreal/Content/Tower/tower.bin", std::ios::binary);
@@ -96,6 +97,12 @@ int main(int c, char** v)
 	{
 		g.save = Save(); g.save.cls = hero == "wizard" ? Cls::Wizard : hero == "hunter" ? Cls::Hunter : Cls::Warrior;
 		if (skills == "alle") for (int i = 0; i < TalentCount; i++) g.save.tree(g.save.cls).add(g.save.cls, i);
+		else if (const int budget = std::atoi(skills.c_str()))
+		{
+			// Så mange sjeler, brukt på tilfeldige kjøp
+			Rng buy(static_cast<u32>(n) + 77); g.save.souls = budget;
+			for (int i = 0; i < 4000; i++) g.save.learn(g.save.cls, buy.range(0, TalentCount - 1));
+		}
 		g.rng = Rng(static_cast<u32>(n) * 7919u + 1); // samme runder i alle utgaver så lenge spillet trekker likt
 		g.startRun(door);
 		Bot b{g, Rng(static_cast<u32>(n) + 5), {}};

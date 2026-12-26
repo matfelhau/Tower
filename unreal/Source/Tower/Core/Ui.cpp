@@ -611,6 +611,7 @@ void Game::skillTree()
 	const BranchDef& B = branchDef(d.branch);
 	icon(X, y, d.icon, 3, B.color, true); y += 36;
 	for (const std::string& l : U.wrap(d.name, 88)) { U.text(X, y, l, Bright, 2, true); y += 22; }
+	y += 4;
 	U.text(X, y, std::string(B.name) + ": " + B.text, B.color, 1, true);
 	y += 20;
 	for (const std::string& l : U.wrap(d.text, 176)) { U.text(X, y, l, Text, 1, true); y += LineH + 1; }
@@ -618,7 +619,7 @@ void Game::skillTree()
 	if (T.has(i))
 	{
 		U.text(X, y, "Learned", Teal, 1, true); y += 18;
-		if (d.stat == Stat::Ability) for (int k = 0; k < SlotCount; k++) if (T.slots[static_cast<size_t>(k)] == d.amount) U.text(X, y, std::string("On ") + (padUsed ? CastPad[k] : CastKeys[k]) + ". Choose again to move it.", Gold, 1, true);
+		if (d.stat == Stat::Ability) for (int k = 0; k < SlotCount; k++) if (T.slots[static_cast<size_t>(k)] == d.amount) for (const std::string& l : U.wrap(std::string("On ") + (padUsed ? CastPad[k] : CastKeys[k]) + ". Choose again to move it.", 176)) { U.text(X, y, l, Gold, 1, true); y += LineH; }
 		return;
 	}
 	U.text(X, y, std::to_string(d.cost) + " souls", save.souls >= d.cost ? Teal : Foe_, 2, true);

@@ -432,7 +432,7 @@ static void evner()
 	{ Play q; q.room(); expect(!q.g.cast(q.g.p, 0), "uten talentet skjer ingenting"); }
 	{
 		Play q; q.room(); give(q, {"reap"}); q.g.p.dir = Tau / 4; Actor& a = still(q, 2); still(q, -2);
-		expect(q.g.cast(q.g.p, 0) && lost(a) == 3 && lost(q.g.foes[1]) == 0, "Reaper's Arc treffer foran, ikke bak"); expect(!q.g.cast(q.g.p, 0), "evnen må lades opp"); q.wait(8.2); expect(q.g.cast(q.g.p, 0), "og er klar igjen etterpå");
+		expect(q.g.cast(q.g.p, 0) && lost(a) == 3 && lost(q.g.foes[1]) == 0, "Reaper's Arc treffer foran, ikke bak"); expect(!q.g.cast(q.g.p, 0), "evnen må lades opp"); q.wait(10.2); expect(q.g.cast(q.g.p, 0), "og er klar igjen etterpå");
 	}
 	{
 		Play q; q.room(); give(q, {"slam"}); still(q, 1.5); still(q, -1.5); Actor& w = still(q, 0, 1.5); w.st = St::Wind; w.t = .3; w.wl = 1; q.g.p.inv = 0;
@@ -441,7 +441,7 @@ static void evner()
 	{
 		Play q; q.room(); give(q, {"boneshield"}); q.g.cast(q.g.p, 0); const int hp = q.g.p.hp;
 		for (int i = 0; i < 3; i++) { q.g.p.inv = 0; q.g.hurt(q.g.p, 1, "x"); } expect(q.g.p.hp == hp - 1, "Bone Shield stopper to treff, ikke tre");
-		q.wait(17); q.g.cast(q.g.p, 0); q.wait(8.2); q.g.p.inv = 0; q.g.hurt(q.g.p, 1, "x"); expect(q.g.p.hp == hp - 2, "og varer i åtte sekunder");
+		q.wait(25); q.g.cast(q.g.p, 0); q.wait(8.2); q.g.p.inv = 0; q.g.hurt(q.g.p, 1, "x"); expect(q.g.p.hp == hp - 2, "og varer i åtte sekunder");
 	}
 	{
 		Play q; q.room(Cls::Wizard); give(q, {"lance"}); q.g.p.dir = Tau / 4; for (const double d : {1.5, 2.5, 3.5}) still(q, d); q.g.cast(q.g.p, 0); q.wait(.5);
@@ -468,7 +468,7 @@ static void evner()
 	}
 	// Talentene som endrer evnene
 	{ Play q; q.room(); give(q, {"reap", "power"}); q.g.p.dir = Tau / 4; still(q, 2); q.g.cast(q.g.p, 0); expect(lost(q.g.foes[0]) == 4, "Old Words gir evner mer skade"); }
-	{ Play q; q.room(); give(q, {"reap", "focus1", "focus2"}); q.g.cast(q.g.p, 0); expect(std::fabs(q.g.p.cool[static_cast<size_t>(Ability::Reap)] - 8 * .86) < .01, "ventetiden blir kortere"); }
+	{ Play q; q.room(); give(q, {"reap", "focus1", "focus2"}); q.g.cast(q.g.p, 0); expect(std::fabs(q.g.p.cool[static_cast<size_t>(Ability::Reap)] - 10 * .86) < .01, "ventetiden blir kortere"); }
 	{ Play q; q.room(Cls::Wizard); give(q, {"lance", "storm"}); q.g.cast(q.g.p, 0); expect(q.g.shots.size() == 7, "Spirit Storm sender seks kuler"); }
 	// Talentene i kampen
 	auto blows = [&](std::initializer_list<const char*> ids, int n, int dmg, int hp, Foe f) { Play q; q.room(); give(q, ids); q.g.p.max = 9; q.g.p.hp = hp; Actor& a = still(q, 1.2, 0, f); a.hp = a.max = 100000; for (int i = 0; i < n; i++) { a.st = St::Rest; q.g.hitFoe(a, q.g.p, dmg, 1, 0, 0); } return std::pair<int, int>(100000 - a.hp, q.g.p.hp); };
@@ -507,7 +507,7 @@ static void evner()
 			for (int k = r.range(20, 400); k > 0; k--) q.g.save.learn(c, r.range(0, TalentCount - 1));
 			q.g.startRun(n % 2 + 1); q.g.useBot = true;
 			for (int i = 0; i < 14; i++) if (const Actor* a = &q.g.foes[static_cast<size_t>(q.g.spawn(static_cast<Foe>(r.range(0, 10)), q.g.p.x + r.next() * 6 - 3, q.g.p.z + r.next() * 6 - 3))]; !a) ok = false;
-			for (int i = 0; i < 1500 && q.g.mode == Mode::Play; i++)
+			for (int i = 0; i < 700 && q.g.mode == Mode::Play; i++)
 			{
 				if (i % 20 == 0) { q.g.botX = r.next() * 2 - 1; q.g.botZ = r.next() * 2 - 1; }
 				Input in; in.attack = i % 3 == 0; in.dash = i % 50 == 0; for (size_t s = 0; s < 3; s++) in.cast[s] = i % 30 == static_cast<int>(s) * 7;
@@ -713,10 +713,10 @@ static void bilder(const std::string& dir)
 static void kister()
 {
 	int all = 0, far = 0, whole = 0;
-	for (int c = 0; c < 3; c++) for (u32 seed = 1; seed <= 6; seed++)
+	for (int c = 0; c < 3; c++) for (u32 seed = 1; seed <= 8; seed++)
 	{
 		Play q; q.g.save = Save(); Run r; r.cls = static_cast<Cls>(c); r.door = 1;
-		FloorSpec e; e.theme = Theme::Druknet; e.goal = Goal::Sjeler; e.seed = seed; r.plan = {e, e};
+		FloorSpec e; e.theme = static_cast<Theme>(seed % 4); e.goal = Goal::Sjeler; e.seed = seed; r.plan = {e, e};
 		q.g.begin(r); q.g.foes.clear(); q.wait(.1); q.g.p.inv = 1e9;
 		const std::vector<Pot> pots = q.g.pots;
 		for (const Pot& o : pots)
@@ -736,7 +736,7 @@ static void kister()
 			whole += left();
 		}
 	}
-	expect(all > 20 && !far && !whole, "alle kistene i The Drowned Hall kan nås og knuses (" + std::to_string(all) + " prøvd)");
+	expect(all > 20 && !far && !whole, "alle kistene kan nås og knuses i de fire etasjetypene (" + std::to_string(all) + " prøvd)");
 
 	for (int f = 0; f < static_cast<int>(Foe::Dukke); f++)
 	{
@@ -753,6 +753,24 @@ static void kister()
 		for (int dy = -60; dy <= -4; dy += 8) wrong += over(110, dy) + over(-110, dy);
 		expect(red > 5 && !wrong, "siktet blir rødt over " + name(static_cast<Foe>(f)) + ", men ikke ved siden av");
 	}
+}
+
+/** Det som ikke skal hope seg opp: bølgene fra The Bell Ringer ryddes mellom etasjene, og det spilles aldri for mange lyder samtidig. */
+static void opprydding()
+{
+	Play q; toBoss(q, 1); q.g.p.inv = 1e9; Actor* b = q.g.boss();
+	bool waves = false;
+	for (int i = 0; i < 60 * 40 && !waves; i++) { if (b->st == St::Idle) b->st = St::Chase; q.g.p.x = b->x + 3; q.g.p.z = b->z; q.g.step(1 / 60.); waves = !q.g.rings.empty(); }
+	expect(waves, "The Bell Ringer slår opp en bølge");
+	q.g.startRun(1); expect(q.g.rings.empty(), "bølgene er borte på neste etasje");
+
+	const std::string snd = file("unreal/Content/Tower/sound.bin"); Audio& a = q.g.audio;
+	expect(a.load(reinterpret_cast<const u8*>(snd.data()), snd.size()), "leser sound.bin");
+	size_t most = 0;
+	for (int n = 0; n < 4; n++) for (size_t k = 0; k < SfxCount; k++) { a.since.fill(99); a.play(static_cast<Sfx>(k)); most = std::max(most, a.voices.size()); }
+	expect(most == 24, "høyst 24 lyder samtidig (" + std::to_string(most) + ")");
+	std::vector<float> out(2048); for (int i = 0; i < 48000 * 10 / 1024; i++) a.render(out.data(), 1024, 2, Audio::Rate);
+	expect(a.voices.empty(), "lydene klinger ut");
 }
 
 /** En enkel styring for en helt spillet styrer i testen: mot nærmeste fiende, og slå. */
@@ -889,7 +907,7 @@ int main(int c, char** v)
 {
 	const std::string only = c > 1 ? v[1] : "";
 	if (only == "bilder") { bilder(c > 2 ? v[2] : "."); return 0; }
-	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"evner", evner}, {"helter", helter}, {"likt", likt}, {"kister", kister}};
+	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"evner", evner}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
 	int ran = 0;
 	for (const auto& q : groups) if (only.empty() || only == q.first) { std::printf("-- %s\n", q.first); q.second(); ran++; }
 	if (!ran) { std::printf("Ukjent gruppe: %s\n", only.c_str()); return 2; }

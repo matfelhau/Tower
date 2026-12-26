@@ -113,10 +113,12 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 	}
 }
 
-int main()
+/** Frøene kan deles på flere kjøringer: codex_souls <første> <siste>. */
+int main(int c, char** v)
 {
 	std::ifstream f("unreal/Content/Tower/tower.bin", std::ios::binary);
 	const std::vector<u8> data{std::istreambuf_iterator<char>(f), {}};
-	for (unsigned seed = 1; seed <= 12; ++seed) sequence(data, seed);
-	std::puts("ok   12 x 500 handlinger med sjeler og ferdigheter");
+	const int first = c > 2 ? std::atoi(v[1]) : 1, last = c > 2 ? std::atoi(v[2]) : 12;
+	for (int seed = first; seed <= last; ++seed) sequence(data, static_cast<unsigned>(seed));
+	std::printf("ok   %d x 500 handlinger med sjeler og ferdigheter\n", last - first + 1);
 }

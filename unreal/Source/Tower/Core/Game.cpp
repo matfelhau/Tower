@@ -1,5 +1,6 @@
 // SPILLET: kamp, fiender, lover, runder og tegningen av hvert bilde. Menyer og HUD ligger i Ui.cpp.
 #include "TowerCore.h"
+#include "AbilityFx.h"
 #include <ctime>
 
 namespace tower
@@ -118,7 +119,7 @@ bool Game::wallAt(double x, double z)
 
 void Game::loadFloor(const FloorSpec& spec, bool realRun)
 {
-	foes.clear(); shots.clear(); souls.clear(); pots.clear(); rings.clear(); bits.clear(); fx.clear(); candles.clear();
+	foes.clear(); shots.clear(); souls.clear(); pots.clear(); rings.clear(); bits.clear(); fx.clear(); spells.clear(); candles.clear();
 	laterT = 0;
 	F = spec.hub ? buildHub() : buildFloor(spec);
 	Rng r(spec.seed);
@@ -606,65 +607,63 @@ bool Game::cast(Player& h, int slot)
 	const int more = stat(h, Stat::AbilityDmg);
 	const double dx = std::sin(h.dir), dz = std::cos(h.dir);
 	const Spot here = near(h.x, h.z);
-	auto ring = [&](u32 c, int n) { fx.push_back({true, h.x, h.y, h.z, 0, 1, false, 0}); burst(h.x, h.y + .4, h.z, c, n, 5); };
+	const double fromX = h.x, fromZ = h.z;
 	auto hit = [&](const std::vector<size_t>& l, int dmg, double knock) { for (const size_t i : l) hitFoe(foes[i], h, dmg, foes[i].x - h.x, foes[i].z - h.z, knock); };
 	switch (a)
 	{
 	case Ability::Shield:
-		audio.play(Sfx::Shield, here); h.shield = 2; h.shieldT = 8; burst(h.x, h.y + .9, h.z, BoneCol, 24, 3);
+		audio.play(Sfx::Shield, here); h.shield = 2; h.shieldT = 8;
 		break;
 	case Ability::Harvest:
 	{
-		audio.play(Sfx::Harvest, here); ring(hexColor("#6af0d0"), 26);
-		const std::vector<size_t> l = around(h, 2.7);
+		audio.play(Sfx::Harvest, here);
+		const std::vector<size_t> l = around(h, 2.5);
 		int n = 0; for (const size_t i : l) n += foes[i].type != Foe::Dukke && foes[i].st != St::Rise;
-		hit(l, 1 + more, 2); smashAll(h.x, h.z, 2.7); heal(h, n / 3);
+		hit(l, 1 + more, 2); smashAll(h.x, h.z, 2.5); heal(h, n / 3);
 		break;
 	}
 	case Ability::Reap:
-		audio.play(Sfx::Reap, here); fx.push_back({false, h.x, h.y + .95, h.z, h.dir, h.side, true, 0});
-		burst(h.x + dx * 1.4, h.y + .8, h.z + dz * 1.4, Fire1, 18, 4); kick(.2, .04);
-		hit(around(h, 2.9 * reach(h), 1.9), 3 + more, 8); smashAll(h.x, h.z, 2.9 * reach(h), h.dir, 1.9);
+		audio.play(Sfx::Reap, here); kick(.2, .04);
+		hit(around(h, 3.1, 1.9), 3 + more, 8); smashAll(h.x, h.z, 3.1, h.dir, 1.9);
 		break;
 	case Ability::Slam:
 	{
-		audio.play(Sfx::Slam, here); ring(hexColor("#8b7467"), 34); kick(.45, .06);
-		const std::vector<size_t> l = around(h, 2.8);
-		hit(l, 2 + more, 5); smashAll(h.x, h.z, 2.8);
+		audio.play(Sfx::Slam, here); kick(.45, .06);
+		const std::vector<size_t> l = around(h, 2.5);
+		hit(l, 2 + more, 5); smashAll(h.x, h.z, 2.5);
 		for (const size_t i : l) if (Actor& f = foes[i]; f.type != Foe::Klokkeren) { f.stun = std::max(f.stun, 1.3); if (f.st == St::Wind || f.st == St::Rest) { f.st = St::Rest; f.t = std::max(f.t, 1.3); } }
 		break;
 	}
 	case Ability::Lance:
 	{
 		audio.play(Sfx::Lance, here);
-		Shot s{}; s.mine = true; s.by = who(h); s.dmg = 3 + more; s.pierce = 99; s.knock = 5; s.life = .8 * reach(h); s.kind = 1;
-		shoot(h.x + dx * .5, h.z + dz * .5, h.dir, 17, s); h.lx = -dx * 2.5; h.lz = -dz * 2.5;
+		Shot s{}; s.mine = true; s.by = who(h); s.dmg = 3 + more; s.pierce = 99; s.knock = 5; s.life = .19; s.kind = 4; // tegnes av AbilityFx, åtte ruter langt
+		shoot(h.x + dx * .5, h.z + dz * .5, h.dir, 40, s); h.lx = -dx * 2.5; h.lz = -dz * 2.5;
 		break;
 	}
 	case Ability::FrostNova:
 	{
-		audio.play(Sfx::Freeze, here); ring(hexColor("#a8e8ff"), 40);
-		const std::vector<size_t> l = around(h, 3.3);
+		audio.play(Sfx::Freeze, here);
+		const std::vector<size_t> l = around(h, 2.7);
 		if (more) hit(l, more, 0);
 		for (const size_t i : l) if (Actor& f = foes[i]; f.alive()) { f.cold = 4; f.chill = .2; meet(f); if (f.type != Foe::Klokkeren) { f.stun = 1.8; if (f.st == St::Wind || f.st == St::Rest) { f.st = St::Rest; f.t = 1.8; } } }
 		break;
 	}
 	case Ability::Step:
 	{
-		audio.play(Sfx::Vanish, here); burst(h.x, h.y + .8, h.z, hexColor("#54434a"), 26, 3);
+		audio.play(Sfx::Vanish, here); 
 		double best = 0;
 		for (double s = .15; s <= 4.2; s += .15) { if (wallAt(h.x + dx * s, h.z + dz * s)) break; if (stand(h.x + dx * s, h.z + dz * s)) best = s; }
 		h.x += dx * best; h.z += dz * best; h.ox = h.x; h.oz = h.z; h.vx = h.vz = 0; h.inv = std::max(h.inv, .4);
-		burst(h.x, h.y + .8, h.z, hexColor("#94c850"), 22, 4);
-		hit(around(h, 1.9), 2 + more, 6); smashAll(h.x, h.z, 1.9);
+		hit(around(h, 1.8), 2 + more, 6); smashAll(h.x, h.z, 1.8);
 		break;
 	}
 	case Ability::Fan:
 		audio.play(Sfx::Fan, here);
 		for (int i = -4; i <= 4; i++)
 		{
-			Shot s{}; s.mine = true; s.by = who(h); s.dmg = 1 + more; s.pierce = stat(h, Stat::Pierce); s.knock = 4; s.life = .5 * reach(h); s.kind = 3;
-			shoot(h.x + dx * .5, h.z + dz * .5, h.dir + i * .17, 14, s);
+			Shot s{}; s.mine = true; s.by = who(h); s.dmg = 1 + more; s.pierce = stat(h, Stat::Pierce); s.knock = 4; s.life = .5; s.kind = 4;
+			shoot(h.x + dx * .7, h.z + dz * .7, h.dir + i * .2, 11, s);
 		}
 		break;
 	case Ability::Rain:
@@ -677,6 +676,11 @@ bool Game::cast(Player& h, int slot)
 		h.rainT = 2; h.rainX = x; h.rainZ = z;
 		break;
 	}
+	}
+	{
+		const bool step_ = a == Ability::Step, rain_ = a == Ability::Rain;
+		if (spells.size() > 23) spells.erase(spells.begin());
+		spells.push_back({a, who(h), fromX, fromZ, h.dir, step_ ? h.x : rain_ ? h.rainX : fromX, step_ ? h.z : rain_ ? h.rainZ : fromZ, 0});
 	}
 	if (skill(h, Stat::Storm))
 		for (int i = 0; i < 6; i++)
@@ -691,14 +695,8 @@ bool Game::cast(Player& h, int slot)
 void Game::rain(Player& h, double dt)
 {
 	if (h.rainT <= 0) return;
-	const double was = h.rainT, R_ = 1.8, y = groundH(h.rainX, h.rainZ);
+	const double was = h.rainT, R_ = 1.9;
 	h.rainT -= dt;
-	for (int i = 0; i < 2; i++)
-	{
-		if (bits.size() >= 220) bits.erase(bits.begin());
-		const double a = spark() * Tau, r = std::sqrt(spark()) * R_;
-		bits.push_back({h.rainX + std::cos(a) * r, y + 3, h.rainZ + std::sin(a) * r, 0, -11, 0, .27, hexColor(i ? "#dfe6ea" : "#c2955f"), 1.6, true});
-	}
 	if (cei(was * 2) == cei(std::max(0., h.rainT) * 2)) return;
 	audio.play(Sfx::Stick, near(h.rainX, h.rainZ) * .7);
 	smashAll(h.rainX, h.rainZ, R_);
@@ -1439,6 +1437,7 @@ void Game::drawMotes(double dt)
 
 void Game::draw(double dt)
 {
+	auto cast_ = [&](const Spell& q) { return AbilityFx::Cast{q.a, q.x, q.z, q.dir, q.tx, q.tz, party[static_cast<size_t>(q.by)].shield}; };
 	const bool menu = mode == Mode::Menu || ((mode == Mode::Records || mode == Mode::News || mode == Mode::Settings || mode == Mode::Controls) && !fromPause && !fromHub);
 	// kamera
 	const double q = menu ? 1 : mode == Mode::Skills ? 0 : 1 - std::exp(-dt * 7); // ved alteret står bildet stille
@@ -1457,6 +1456,11 @@ void Game::draw(double dt)
 		for (const Actor& f : foes) if (f.alive() && f.st != St::Pile) R.shadow(f.x, f.z, groundH(f.x, f.z), .36 * f.sz);
 		for (const Pot& o : pots) R.shadow(o.x, o.z, groundH(o.x, o.z), .30);
 		if (over <= 0) for (const Player* h : standing()) R.shadow(h->x, h->z, groundH(h->x, h->z), .36);
+		// Skjoldet følger helten og slukner med siste bein
+		for (Spell& sp : spells) { sp.t += dt; if (sp.a == Ability::Shield) { const Player& h = party[static_cast<size_t>(sp.by)]; sp.x = h.x; sp.z = h.z; if (h.shield <= 0) sp.t = 99; } }
+		spells.erase(std::remove_if(spells.begin(), spells.end(), [](const Spell& sp) { return sp.t >= AbilityFx::length(sp.a); }), spells.end());
+		AbilityFx floor_(R);
+		for (const Spell& sp : spells) floor_.under(cast_(sp), sp.t);
 		for (const Candle& l : candles)
 		{
 			if (l.on) continue;
@@ -1541,6 +1545,7 @@ void Game::draw(double dt)
 	}
 	for (const Shot& s : shots)
 	{
+		if (s.kind == 4) continue;
 		if (s.kind == 1) { R.glow(s.x, s.y, s.z, 11, s.mine ? assets.ramp("arc")[2] : assets.ramp("ghost")[4]); R.orb(s.x, s.y, s.z, s.mine ? 4 : 3, s.mine ? "arc" : "ghost"); continue; }
 		const bool bone = s.kind == 0;
 		const double a = s.dir + (bone || s.kind == 3 ? t * 22 : 0), l = bone ? .2 : .36, z = Renderer::depth(s.x, s.y, s.z) - .3;
@@ -1558,6 +1563,8 @@ void Game::draw(double dt)
 		R.line(x0, y0 + 1, x1, y1 + 1, z, [&](double) { return R.Ink0; });
 		R.line(x0, y0, x1, y1, z, [&](double k) { return bone ? hexColor(k < .15 || k > .85 ? "#fbf3d6" : "#cdb388") : s.kind == 3 ? hexColor(k > .35 ? "#dfe6ea" : "#8a5a34") : hexColor(k > .8 ? "#fbf7e6" : k < .28 ? "#db5033" : "#c2955f"); });
 	}
+	AbilityFx magic(R);
+	for (const Spell& sp : spells) magic.over(cast_(sp), sp.t);
 	for (Effect& e : fx) drawEffect(e, dt);
 	fx.erase(std::remove_if(fx.begin(), fx.end(), [](const Effect& e) { return e.t >= (e.boom ? .28 : .2); }), fx.end());
 	for (Bit& b : bits)
