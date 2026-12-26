@@ -14,6 +14,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # Store filer hentes fra en cache. Nedlasting herfra teller på GitHubs månedskvote, også i testkjøringer
+      - id: store
+        run: echo "id=$(git lfs ls-files -l | cut -d' ' -f1 | sort | sha256sum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
         with:
-          lfs: true
+          path: .git/lfs
+          key: lfs-${{ steps.store.outputs.id }}
+          restore-keys: lfs-
+      - run: git lfs pull && git lfs prune
       - run: tests/kjor.sh

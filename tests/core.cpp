@@ -357,6 +357,24 @@ static std::vector<u8> bank(const char* name, int ch, int frames, double hz, dou
 	for (int i = 0; i < frames * ch; i++) { const int v = rnd(std::sin(Tau * hz * (i / ch) / Audio::Rate) * amp * 32767); o.push_back(static_cast<u8>(v)); o.push_back(static_cast<u8>(v >> 8)); }
 	return o;
 }
+/** Som bank(), men pakket slik tools/sound/build.py gjør det. Gjettingen er «som forrige prøve», så bommene blir små. */
+static std::vector<u8> packed(const std::vector<int>& x, unsigned k)
+{
+	std::vector<u8> o = {'T', 'W', 'S', '2', 1, 0, 3, 'h', 'i', 't', 1}, z;
+	auto u4 = [](std::vector<u8>& to, u32 v) { for (int i = 0; i < 4; i++) to.push_back(static_cast<u8>(v >> (8 * i))); };
+	const size_t n = x.size(), full = (n + 4095) / 4096 * 4096;
+	for (size_t b = 0; b < full / 4096; b++) { z.push_back(static_cast<u8>(k)); u4(z, 1 << 14); for (int i = 1; i < 16; i++) u4(z, 0); }
+	int prev = 0, fill = 0;
+	auto bit = [&](unsigned v) { if (!(fill++ % 8)) z.push_back(0); z.back() = static_cast<u8>(z.back() | v << (7 - (fill - 1) % 8)); };
+	for (size_t i = 0; i < full; i++)
+	{
+		const int v = i < n ? x[i] : 0, e = v - prev; const unsigned u = static_cast<unsigned>(e < 0 ? -2 * e - 1 : 2 * e); prev = v;
+		for (unsigned q = u >> k; q > 0; q--) bit(0);
+		bit(1); for (unsigned q = k; q-- > 0;) bit(u >> q & 1);
+	}
+	u4(o, static_cast<u32>(n)); u4(o, static_cast<u32>(z.size())); o.insert(o.end(), z.begin(), z.end());
+	return o;
+}
 /** Andelen av lyden som ikke er tonen selv: det som er lagt til av forvrengning. */
 static double dirt(const Sound& a, double hz)
 {
@@ -390,9 +408,20 @@ static void audio(const std::vector<u8>& file)
 		std::printf("     samme lyd om igjen: %.1f dB\n", 20 * std::log10(many / one)); expect(many < one * .75, "en lyd som gjentas, trekker seg tilbake");
 		play(a, 12); a.play(Sfx::Hit); expect(rms(play(a, .4)) > one * .8, "og kommer tilbake etter en pause");
 	}
+	{
+		// Pakket lyd skal gi nøyaktig samme lyd som upakket, også over grensen mellom to blokker og ved de ytterste verdiene
+		const int n = 9000; std::vector<int> x; for (int i = 0; i < n; i++) x.push_back(rnd(std::sin(Tau * 300 * i / Audio::Rate) * 32767));
+		std::vector<u8> plain = bank("hit", 1, n, 300, 1), tight = packed(x, 9);
+		Audio p, q; expect(p.load(plain.data(), plain.size()) && q.load(tight.data(), tight.size()), "leser pakket lyd");
+		for (Audio* w : {&p, &q}) { w->setVolume(1, 1, 1, 1); w->play(Sfx::Hit); }
+		expect(play(p, .3) == play(q, .3), "pakket lyd er helt lik upakket");
+		std::printf("     %zu byte pakkes til %zu\n", plain.size(), tight.size());
+		Rng r(4); size_t taken = 0; for (int i = 0; i < 400; i++) { std::vector<u8> bad = tight; if (i % 2) bad.resize(static_cast<size_t>(r.next() * static_cast<double>(bad.size()))); else for (int j = 0; j < 6; j++) bad[static_cast<size_t>(r.next() * static_cast<double>(bad.size()))] ^= static_cast<u8>(r.range(1, 255)); Audio w; taken += w.load(bad.data(), bad.size()); }
+		expect(taken < 200, "en ødelagt pakke krasjer ikke, og en avkuttet blir avvist");
+	}
 	Audio a; expect(a.load(file.data(), file.size()), "leser sound.bin"); a.setVolume(1, 1, 1, 1);
 	bool all = true; for (const char* n : SfxNames) if (!a.variants(n)) { std::printf("     mangler %s\n", n); all = false; }
-	for (const char* n : {"music_hub", "music_floor", "music_tension", "music_boss", "ambience", "far", "drip"}) all &= a.variants(n) > 0;
+	for (const char* n : {"music_hub", "music_floor", "music_tension", "music_boss", "music_stair1", "music_stair2", "music_stair3", "music_stair4", "ambience", "far", "drip"}) all &= a.variants(n) > 0;
 	expect(all && a.variants("music_phrase") >= 8, "alle lydene og låtene finnes");
 	double loudest = 0, quiet = 9;
 	for (size_t i = 0; i < SfxCount; i++) { play(a, 6); a.play(static_cast<Sfx>(i)); const double t = top(play(a, 1)); loudest = std::max(loudest, t); quiet = std::min(quiet, t); }
@@ -400,9 +429,14 @@ static void audio(const std::vector<u8>& file)
 	a.setMusic(Audio::Boss); play(a, 6); double most = 0, bang = 0;
 	for (int i = 0; i < 40; i++) { for (size_t k = 0; k < SfxCount; k++) a.play(static_cast<Sfx>(k)); const Sound s = play(a, .1); most = std::max(most, top(s)); bang = std::max(bang, rms(s)); }
 	std::printf("     alt på en gang: topp %.2f, styrke %.2f\n", most, bang); expect(most <= .9 && bang < .3, "alt på en gang klipper ikke og blir ikke voldsomt");
-	play(a, 8); double step = 0; for (const int t : {0, 1, 2, 1, 0, -1}) { a.setMusic(t); a.setTension(t == 1); step = std::max(step, jump(play(a, 5))); }
+	play(a, 8); double step = 0; for (const int t : {0, 1, 2, 1, 3, 2, 3, 0, -1}) { a.setMusic(t); a.setTension(t == 1 || t == 3); a.setClimb(t == 3); step = std::max(step, jump(play(a, 5))); }
 	play(a, 6); std::printf("     største hopp ved bytte av musikk: %.3f\n", step); expect(step < .12, "musikken går mykt over i hverandre");
-	a.setMusic(Audio::Hearth); const auto t0 = std::chrono::steady_clock::now(); play(a, 10); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+	double before = 0, floor = 0; bool grows = true; a.setMusic(Audio::Boss); play(a, 12); const double boss = rms(play(a, 60)); a.setMusic(Audio::Stair); a.setTension(1);
+	for (int i = 0; i < 4; i++) { a.setClimb(i / 3.); play(a, 12); const double v = rms(play(a, 64)); if (!i) floor = v; grows &= v > before; before = v; }
+	a.setTension(0); play(a, 12); const double calm = rms(play(a, 64));
+	std::printf("     trappen: %.1f dB fra bunn til topp, toppen er %.1f dB mot sjefen, uten fiender %.1f dB\n", 20 * std::log10(before / floor), 20 * std::log10(before / boss), 20 * std::log10(calm / before));
+	expect(grows && before > floor * 1.3 && before < boss * 1.3 && calm < before * .9, "musikken i trappen vokser når man klatrer, og puster når det er stille");
+	a.setClimb(0); a.setMusic(Audio::Hearth); const auto t0 = std::chrono::steady_clock::now(); play(a, 10); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 	std::printf("     ti sekunder lyd tar %.0f ms\n", ms); expect(ms < 1000, "lyden er lett å regne ut");
 }
 

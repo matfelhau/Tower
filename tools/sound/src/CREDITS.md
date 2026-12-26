@@ -18,7 +18,7 @@ Musikken er skrevet for dette spillet i `../music.py`, og bygger ikke på andres
 ## Forfatter og kilde per fil
 
 Hentet fra `more-sounds.json` i [game-sfx](https://github.com/ChrisWu132/game-sfx) og fra speilene hos [zuujis-cc0](https://github.com/zuujis-cc0).
-**Før lansering:** åpne kildene til de fem `porcelain`-filene, noter forfatteren og se at lisensen er CC0.
+De fem `porcelain`-filene er slått opp på kildesidene 26. desember 2026: forfatterne står der, og alle er CC0.
 
 | Fil | Laget av | Kilde | Opprinnelig fil |
 |---|---|---|---|
@@ -30,11 +30,11 @@ Hentet fra `more-sounds.json` i [game-sfx](https://github.com/ChrisWu132/game-sf
 | `freesound__gasp-2` | GentlemanWalrus | [Freesound 180005](https://freesound.org/s/180005/) | `180005.wav` |
 | `freesound__gate-2` | celadon_noise | [Freesound 399449](https://freesound.org/s/399449/) | `399449.wav` |
 | `freesound__owl-2` | Anthousai | [Freesound 398734](https://freesound.org/s/398734/) | `398734.wav` |
-| `freesound__porcelain-1` | ikke oppgitt i pakken, se kilden | [Freesound 322404](https://freesound.org/s/322404/) | `322404.wav` |
-| `freesound__porcelain-2` | ikke oppgitt i pakken, se kilden | [Freesound 322406](https://freesound.org/s/322406/) | `322406.wav` |
-| `freesound__porcelain-3` | ikke oppgitt i pakken, se kilden | [Freesound 51161](https://freesound.org/s/51161/) | `51161.wav` |
-| `freesound__porcelain-4` | ikke oppgitt i pakken, se kilden | [Freesound 377044](https://freesound.org/s/377044/) | `377044.wav` |
-| `freesound__porcelain-5` | ikke oppgitt i pakken, se kilden | [Freesound 418523](https://freesound.org/s/418523/) | `418523.wav` |
+| `freesound__porcelain-1` | Glitchedtones | [Freesound 322404](https://freesound.org/s/322404/) | `322404.wav` |
+| `freesound__porcelain-2` | Glitchedtones | [Freesound 322406](https://freesound.org/s/322406/) | `322406.wav` |
+| `freesound__porcelain-3` | RutgerMuller | [Freesound 51161](https://freesound.org/s/51161/) | `51161.wav` |
+| `freesound__porcelain-4` | MilanKovanda | [Freesound 377044](https://freesound.org/s/377044/) | `377044.wav` |
+| `freesound__porcelain-5` | 14FPanskaKremenakova_Marie | [Freesound 418523](https://freesound.org/s/418523/) | `418523.wav` |
 | `freesound__wolf_howl-2` | taure | [Freesound 380156](https://freesound.org/s/380156/) | `380156.wav` |
 | `opengameart__arrow-1` | MedicineStorm | [Medieval sound effects - Weapon Textures](https://opengameart.org/content/medieval-sound-effects-weapon-textures) | `Scythian Recurve Arrow Pass.wav` |
 | `opengameart__arrow-2` | MedicineStorm | [Medieval sound effects - Weapon Textures](https://opengameart.org/content/medieval-sound-effects-weapon-textures) | `Scythian Recurve Arrow Passby.wav` |
