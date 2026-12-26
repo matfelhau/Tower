@@ -12,7 +12,7 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 	Game g;
 	std::mt19937 rng(seed);
 	int step = 0, earned = 0, spent = 0;
-	std::array<bool, SkillCount> owned{};
+	std::array<bool, TalentCount> owned{};
 	auto check = [&](bool ok, const char* what) {
 		if (ok) return;
 		std::fprintf(stderr, "FEIL %s (seed=%u steg=%d tjent=%d brukt=%d saldo=%d)\n",
@@ -23,17 +23,21 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 	const Cls hero = static_cast<Cls>(seed % 3);
 	g.save.cls = hero;
 	g.enterHub();
-	auto has = [&](Skill s) { return owned[static_cast<int>(s)]; };
+	const std::vector<TalentDef>& D = talentDefs(hero);
+	const auto tree = [&]() -> Talents& { return g.save.tree(hero); };
+	// Summen regnes ut her på nytt, så spillet ikke retter sin egen prøve
+	auto sum = [&](Stat s) { int n = 0; for (int i = 0; i < TalentCount; ++i) if (owned[i] && D[i].stat == s) n += D[i].amount; return n; };
 	auto verify = [&](int pending = 0) {
 		check(g.save.souls >= 0 && g.save.souls + spent + pending == earned, "saldo");
-		check(g.save.skills.size() == static_cast<size_t>(std::count(owned.begin(), owned.end(), true)), "antall");
-		for (int i = 0; i < SkillCount; ++i)
-			check(g.skill(static_cast<Skill>(i)) == owned[i], skillDef(i).id);
-		check(g.p.cls == hero && g.p.max == classDef(hero).hp + has(Skill::Hjerte) + has(Skill::Ribbein), "hjerter");
-		check(g.reach() == (has(Skill::Rekke) ? 1.2 : 1.), "rekkevidde");
+		for (int c = 0; c < 3; ++c) if (static_cast<Cls>(c) != hero) check(!g.save.trees[c].spent(), "de andre heltene");
+		for (int i = 0; i < TalentCount; ++i)
+			check(tree().has(i) == owned[i], D[i].id);
+		for (int k = 1; k < static_cast<int>(Stat::Count); ++k) check(g.stat(g.p, static_cast<Stat>(k)) == sum(static_cast<Stat>(k)), "virkning");
+		check(g.p.cls == hero && g.p.max == classDef(hero).hp + sum(Stat::Hearts), "hjerter");
+		check(std::fabs(g.reach(g.p) - (1 + sum(Stat::Reach) / 100.)) < 1e-9, "rekkevidde");
 		Save copy;
 		copy.read(g.save.write());
-		check(copy.souls == earned - spent && copy.skills == g.save.skills, "lagret saldo og ferdigheter");
+		check(copy.souls == earned - spent && copy.write() == g.save.write(), "lagret saldo og ferdigheter");
 	};
 	auto reload = [&] {
 		const auto bytes = g.save.write();
@@ -50,8 +54,8 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 	};
 	auto buy = [&](int i) {
 		g.mode = Mode::Skills;
-		const int price = skillDef(i).cost;
-		if (!owned[i] && (i % BranchSize == 0 || owned[i-1]) && earned - spent >= price)
+		const int price = D[i].cost;
+		if (!owned[i] && (D[i].need[0] < 0 || owned[D[i].need[0]] || (D[i].need[1] >= 0 && owned[D[i].need[1]])) && earned - spent >= price)
 		{
 			owned[i] = true;
 			spent += price;
@@ -86,19 +90,19 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 		verify();
 	};
 	buy(0); // tom saldo
-	run(skillDef(0).cost, 1);
+	run(D[0].cost, 1);
 	buy(0); // akkurat nok
 	run(800, 2);
 	buy(0); // allerede eid
 	buy(3); // mangler forgjenger, har råd
-	for (int i = 0; i < SkillCount; ++i) buy(i);
+	for (int i = 0; i < TalentCount; ++i) buy(i);
 	reload();
 	run(0, 3);
 	forget();
 	for (step = 1; step <= 500; ++step)
 	{
 		const unsigned action = rng() % 20;
-		if (action < 14) buy(rng() % SkillCount);
+		if (action < 14) buy(rng() % TalentCount);
 		else if (action == 14 && spent) forget();
 		else if (action < 17) reload();
 		else
@@ -109,10 +113,12 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 	}
 }
 
-int main()
+/** Frøene kan deles på flere kjøringer: codex_souls <første> <siste>. */
+int main(int c, char** v)
 {
 	std::ifstream f("unreal/Content/Tower/tower.bin", std::ios::binary);
 	const std::vector<u8> data{std::istreambuf_iterator<char>(f), {}};
-	for (unsigned seed = 1; seed <= 12; ++seed) sequence(data, seed);
-	std::puts("ok   12 x 500 handlinger med sjeler og ferdigheter");
+	const int first = c > 2 ? std::atoi(v[1]) : 1, last = c > 2 ? std::atoi(v[2]) : 12;
+	for (int seed = first; seed <= last; ++seed) sequence(data, static_cast<unsigned>(seed));
+	std::printf("ok   %d x 500 handlinger med sjeler og ferdigheter\n", last - first + 1);
 }
