@@ -117,7 +117,7 @@ void Game::dropSigns()
 		const BaseDef& B = it.def(); const bool mine = B.hero < 0 || B.hero == static_cast<int>(p.cls);
 		const std::string kind = std::string(rarityDef(it.rarity).name) + (mine ? "" : std::string(", for the ") + classDef(static_cast<Cls>(B.hero)).name);
 		const Item* old = save.gear.find(save.gear.on(p.cls, save.gear.best(p.cls, it)));
-		const std::vector<std::pair<int, int>> l = compare(it, mine ? old : nullptr);
+		const std::vector<std::pair<int, int>> l = save.gear.compare(p.cls, it, mine ? old : nullptr);
 		const std::string name = it.name(); const int big_ = s ? 1 : 2;
 		int w = std::max(U.textWidth(name, big_), U.textWidth(kind)); const int row = s ? 15 : 18;
 		for (const auto& q : l) w = std::max(w, 16 + U.textWidth(powerText(powerDefs()[static_cast<size_t>(q.first)], q.second)));

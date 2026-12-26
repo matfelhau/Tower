@@ -48,18 +48,6 @@ std::vector<int> Game::bag() const
 	return l;
 }
 
-std::vector<std::pair<int, int>> Game::compare(const Item& it, const Item* old)
-{
-	std::vector<std::pair<int, int>> up, down;
-	for (size_t i = 0; i < powerDefs().size(); i++)
-	{
-		const Stat s = powerDefs()[i].stat; const int n = it.stat(s) - (old ? old->stat(s) : 0);
-		if (n) (n > 0 ? up : down).push_back({static_cast<int>(i), n});
-	}
-	up.insert(up.end(), down.begin(), down.end());
-	return up;
-}
-
 /** Pil med form, så forskjellen synes uten farge også. */
 void Game::arrow(int x, int y, bool up)
 {
@@ -145,7 +133,7 @@ void Game::character()
 	const Item* it = G.find(shown); Cls who = c; GearSpot at_ = to;
 	const bool held_ = it && G.wearer(shown, who, at_), mine = held_ && who == c, fits = it && usable(*it, c);
 	const Item* old = it && !mine && fits ? G.find(G.on(c, to)) : nullptr;
-	const std::vector<std::pair<int, int>> change = it && !mine && fits ? compare(*it, old) : std::vector<std::pair<int, int>>();
+	const std::vector<std::pair<int, int>> change = it && !mine && fits ? G.compare(c, *it, old) : std::vector<std::pair<int, int>>();
 	auto differs = [&](Stat k) { int n = 0; for (const auto& e : change) if (powerDefs()[static_cast<size_t>(e.first)].stat == k) n += e.second; return n; };
 
 	// Navnet, og tallene slik de blir etter byttet
