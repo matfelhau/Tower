@@ -176,6 +176,67 @@ static void doorlight(Game& g)
 	expect(kept == 3, "heltene beholder fargene foran en åpen dør");
 }
 
+/** The Endless Cells: spaken åpner cellen, og den som sitter der, kommer ut som venn, fiende eller skatt. */
+static void prison(Game& g)
+{
+	auto wait = [&](double s, bool use = false) { Input in; in.use = use; for (double t = 0; t < s; t += 1 / 60.) { g.tick(1 / 60., in); in.use = false; } };
+	auto stand = [&](int lever) { for (const int n : {lever + 1, lever - 1, lever + GridN, lever - GridN}) if (n >= 0 && g.F.cells[static_cast<size_t>(n)].isFree() && g.F.cells[static_cast<size_t>(n)].cage < 0) { g.p.x = n / GridN; g.p.z = n % GridN; return; } };
+	bool shut = true, opened = true, once = true, friends = true, foes = true, warned = true, hidden = true, stays = true, leaves = true, honest = true; int seen[3] = {};
+	for (u32 seed = 1; seed <= 6; seed++)
+	{
+		room(g, Theme::Celler, Goal::Sjeler, seed); g.useBot = false; g.F.need = 1 << 20;
+		for (size_t k = 0; k < g.F.bars.size(); k++)
+		{
+			const Bars b = g.F.bars[k];
+			g.foes.clear(); g.shots.clear(); g.p.inv = 1e9; stand(b.lever); g.field(); wait(.1);
+			const int n = b.tiles[0], heroes = g.heroes;
+			shut &= !g.F.cells[static_cast<size_t>(n)].isFree() && g.wallAt(b.x, b.z);
+			if (b.cage < 0) { wait(.05, true); wait(.8); opened &= g.stand(b.x, b.z) && !g.wallAt(b.x, b.z); continue; }
+			const Cage c = g.F.cages[static_cast<size_t>(b.cage)];
+			const size_t pots = g.pots.size();
+			g.smashAll(b.x, b.z, 4); wait(.05);
+			for (const Pot& q : g.pots) { const Cell* e = g.cellAt(q.x, q.z); hidden &= e != nullptr; }
+			if (c.who == Inmate::Treasure) { size_t in = 0; for (const Pot& q : g.pots) { const Cell* e = g.cellAt(q.x, q.z); in += e && e->cage == b.cage; } hidden &= in == 2 && pots >= in; }
+			honest &= c.who != Inmate::Treasure ? !g.whisper(c).empty() : g.whisper(c).empty();
+			wait(.02, true);
+			once &= g.latches[k].pulled && !g.F.cells[static_cast<size_t>(n)].isFree();
+			wait(.8, true);
+			opened &= g.F.cells[static_cast<size_t>(n)].isFree();
+			seen[static_cast<int>(c.who)]++;
+			if (c.who == Inmate::Friend) friends &= g.heroes == heroes + 1 && g.party[static_cast<size_t>(heroes)].guest && g.foes.empty() && g.party[static_cast<size_t>(heroes)].cls != g.p.cls;
+			if (c.who == Inmate::Enemy)
+			{
+				foes &= g.foes.size() == 1;
+				// Man får se hvem det er i minst ett sekund før den gjør noe
+				g.p.inv = 0; g.p.x = c.spot / GridN; g.p.z = c.spot % GridN; const int hp = g.p.hp = g.p.max; wait(.75); warned &= g.p.hp == hp;
+			}
+		}
+		// Vennen går utenom vegger og holder følge
+		if (g.heroes > 1)
+		{
+			g.foes.clear(); g.p.inv = 1e9; const Cell& s = g.F.start_(); g.p.x = s.i; g.p.z = s.j; wait(25);
+			for (int i = 1; i < g.heroes; i++) stays &= hyp(g.party[static_cast<size_t>(i)].x - g.p.x, g.party[static_cast<size_t>(i)].z - g.p.z) < 3.5;
+			room(g, Theme::Krypt, Goal::Sjeler, 3); leaves &= g.heroes == 1;
+		}
+	}
+	expect(shut, "celler og porter stenger for alle til spaken er dratt");
+	expect(once && opened, "spaken åpner døren etter et kort øyeblikk");
+	expect(hidden, "kister i en stengt celle kan ikke knuses utenfra");
+	expect(honest, "alle fanger svarer, og en skatt sier ingenting");
+	expect(seen[0] && seen[1] && seen[2] && friends && foes, "venner slutter seg til deg, og fiender kommer ut alene");
+	expect(warned, "en fiende gjør ingenting det første sekundet");
+	expect(stays, "vennen finner veien tilbake til deg");
+	expect(leaves, "vennen blir igjen når du går videre");
+	// Vennen slåss, men runden er tapt når du faller
+	room(g, Theme::Celler, Goal::Sjeler, 1); g.useBot = false;
+	{ Player& h = g.join(Cls::Warrior); h.guest = true; h.hp = h.max = 4; }
+	Actor& f = g.foes[static_cast<size_t>(g.spawn(Foe::Skjelett, g.p.x + 2.5, g.p.z))]; f.st = St::Chase; const int swings = g.save.stats.count["swings"];
+	for (int i = 0; i < 600 && !g.foes.empty(); i++) wait(1 / 60.);
+	expect(g.foes.empty() && g.save.stats.count["swings"] == swings, "vennen slåss for deg, og slagene teller ikke som dine");
+	g.p.inv = 0; g.p.hp = 1; g.hurt(g.p, 1, "Skeleton");
+	expect(g.over > 0 && g.p.down, "runden er tapt når du faller, selv om vennen står");
+}
+
 int main()
 {
 	std::ifstream f("unreal/Content/Tower/tower.bin", std::ios::binary);
@@ -188,5 +249,6 @@ int main()
 	holstered(g);
 	volley(g);
 	doorlight(g);
+	prison(g);
 	return failed;
 }

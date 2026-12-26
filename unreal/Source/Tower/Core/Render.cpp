@@ -13,13 +13,14 @@ constexpr int WallH = 84, Tile = 192;
 constexpr float Far = 1e9f;
 
 /** figure er styrken på lyset figurene får i tillegg til fakler og lys. Mørke gulv trenger lyse figurer, og det lyse galleriet trenger mørke. */
-struct Look { const char* bg; double amb; double mul[3]; double add[3]; const char* flame; const char* stone; double figure; };
+struct Look { const char* bg; double amb; double mul[3]; double add[3]; const char* flame; const char* stone; double figure; /** Temaet som har gulvet, veggene og den løse pynten. */ int skin; };
 const Look Looks[] = {
-	{"#09060f", .19, {1.16, 1, .80}, {10, 2, -4}, "fire", "stone", 1.4},
-	{"#041114", .22, {1.0, 1.10, .78}, {4, 8, -6}, "fg", "w_d", 1.5},
-	{"#06050f", .20, {1.26, 1.04, .66}, {14, 6, -8}, "fire", "w_c", 1.7},
-	{"#2a1022", .23, {.90, 1.08, 1.04}, {0, 6, 6}, "soul", "f_g", .7},
-	{"#0d0306", .20, {1.24, .88, .76}, {12, -2, -6}, "fr", "w_b", 1.2}};
+	{"#09060f", .19, {1.16, 1, .80}, {10, 2, -4}, "fire", "stone", 1.4, 0},
+	{"#041114", .22, {1.0, 1.10, .78}, {4, 8, -6}, "fg", "w_d", 1.5, 1},
+	{"#06050f", .20, {1.26, 1.04, .66}, {14, 6, -8}, "fire", "w_c", 1.7, 2},
+	{"#2a1022", .23, {.90, 1.08, 1.04}, {0, 6, 6}, "soul", "f_g", .7, 3},
+	{"#0d0306", .20, {1.24, .88, .76}, {12, -2, -6}, "fr", "w_b", 1.2, 4},
+	{"#07070f", .19, {1.12, 1, .84}, {8, 2, -2}, "fire", "stone", 1.4, 0}};
 const double SoulMul[3] = {.62, 1.10, 1.12}, SoulAdd[3] = {-6, 10, 10};
 
 struct Reader
@@ -191,7 +192,7 @@ void Renderer::put(int X, int Y, double z, int mt, int tn, double x, double y, d
 
 void Renderer::column(int X, int Y0, int Y1, double s, double x, double z, double nx, double nz, int u, int dc, bool mirror)
 {
-	const int row = 5 * Tile + themeI * WallH;
+	const int row = 5 * Tile + Looks[themeI].skin * WallH;
 	for (int Y = std::max(Y0, r0); Y < std::min(Y1, r1); Y++)
 	{
 		const double y = (s - Y - .5) / KY;
@@ -257,7 +258,7 @@ void Renderer::tile(const Cell& c)
 	{
 		const int X = X0 + d.x, Y = Y0 + d.y;
 		if (X < c0 || X >= c1 || Y < r0 || Y >= r1) continue;
-		const size_t q = static_cast<size_t>((themeI * Tile + (j % 8) * 24 + d.v) * tex->W + (i % 8) * 24 + d.u);
+		const size_t q = static_cast<size_t>((Looks[themeI].skin * Tile + (j % 8) * 24 + d.v) * tex->W + (i % 8) * 24 + d.u);
 		const double x = i - .5 + d.a, z = j - .5 + d.b, e = dither(X, Y) * .2;
 		put(X, Y, depth(x, c.h, z), tex->r[q], tex->g[q], x, c.h, z, 0, 1, 0, (wa && d.a + e < .28) || (wb && d.b + e < .28) ? .7 : 1, 0);
 	}
@@ -430,11 +431,11 @@ void Renderer::build(Floor& floor)
 		{
 			w.dc = fl(r.next() * 3);
 			w.h = WallH / KY;
-			if (k == Theme::Krypt && w.dc != 1) addProp(w.fx ? "niX" : "niZ", px_, 0, pz, -1);
+			if ((k == Theme::Krypt || k == Theme::Celler) && w.dc != 1) addProp(w.fx ? "niX" : "niZ", px_, 0, pz, -1);
 			if (k == Theme::Klokke && w.dc == 1) lights.push_back({px_ + (w.fx ? .4 : 0), 1, pz + (w.fz ? .4 : 0), .5, 3, false});
 		}
 	}
-	const std::string id = floor.theme().id;
+	const std::string id = themeDef(static_cast<Theme>(Looks[themeI].skin)).id;
 	for (const Cell& q : floor.cells) if (q.used && q.solid && !q.bare) addProp(id + "_s" + std::to_string(fl(r.next() * 3)), q.i, q.h, q.j, -1);
 	for (const Decor& q : floor.decor)
 	{
@@ -511,15 +512,39 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 			if (zz > ZB[P]) { if (o.xray && odd) { if (lifting) under.push_back({P, FB[P]}); FB[P] = m == 250 ? Ink0 : mix(o.xray, FB[P]); } continue; }
 			u32 c = m == 250 ? (o.rim ? o.rim : Ink0) : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]);
 			if (o.flash && m < 64) c = mix(mix(c, o.flash), o.flash);
+			if (o.dark) c = m == 250 ? hexColor("#4a4258") : mix(mix(c, Ink0), Ink0);
 			if (o.ghost && m != 250 && !em) c = mix(c, pale[S.g[q] > 110 ? 5 : 4]);
 			if (lifting) under.push_back({P, FB[P]});
 			if (o.half) { if (odd) continue; c = mix(c, o.half); }
 			else ZB[P] = static_cast<float>(zz);
 			FB[P] = c;
-			if (em && !o.flash) glowing.push_back({p, c});
+			if (em && !o.flash && !o.dark) glowing.push_back({p, c});
 		}
 	}
 	REMAP = keepRemap;
+}
+
+void Renderer::moving(const char* name, double x, double y, double z)
+{
+	const Sheet& S = *propSheet;
+	const Frame& f = S.f[static_cast<size_t>(S.names.at(name))];
+	int X0, Y0;
+	project(x, y, z, X0, Y0);
+	X0 += f.ox; Y0 += f.oy;
+	if (X0 + f.w <= 0 || X0 >= VW || Y0 + f.h <= 0 || Y0 >= VH) return;
+	table(x + .15, y + .8, z + .15, .6);
+	const double zf = depth(x, y, z);
+	for (int b = std::max(0, -Y0); b < f.h && Y0 + b < VH; b++)
+		for (int a = std::max(0, -X0); a < f.w && X0 + a < VW; a++)
+		{
+			const size_t q = static_cast<size_t>((f.y + b) * S.W + f.x + a), p = static_cast<size_t>((Y0 + b) * VW + X0 + a);
+			const int m = S.r[q];
+			if (m == 255) continue;
+			const float d = static_cast<float>(zf + S.g[q + static_cast<size_t>(S.W / 2)] / 55. - 2.22);
+			if (d >= ZB[p]) continue;
+			ZB[p] = d;
+			FB[p] = m == 250 ? Ink0 : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]);
+		}
 }
 
 void Renderer::outline(const Sheet& S, int fi, double x, double y, double z, u32 c)

@@ -44,7 +44,8 @@ const ThemeDef& themeDef(Theme t)
 		{"druknet", "The Drowned Hall", static_cast<int>(Rule::Tidevann), {Goal::Lys, Goal::Sjeler, Goal::Nokkel}, {{Foe::Druknet, 3}, {Foe::Gast, 2}, {Foe::Bueskytter, 1.2}, {Foe::Kaller, .8}}, false, hexColor("#c9ff7d"), hexColor("#b8ffe0")},
 		{"kapell", "The Unlit Chapel", static_cast<int>(Rule::Morke), {Goal::Lys}, {{Foe::Gjenferd, 3}, {Foe::Skjelett, 1.5}, {Foe::Skalle, 1.6}, {Foe::Kaller, 1.3}}, false, hexColor("#ffc85a"), hexColor("#c8c4ff")},
 		{"galleri", "The Shattered Gallery", static_cast<int>(Rule::Speil), {Goal::Nokkel, Goal::Sjeler}, {{Foe::Gjenferd, 2}, {Foe::Bueskytter, 2}, {Foe::Skjelett, 1.5}, {Foe::Skalle, 1.2}, {Foe::Vakt, 1.4}}, false, hexColor("#7ff5e2"), hexColor("#ffffff")},
-		{"klokke", "The Bell Chamber", -1, {Goal::Boss}, {{Foe::Skjelett, 1}}, true, hexColor("#ff4326"), hexColor("#ff8860")}};
+		{"klokke", "The Bell Chamber", -1, {Goal::Boss}, {{Foe::Skjelett, 1}}, true, hexColor("#ff4326"), hexColor("#ff8860")},
+		{"celler", "The Endless Cells", static_cast<int>(Rule::Fanger), {Goal::Nokkel, Goal::Sjeler}, {{Foe::Vakt, 2}, {Foe::Skjelett, 3}, {Foe::Bueskytter, 1.5}, {Foe::Gast, 1.5}, {Foe::Kaller, .6}}, false, hexColor("#ffb060"), hexColor("#d8b090")}};
 	return D[static_cast<int>(t)];
 }
 
@@ -54,7 +55,8 @@ const RuleDef& ruleDef(Rule r)
 		{"Skeletons rise again. Smash the bones."},
 		{"High water slows you and wakes the drowned."},
 		{"The dead are weaker near lit candles."},
-		{"Shots bounce off the walls."}};
+		{"Shots bounce off the walls."},
+		{"Levers open cells. Not every prisoner is a friend."}};
 	return D[static_cast<int>(r)];
 }
 
