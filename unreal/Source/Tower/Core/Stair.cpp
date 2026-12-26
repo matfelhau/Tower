@@ -149,8 +149,9 @@ namespace
 struct Trade { int w, h, y; std::array<int, 3> x; };
 Trade trade(int W, int w, int h, int y, bool s)
 {
-	const int link = s ? 40 : 88, gap = s ? 12 : 22, x0 = (W - w * 3 - link - gap) / 2;
-	return {w, h, y, {x0, x0 + w + link, x0 + w * 2 + link + gap}};
+	const int link = s ? 32 : 88, gap = s ? 20 : 22, x0 = (W - w * 3 - link - gap) / 2;
+	const int down = s ? 4 : 0; // gir plass til overskriftene på små skjermer
+	return {w, h - down, y + down, {x0, x0 + w + link, x0 + w * 2 + link + gap}};
 }
 }
 
@@ -198,9 +199,9 @@ void Game::giftScreen()
 	const bool s = tight(), three = gift == Gift::Three; const Cards c = cards(); const int cx = shownW() / 2;
 	R.dim(2);
 	const std::string name = three ? (F.spec.boss == Foe::Vokter ? "The " : "") + std::string(foeDef(F.spec.boss).name) + " falls" : "The Bargain";
-	const int scale_ = s ? 2 : 3, ty = s ? 8 : c.y - 88;
+	const int scale_ = s ? 2 : 3, ty = s ? (three ? 8 : 5) : c.y - 88;
 	U.text(cx - U.textWidth(name, scale_) / 2, ty, name, Bright, scale_, true, true);
-	middle(cx, ty + (s ? 25 : 46), three ? "Every fifth floor gives you three Echoes at once." : s ? "Take the curse, and both Echoes are yours." : "Take the curse, and both Echoes are yours. All three last until you fall.", Dim);
+	middle(cx, ty + (s ? (three ? 25 : 23) : 46), three ? "Every fifth floor gives you three Echoes at once." : s ? "Take the curse, and both Echoes are yours." : "Take the curse, and both Echoes are yours. All three last until you fall.", Dim);
 	if (three) for (int i = 0; i < 3; i++) echoCard(offers[static_cast<size_t>(i)], c.x + i * (c.w + c.gap), c.y + (s ? 6 : 10), c.w, c.h, true, 0);
 	else
 	{
@@ -209,7 +210,7 @@ void Game::giftScreen()
 		for (int i = 0, x = q.x[0] + q.w + 6; x < q.x[1] - 12; i++, x += 9) { const int a = i % 2, y = q.y + q.h / 2 - (a ? 3 : 5); U.rect(x, y, 11, a ? 6 : 10, Line); U.rect(x + 1, y + 1, 9, a ? 4 : 8, hexColor("#8290a0")); if (!a) U.rect(x + 3, y + 3, 5, 4, Line); }
 		curseCard(q.x[0], q.y - up, q.w, q.h);
 		for (int i = 0; i < 2; i++) echoCard(offers[static_cast<size_t>(i)], q.x[static_cast<size_t>(i) + 1], q.y, q.w, q.h, true, 0);
-		const int ly = q.y - up - (s ? 16 : 24);
+		const int ly = q.y - up - 24;
 		middle(q.x[0] + q.w / 2, ly, "You suffer", Violet); middle((q.x[1] + q.x[2] + q.w) / 2, ly, "You gain", Gold);
 	}
 	for (size_t i = 0; i < buttons.size(); i++) frameButton(buttons[i], static_cast<int>(i) == focus);
