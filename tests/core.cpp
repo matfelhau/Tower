@@ -98,7 +98,7 @@ static int gen()
 		bool ok = true;
 		for (size_t k = 0; k < f.cells.size(); k++) ok &= !wide[k].isFree() || d[k] >= 0;
 		if (f.spec.theme == Theme::Celler) ok &= prison(f);
-		if (!f.theme().boss) { ok &= f.doors.size() == 1 && d[static_cast<size_t>(f.gate)] > 6; elsewhere += f.gate_().room == f.start_().room; }
+		if (!f.theme().boss) { ok &= f.doors.size() == (sp.fork ? 2 : 1); for (const Doorway& q : f.doors) ok &= d[static_cast<size_t>(q.front)] > 6; elsewhere += f.gate_().room == f.start_().room; }
 		for (const FoeSpawn& q : f.foes) ok &= f.cells[static_cast<size_t>(q.cell)].isFree();
 		for (const int q : f.lights) ok &= d[static_cast<size_t>(q)] >= 0;
 		for (const Pot& q : f.pots) { const int k = at(rnd(q.x), rnd(q.z)); ok &= k >= 0 && f.cells[static_cast<size_t>(k)].used; }

@@ -416,7 +416,7 @@ void Game::plan(int x, int y, int w, int h, int s, bool follow)
 	const int k = s > 2 ? 1 : 0;
 	for (const Actor& f : foes) if (f.alive() && f.type != Foe::Dukke && known(f.x, f.z)) mark(f.x, f.z, Red, 2 + k, false);
 	if (F.spec.hub) for (size_t i = 0; i < F.doors.size(); i++) { const Cell& q = F.cells[static_cast<size_t>(F.doors[i].front)]; mark(q.i, q.j, unlocked(static_cast<int>(i)) ? Teal : Dim, 3 + k, false); }
-	if (!F.theme().boss && !F.spec.hub && known(F.gate_().i, F.gate_().j)) mark(F.gate_().i, F.gate_().j, open ? Teal : Dim, 3 + k, false);
+	if (!F.theme().boss && !F.spec.hub) for (const Doorway& d : F.doors) { const Cell& q = F.cells[static_cast<size_t>(d.front)]; if (known(q.i, q.j)) mark(q.i, q.j, !open ? Dim : d.road == Road::Gear ? hexColor("#ff9a3c") : Teal, 3 + k, false); }
 	for (const Candle& l : candles) if (!l.on && known(l.x, l.z)) mark(l.x, l.z, Gold, 3, false);
 	double gx, gz;
 	if (!F.spec.hub && target(gx, gz)) mark(gx, gz, open ? Teal : Gold, 3 + k * 2, true);

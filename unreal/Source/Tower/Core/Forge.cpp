@@ -70,7 +70,7 @@ void Game::forgePress(int id)
 		const size_t k = static_cast<size_t>(id - ForgeSold); if (k >= G.sold.size()) return;
 		const size_t i = G.sold.size() - 1 - k; const int n = G.sold[i].price();
 		if (save.gold < n || !G.rebuy(i)) { no(); return; }
-		pay(save.gold, n); audio.play(Sfx::Take); saveDirty = true;
+		pay(save.gold, n); int& all = save.stats.count["gold"]; all = std::max(0, all - n); audio.play(Sfx::Take); saveDirty = true;
 	}
 	else if (id >= ForgeLine && id < ForgeLine + 4) { forgeLine = id - ForgeLine; audio.play(Sfx::Click); }
 	else if ((id >= ForgeOffer && id < ForgeOffer + 3) || id == ForgeKeep)

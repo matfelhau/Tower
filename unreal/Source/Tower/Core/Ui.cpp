@@ -401,6 +401,7 @@ void Game::hud()
 	U.rect(M, y + 25, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
 	abilities();
 	dropSigns();
+	waySign();
 	hordeSign(); spreeSign();
 	int sy = M, taken_ = 0; // hvor langt inn teksten øverst til venstre går
 	if (run.endless)
