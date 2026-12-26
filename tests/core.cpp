@@ -41,6 +41,41 @@ static void raw(const Renderer& r, const std::string& p)
 	for (const u32 c : r.FB) { const char q[3] = {static_cast<char>(c), static_cast<char>(c >> 8), static_cast<char>(c >> 16)}; o.write(q, 3); }
 }
 /** Bygger tusenvis av etasjer og sjekker at alt kan nås, og at utgangen er en dør i en vegg. */
+/** Reglene for The Endless Cells: alt kan nås med spakene man kommer til, spaken er nærmere enn porten, og et vaktrom ligger ved en celleblokk. */
+static bool prison(const Floor& f)
+{
+	std::vector<Cell> now = f.cells; std::vector<char> pulled(f.bars.size(), 0);
+	bool ports = false, exit = flood(now, f.start)[static_cast<size_t>(f.gate)] < 0, fine = true;
+	const std::vector<int> all = flood(unbarred(f, false), f.start);
+	auto beside = [](const std::vector<int>& d, int n) { int o = 1 << 30; for (const int m : {n + GridN, n - GridN, n + 1, n - 1}) if (d[static_cast<size_t>(m)] >= 0) o = std::min(o, d[static_cast<size_t>(m)]); return o; };
+	for (size_t k = 0; k < f.bars.size(); k++)
+	{
+		const Bars& b = f.bars[k];
+		fine &= b.lever >= 0 && !f.cells[static_cast<size_t>(b.lever)].isFree();
+		for (const int n : b.tiles) fine &= !f.cells[static_cast<size_t>(n)].isFree();
+		if (b.kind == Bars::Port) { ports = true; fine &= beside(all, b.lever) < all[static_cast<size_t>(b.tiles[1])]; }
+		else { const Cage& c = f.cages[static_cast<size_t>(b.cage)]; fine &= c.cells.size() >= 4 && std::count(c.cells.begin(), c.cells.end(), c.spot) == 1 && hyp(b.lever / GridN - b.x, b.lever % GridN - b.z) < 3; }
+	}
+	for (size_t round = 0; round <= f.bars.size(); round++)
+	{
+		const std::vector<int> d = flood(now, f.start);
+		for (size_t k = 0; k < f.bars.size(); k++) if (!pulled[k] && beside(d, f.bars[k].lever) < 1 << 30) { pulled[k] = 1; for (const int n : f.bars[k].tiles) now[static_cast<size_t>(n)].solid = false; }
+	}
+	const std::vector<int> d = flood(now, f.start);
+	for (size_t k = 0; k < now.size(); k++) fine &= !now[k].isFree() || d[k] >= 0;
+	int guards = 0, friends = 0, enemies = 0, treasure = 0;
+	for (const Room& m : f.rooms)
+	{
+		const RoomDef& q = roomDefs()[static_cast<size_t>(m.def)];
+		if (q.kin != KinGuard) continue;
+		guards++;
+		fine &= std::any_of(m.links.begin(), m.links.end(), [&](int o) { return roomDefs()[static_cast<size_t>(f.rooms[static_cast<size_t>(o)].def)].kin == KinBlock; });
+	}
+	for (const Cage& c : f.cages) { friends += c.who == Inmate::Friend; enemies += c.who == Inmate::Enemy; treasure += c.who == Inmate::Treasure; }
+	for (const FoeSpawn& q : f.foes) fine &= f.cells[static_cast<size_t>(q.cell)].cage < 0;
+	return fine && ports && exit && guards && friends && friends < 3 && enemies && treasure;
+}
+
 static int gen()
 {
 	int bad = 0, n = 0, elsewhere = 0, alike = 0, blocked = 0, poor = 0, loud = 0, moved = 0;
@@ -51,16 +86,18 @@ static int gen()
 		// Kartene: odde mål, gulv i enden av midtradene, og minst tre møbleringer (sjefen har én)
 		const size_t H = d.map.size(), W = std::string(d.map[0]).size();
 		bool ok = H % 2 && W % 2 && H <= (d.theme == Theme::Klokke ? 23 : 15) && W <= (d.theme == Theme::Klokke ? 23 : 15) && (d.theme == Theme::Klokke || d.sets.size() >= 3);
-		for (const char* row : d.map) ok &= std::string(row).size() == W && std::string(row).find_first_not_of(" .Fabcdefgh") == std::string::npos;
+		for (const char* row : d.map) ok &= std::string(row).size() == W && std::string(row).find_first_not_of(d.theme == Theme::Celler ? " .Fabcdefgho#=DJL" : " .Fabcdefgh") == std::string::npos;
 		ok = ok && d.map[0][W / 2] != ' ' && d.map[H - 1][W / 2] != ' ' && d.map[H / 2][0] != ' ' && d.map[H / 2][W - 1] != ' ';
 		if (!ok) { std::printf("      kartet til %s er feil\n", d.name); bad++; }
 	}
 	auto check = [&](const FloorSpec& sp)
 	{
 		Floor f = buildFloor(sp);
-		const std::vector<int> d = flood(f.cells, f.start);
+		const std::vector<Cell> wide = unbarred(f, true);
+		const std::vector<int> d = flood(wide, f.start);
 		bool ok = true;
-		for (size_t k = 0; k < f.cells.size(); k++) ok &= !f.cells[k].isFree() || d[k] >= 0;
+		for (size_t k = 0; k < f.cells.size(); k++) ok &= !wide[k].isFree() || d[k] >= 0;
+		if (f.spec.theme == Theme::Celler) ok &= prison(f);
 		if (!f.theme().boss) { ok &= f.doors.size() == 1 && d[static_cast<size_t>(f.gate)] > 6; elsewhere += f.gate_().room == f.start_().room; }
 		for (const FoeSpawn& q : f.foes) ok &= f.cells[static_cast<size_t>(q.cell)].isFree();
 		for (const int q : f.lights) ok &= d[static_cast<size_t>(q)] >= 0;
@@ -84,7 +121,7 @@ static int gen()
 	};
 	for (u32 s = 1; s <= 250; s++) for (const DoorDef& d : doorDefs()) for (const FloorSpec& sp : planDoor(d, s * 31)) check(sp);
 	for (size_t k = 0; k < defs.size(); k++)
-		if (sets[k].size() != defs[k].sets.size() || turns[k].size() != (defs[k].turn ? 8u : 2u)) { std::printf("      %s: %zu av %zu møbleringer og %zu retninger brukt\n", defs[k].name, sets[k].size(), defs[k].sets.size(), turns[k].size()); bad++; }
+		if (sets[k].size() != defs[k].sets.size() || turns[k].size() != (defs[k].turn == TurnAny ? 8u : 2u)) { std::printf("      %s: %zu av %zu møbleringer og %zu retninger brukt\n", defs[k].name, sets[k].size(), defs[k].sets.size(), turns[k].size()); bad++; }
 	std::printf("%d etasjer, %d feil, %d med utgangen i startrommet\n", n, bad, elsewhere);
 	std::printf("      %d like rom ved siden av hverandre, %d avstengte møbleringer, %d skattrom uten kiste, %d rolige rom med fiender, %d ulike av samme frø\n", alike, blocked, poor, loud, moved);
 	return bad + alike + blocked + poor + loud + moved;
@@ -340,7 +377,7 @@ static void input(Game& g, const std::string& dir)
 			expect(g.pots.empty() && g.got == got, "krukken knuses");
 		}
 		int n = 0, bad = 0;
-		for (u32 seed = 1; seed <= 300; seed++) { Floor f = buildFloor(planRun(seed, 0)[seed % 4]); for (const Pot& q : f.pots) { n++; const Cell* c = f.cell(at(rnd(q.x), rnd(q.z))); bad += !c || !c->isFree() || c->keep; } }
+		for (u32 seed = 1; seed <= 300; seed++) { Floor f = buildFloor(planRun(seed, 0)[seed % 4]); for (const Pot& q : f.pots) { n++; const Cell* c = f.cell(at(rnd(q.x), rnd(q.z))); bad += !c || !c->isFree() || (c->keep && c->cage < 0); } }
 		int chests = 0; for (u32 seed = 1; seed <= 60; seed++) { FloorSpec e; e.theme = Theme::Druknet; e.seed = seed; for (const Pot& q : buildFloor(e).pots) chests += q.kind > 2; }
 		expect(chests > 30, "The Drowned Hall har kister som kan knuses");
 		expect(n > 1500 && !bad, "krukker står på gulvet og ikke i veien");

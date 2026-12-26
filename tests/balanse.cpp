@@ -25,7 +25,7 @@ struct Bot
 		Player& p = g.p;
 		const Cell* c = g.cellAt(x, z);
 		const int to = c ? at(c->i, c->j) : p.safe;
-		if (to != goal || floor != g.F.spec.seed) { way = flood(g.F.cells, to); goal = to; floor = g.F.spec.seed; }
+		if (way.empty() || way[static_cast<size_t>(p.safe)] < 0 || to != goal || floor != g.F.spec.seed) { way = flood(g.F.cells, to); goal = to; floor = g.F.spec.seed; }
 		const int i = rnd(p.x), j = rnd(p.z), n = at(i, j);
 		double mx = x, mz = z;
 		int b = n < 0 || way[static_cast<size_t>(n)] < 0 ? 1 << 30 : way[static_cast<size_t>(n)];
