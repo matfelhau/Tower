@@ -248,7 +248,7 @@ void Game::places()
 	y += s ? 6 : 14; U.text(rx, y, "Doors", Bright, 1, true); y += s ? 19 : 26; int row = 0;
 	for (const DoorDef& d : doorDefs())
 	{
-		const int high = counted(std::string("top.door.") + d.id), all = d.floors.empty() ? 5 : static_cast<int>(d.floors.size());
+		const int all = d.floors.empty() ? 5 : static_cast<int>(d.floors.size()), high = save.done(d.id) && !d.endless ? all : counted(std::string("top.door.") + d.id); // eldre lagringer har bare listen over klarte dører
 		statRow(rx, y, info, d.name, !high ? "-" : d.endless ? big(high) : std::to_string(std::min(high, all)) + "/" + std::to_string(all), row++, high ? Gold : Faint); y += step;
 	}
 }

@@ -491,6 +491,11 @@ static void journal()
 		Save again; again.read(q.g.save.write()); expect(again.stats.count == q.g.save.stats.count, "tallene overlever omstart");
 		Play r_; r_.g.save = Save(); r_.room(); r_.g.finish(false); expect(!n(r_.g.save, "cleared.floor.krypt"), "øvingsrommet teller ikke");
 	}
+	{
+		// En lagring fra før tellerne kom, vet bare hvilke dører som er klart
+		Play q; q.g.save = Save(); q.g.save.cleared = {"steps", "bell"}; q.g.resize(1920, 1080); q.g.enterHub(); q.wait(.2); q.key("J"); q.g.page[2] = 2; const std::string all = read(q);
+		expect(all.find("The First Steps|4/4|") != std::string::npos && all.find("The Bell Tower|5/5|") != std::string::npos && all.find("The Restless Tower|-|") != std::string::npos, "dører klart i en eldre utgave vises som klart");
+	}
 	{ Play q; bool ok = true; for (int i = 0; i < 6; i++) { const auto v = q.g.assets.views.find(themeDef(static_cast<Theme>(i)).id); ok &= v != q.g.assets.views.end() && v->second.px.size() == static_cast<size_t>(v->second.w * v->second.h); } expect(ok, "alle stedene har et bilde"); }
 }
 
