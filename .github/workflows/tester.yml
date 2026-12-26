@@ -10,8 +10,18 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kjernen:
+    # Minnesjekken er en egen jobb, så den vanlige kjøringen ikke blir tregere
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - navn: kjernen
+            valg: ""
+          - navn: minnesjekk
+            valg: minne
+    name: ${{ matrix.navn }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       # Store filer hentes fra en cache. Nedlasting herfra teller på GitHubs månedskvote, også i testkjøringer
@@ -23,4 +33,4 @@ jobs:
           key: lfs-${{ steps.store.outputs.id }}
           restore-keys: lfs-
       - run: git lfs pull && git lfs prune
-      - run: tests/kjor.sh
+      - run: tests/kjor.sh ${{ matrix.valg }}

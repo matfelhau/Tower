@@ -558,7 +558,10 @@ static void audio(const std::vector<u8>& file)
 	std::printf("     trappen: %.1f dB fra bunn til topp, toppen er %.1f dB mot sjefen, uten fiender %.1f dB\n", 20 * std::log10(before / floor), 20 * std::log10(before / boss), 20 * std::log10(calm / before));
 	expect(grows && before > floor * 1.3 && before < boss * 1.3 && calm < before * .9, "musikken i trappen vokser når man klatrer, og puster når det er stille");
 	a.setClimb(0); a.setMusic(Audio::Hearth); const auto t0 = std::chrono::steady_clock::now(); play(a, 10); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-	std::printf("     ti sekunder lyd tar %.0f ms\n", ms); expect(ms < 1000, "lyden er lett å regne ut");
+	std::printf("     ti sekunder lyd tar %.0f ms\n", ms);
+#ifndef __SANITIZE_ADDRESS__ // minnesjekken gjør alt flere ganger tregere, så tiden sier noe bare i den vanlige kjøringen
+	expect(ms < 1000, "lyden er lett å regne ut");
+#endif
 }
 
 int main(int c, char** v)
