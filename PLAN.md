@@ -24,7 +24,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | **0.0.6** (ferdig) Grunnmur | Ny Hunter, dørknapp og ny innredning i The Hearth, tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.0.5 |
 | **0.0.7** (ferdig) Lettere nærkamp | Warrior får avbryte slag, heltene trekker våpenet, og rettelser etter at 0.0.6 er prøvd | 0.0.6 |
 | **0.0.8** (ferdig) Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.6. Kan lages samtidig med 0.0.7 |
-| **0.0.9** The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner | 0.0.8. Kan lages samtidig med 0.1.0 |
+| **0.0.9** (ferdig) The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner | 0.0.8. Kan lages samtidig med 0.1.0 |
 | **0.1.0** Din egen klasse | Aktive evner, eget talenttre per helt, ny UI, og sjefene får egne entréer | 0.0.6 |
 | **0.1.1** The Endless Stair | Den evige modusen, med Echoes, The Bargain og Killing Spree | 0.1.0 |
 | **0.1.2** Oppslagsverket | Bestiary, Tower notes og Records, Living Light og The Horde | 0.1.0 |
