@@ -150,7 +150,7 @@ void Game::record(bool w)
 	s.runs++; s.wins += w;
 	if (!run.endless) s.best = std::max(s.best, run.loop * 5 + run.i + 1); // tårnet uten topp har egen rekord
 	s.byClass[classDef(run.cls).id]++;
-	if (!w) s.deaths[cause]++;
+	if (!w) { s.deaths[cause]++; tally(std::string("deaths.floor.") + F.theme().id); }
 	std::ostringstream o;
 	o << classDef(run.cls).id << " door " << run.door << " seed " << run.seed << " loop " << run.loop + 1 << " floor " << run.i + 1 << " " << F.theme().id << " " << mmss(run.time) << " kills " << total(run.kills) << " damage " << run.dealt << " souls " << run.souls << " " << (w ? "victory" : cause);
 	s.log.insert(s.log.begin(), o.str());
@@ -237,6 +237,10 @@ void Game::press(int id)
 		else { save.fadeBar = fresh.fadeBar; save.numbers = fresh.numbers; save.spree = fresh.spree; }
 		saveDirty = true; break;
 	}
+	case OpenFoe: reading = true; pick = FoeAfter; break;
+	case AllFoes: reading = false; pick = FirstLeaf + leaf[0]; break;
+	case FoeBefore: turn(-1); break;
+	case FoeAfter: turn(1); break;
 	case Quit: quit = true; break;
 	case Back: go(Mode::Menu); break;
 	case Resume: pause(false); break;
@@ -252,8 +256,8 @@ void Game::press(int id)
 	case Stay: go(Mode::Play); break;
 	case EnterDoor: go(Mode::Play); leave(asking); break;
 	default:
-		if (id >= FirstFoe) foePick = id - FirstFoe;
-		else if (id >= FirstSide) page[static_cast<size_t>(static_cast<int>(mode) - static_cast<int>(Mode::Character))] = id - FirstSide;
+		if (id >= FirstLeaf) choose(id - FirstLeaf);
+		else if (id >= FirstSide) { page[static_cast<size_t>(static_cast<int>(mode) - static_cast<int>(Mode::Character))] = id - FirstSide; reading = false; }
 		else if (id >= FirstTab && tabs()[static_cast<size_t>(id - FirstTab)].mode != mode) openWindow(tabs()[static_cast<size_t>(id - FirstTab)].mode);
 		break;
 	}

@@ -35,17 +35,6 @@ Climb readClimb(const std::string& l)
 	c.won = c.end == "victory";
 	return c;
 }
-
-/** Fiendene i Bestiary, i rekkefølgen de vanligvis dukker opp. */
-struct Page { Foe foe; const char* text; };
-const Page Pages[] = {
-	{Foe::Skjelett, "In the Bone Crypt it rises again, unless you smash the bones."}, {Foe::Bueskytter, "Shoots from afar. Close in between the arrows."},
-	{Foe::Gast, "Fast. Do not let a pack surround you."}, {Foe::Skalle, "Flies straight at you. One hit puts it out."},
-	{Foe::Vakt, "The shield stops blows from the front. Strike from behind."}, {Foe::Druknet, "Slow and tough. Keep to dry floor."},
-	{Foe::Gjenferd, "Weaker near lit candles."}, {Foe::Kaller, "Calls up the dead. Slay it first."},
-	{Foe::Falsk, "Looks like a prisoner until you open the cell."},
-	{Foe::Vokter, "Guards the way out of the First Steps."}, {Foe::Klokkeren, "Rings the great bell. Dash through the waves."}};
-constexpr int PageCount = 11;
 }
 
 // ---------------------------------------------------------------- byggeklosser
@@ -123,7 +112,7 @@ void Game::openWindow(Mode m)
 	if (!windowed()) behind = mode;
 	if (!tabFits(m)) return;
 	in_.back = in_.pause = in_.tabLeft = in_.tabRight = in_.zoom = in_.accept = false; in_.open = {}; // samme trykk skal ikke gjøre noe mer i vinduet
-	mode = m; pick = 0; nodeOver = -1; grab = false; drag = 0; panT = 0; buttons.clear();
+	mode = m; pick = 0; reading = false; nodeOver = -1; grab = false; drag = 0; panT = 0; buttons.clear();
 	if (behind == Mode::Play) saveDirty = true;
 	audio.play(Sfx::Click);
 }
@@ -133,6 +122,7 @@ void Game::shutWindow() { mode = behind; focus = 0; pick = 0; drag = 0; buttons.
 /** Mus, taster og kontroller i vinduet. Fanene byttes med Q og E eller skulderknappene. */
 void Game::steer()
 {
+	if ((in_.back || in_.pause) && mode == Mode::Journal && reading) { audio.play(Sfx::Click); press(AllFoes); return; }
 	if (in_.back || in_.pause) { audio.play(Sfx::Click); shutWindow(); return; }
 	for (size_t i = 0; i < in_.open.size(); i++)
 		if (in_.open[i]) { const Mode m = tabs()[i].mode; if (m == mode) shutWindow(); else openWindow(m); return; }
@@ -189,7 +179,7 @@ void Game::steer()
 			const double d = a + c * 1.2;
 			if (a > 4 && d < bd) { bd = d; best = &b; }
 		}
-		if (best) { pick = best->id; if (pick >= FirstSkill) node = pick - FirstSkill; audio.play(Sfx::Click); }
+		if (best) { pick = best->id; if (pick >= FirstSkill) node = pick - FirstSkill; else if (pick >= FirstLeaf) leaf[static_cast<size_t>(page[2])] = pick - FirstLeaf; audio.play(Sfx::Click); }
 		return;
 	}
 	if (in_.accept) press(pick);
@@ -408,43 +398,6 @@ void Game::talents()
 	const bool spent = may && T.spent() > 0; const int half = (lw - 6) / 2;
 	bigButton(Zoom, lx, foot, spent ? half : lw, whole ? "Zoom in" : spent ? "Overview" : "Show whole tree", true);
 	if (spent) bigButton(Forget, lx + half + 6, foot, lw - half - 6, "Forget all", true);
-}
-
-// ---------------------------------------------------------------- journalen
-void Game::journal()
-{
-	side({"Bestiary"});
-	const bool s = pane.small;
-	const int X = pane.X + (s ? 108 : 138), info = s ? 150 : 160, gp = 4, cw = (pane.X + pane.W - X - info - 16 - gp * 5) / 6, ch = (pane.H - gp) / 2;
-	const std::map<std::string, int>& kills = save.stats.kills;
-	auto slain = [&](int i) { const auto it = kills.find(foeDef(Pages[i].foe).id); return it == kills.end() ? 0 : it->second; };
-	int met = 0;
-	foePick = clampi(foePick, 0, PageCount - 1);
-	for (int i = 0; i < PageCount; i++)
-	{
-		const int x = X + i % 6 * (cw + gp), y = pane.Y + i / 6 * (ch + gp), n = slain(i);
-		const bool on = foePick == i, hot = hit(FirstFoe + i, x, y, cw, ch, foeDef(Pages[i].foe).name);
-		met += n > 0;
-		box(x, y, cw, ch, on ? Gold : hot ? Edge : Rule_, hexColor(on ? "#241923" : "#120c15"));
-		const Sheet& S = assets.sheets.at(foeDef(Pages[i].foe).id);
-		const int fi = R.frame(S, n && hot ? "walk" : "idle", .785, n ? fl(uiT * (hot ? 9 : 3.2) + i) : 0); const Frame& f = S.f[static_cast<size_t>(fi)];
-		U.clip(x + 2, y + 2, cw - 4, ch - 4);
-		const int feet = y + ch - 28;
-		const int k_ = !s && f.h * 2 < ch - 40 && f.w * 2 < cw + 10 ? 2 : 1, wide = f.w * k_ > cw - 4 ? (f.ox * 2 + f.w) * k_ / 2 : 0; // de brede midtstilles, så ingen mister bare den ene siden
-		figure(S, fi, x + cw / 2 - wide, feet, k_, n == 0);
-		U.clip();
-		if (n) middle(x + cw / 2, y + ch - 18, big(n), on ? Bright : Dim);
-	}
-	const int rx = pane.X + pane.W - info, i = foePick, n = slain(i);
-	U.rect(rx - 9, pane.Y, 1, pane.H, Rule_);
-	const FoeDef& d = foeDef(Pages[i].foe); const Sheet& S = assets.sheets.at(d.id);
-	const int fi = R.frame(S, n ? "walk" : "idle", .785, n ? fl(uiT * 9) % 8 : 0), feet = pane.Y + (s ? 124 : 186); const Frame& f = S.f[static_cast<size_t>(R.frame(S, "idle", .785, 0))];
-	int k = s ? 2 : 3; while (k > 1 && (f.h * k > feet - pane.Y + 10 || f.w * k > info + 8)) k--;
-	U.clip(rx - 6, pane.Y - 6, info + 12, pane.H); figure(S, fi, rx + info / 2, feet, k, n == 0); U.clip();
-	int y = feet + (s ? 18 : 28);
-	for (const std::string& l : U.wrap(n ? d.name : "Not met yet", s ? info : info / 2)) { U.text(rx, y, l, s ? Gold : Bright, s ? 1 : 2, true); y += s ? 16 : 24; }
-	if (n) { U.text(rx, y, "Slain " + big(n), s ? Dim : Gold, 1, true); para(rx, y + (s ? 22 : 24), info, Pages[i].text, Text, s ? 15 : 17); }
-	U.text(rx, pane.Y + pane.H - 12, std::to_string(met) + " of " + std::to_string(PageCount) + " met", Dim, 1, true);
 }
 
 // ---------------------------------------------------------------- kartet
