@@ -1,46 +1,162 @@
-# Plan for forbedring
+# Plan for Hollow Spire
 
-Forslag til rekkefølge. Ikke noe her er låst.
+Oppdatert 26. desember 2026. Hver versjon under er noe Mathias kan spille. Vi går ikke videre før den forrige er spilt og kommentert.
 
-## 0. Nytt uttrykk: detaljert pixel art (ferdig)
-Klasser, fiender, Klokkeren, fem etasjer, effekter og menyer er tegnet om. Neste løft her er flere animasjonsbilder per slag og flere varianter av pynt.
+- **[Bestemt]**: Mathias har bedt om det eller sagt ja.
+- **[Forslag]**: ikke avgjort. Bygges ikke som noe fast før Mathias har valgt.
 
-## 1. Spillet i Unreal (pågår)
-- Kamp, etasjegenerator, pikselmotor, lyd og menyer er skrevet om til C++ i `unreal/`, med større rom.
-- Unreal viser bildet og tar imot styringen. Kjernen er uavhengig av Unreal og kan testes for seg.
+Mathias sa samlet ja til forslagene i prosjektchatten 26. desember 2026, og det omfatter rekkefølgen, gear, Echoes og party. Enkeltpunkter kan endres når som helst. Innholdet i en utgave kan fortsatt ha punkter som bare er forslag.
+Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sakene](https://github.com/matfelhau/Tower/issues).
 
-**Ferdig når** det er bygget og spilt på PC-en i Unreal.
+## Versjonsnumre
+[Bestemt] Små utgaver øker med 0.01 og store med 0.10. v4 heter nå 0.04. Spillet viser hvilken versjon det er, og en enkel liste over hva som er nytt.
 
-## 2. Finn ut om det er gøy
-- Spill 5 til 10 runder med hver klasse, og noter hva som er kjedelig, urettferdig eller uklart.
-- Juster tallene i `unreal/Source/Tower/Core/Data.cpp`.
-- Avgjør hvilke etasjelover som beholdes.
+[Forslag] Hvilket nummer hver store utgave får. 1.0 er lanseringen.
 
-**Ferdig når** du har lyst til å ta en runde til uten å måtte.
+## Kort oversikt
 
-## 3. Trygg etasje og dører
-Bygget i Unreal-versjonen. Når en runde er over, våkner helten i en trygg etasje i bunnen av tårnet, ikke i hovedmenyen.
-- The Hearth har en hall med tre dører i veggen, de to andre heltene (E for å bytte) og steinen med rekorder. Østover ligger alteret med skill-treet, sørover øvingsrommet med dukker. Låste dører har lenker og hengelås. «Try again» går rett inn igjen.
-- **Første dør, The First Steps, er en tutorial-bane** med tre korte etasjer og Key Warden som sjef. Deretter The Bell Tower (den opprinnelige runden) og The Restless Tower (samme tårn med blandede regler).
-- Rom og fiender er merket med vanskelighetsgrad (`grade`), og en dør er bare data: navn, grad, etasjer og sjef. En ny dør er en linje i `doorDefs()` i `Data.cpp`, og en plass i `buildHub()`.
-- En ny dør åpnes når sjefen bak den forrige er slått. Kommer: den siste døren blir endeløs, og vanskeligere dører får nye fiender og regler, ikke bare mer liv.
+| Versjon | Det nye du kan prøve | Må være klart først |
+|---|---|---|
+| 0.04 (ferdig, het v4) | The Hearth, tre dører, 20 ferdigheter for sjeler | |
+| **0.05** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
+| **0.06** Grunnmur | Ingenting nytt å se. Kampen tåler flere helter, og utviklerpanelet er på plass | 0.05 |
+| **0.10** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | 0.06 og godkjente UI-skisser |
+| **0.20** Gear | Inventory, karakterpanel, felles lager og smie | 0.10 |
+| **0.30** Quests | Tracker, journal, legendary gear | 0.20 |
+| **0.40** Nye steder | Ny dør, første nye biom, ny sjef | 0.10. Bør komme etter 0.30 |
+| **0.50** Party | Helter spillet styrer, med gear fra basen | 0.06 og 0.20 |
+| **0.60 til 0.80** Hele spillet | Flere dører og biomer, slutt, historie, balanse | 0.30, 0.40 og 0.50 |
+| **0.90** Demo | En avgrenset utgave for fremmede spillere | Navn, Steam-side, ytelse |
+| **1.0** Lansering | Hollow Spire på Steam | Det demoen lærte oss |
 
-### Statistikk på tvers av alle runder
-- Telles allerede: fiender drept per type, sverdslag, piler, kuler, dash, skritt, skade gjort og tatt, sjeler, nøkler, lys, fiender dyttet utfor, dødsårsaker, tid, runder og seire per klasse.
-- Kommer: sjeler brukt, sjefer felt per dør, lengste rekke uten skade og raskeste runde.
-- Vises som en vegg med tall i den trygge etasjen. Kan bli Steam-prestasjoner senere.
+## 0.05: Bedre å spille
+- [Bestemt] Ny lyd og bakgrunnsmusikk, uten steglyd.
+- [Bestemt] Strekene som viser angrep fjernes. Fiendene viser det med kroppen.
+- [Bestemt] Hunter i menyen, bueanimasjon, Stone of Deeds inntil veggen, størrelser i øvingsrommet, portal og dør hver for seg, låst kamera ved alteret.
+- [Bestemt] Versjonsnummer og «What's new» i spillet.
+- [Forslag] Krukker, kasser og bein som kan knuses. Mathias luftet ideen, og vi starter enkelt.
 
-## 4. Skill-tre og abilities
+**Ferdig når** Mathias kan spille i en halvtime uten å få vondt i hodet, og dødsfall føles rettferdige uten strekene.
 
-- Sjeler samles i rundene, beholdes når du dør, og brukes ved alteret. Mestere (gullkant) gir tre, sjefene 12 og 25. «Forget all» gir alle sjelene tilbake.
-- Fire grener med fem ferdigheter: Vigor (overleve), Wrath (slå hardere), Spirit (magi for alle) og Shadow (fart og kast). Alle helter deler treet, så blandingen blir din egen klasse. Alt står i `Data.cpp`.
-- Kommer: aktive abilities på egne taster, og grener som bare finnes for én helt.
+## 0.06: Grunnmur
+- [Bestemt] Kampen gjøres klar for flere helter samtidig, fordi Mathias vil ha et party.
+- Utviklerpanel for raske tester.
+- Spillet skal kjennes helt likt ut som 0.05.
 
-## 5. Mer variasjon
-- Flere romtyper, planløsninger og spesialrom.
-- Necromancer som fjerde klasse.
-- Biomer per etasje, historie og musikk.
-- Innstillinger for skjerm og taster (lydstyrke er på plass).
+**Ferdig når** testene viser at en runde går som før, og en testkamp med to helter fungerer.
 
-## 6. Steam
-- Butikkside tidlig, så folk kan ønskeliste spillet. Deretter demo, testing på ulike PC-er og lansering.
+## 0.10: Din egen klasse
+- [Bestemt] Talenter som gir aktive evner på egne taster.
+- [Bestemt] Et mye større talenttre som forgrener seg, betalt med sjeler. Det skal synes hva som er låst og hva det koster.
+- [Bestemt] Ny UI for statistikk, settings, kart og talenttre, etter skisser Mathias har godkjent. Microbar som kan utvides.
+- [Bestemt] Echoes: krefter du velger underveis, som varer ut runden og kan kombineres.
+- [Bestemt] En egen, evig modus for moro skyld, der du blir så sterk som mulig.
+- [Bestemt] Echoes bygges én gang og prøves i den evige modusen først. Etter spilling avgjør Mathias om en mildere utgave også skal være i de vanlige dørene.
+- [Bestemt] Den evige modusen har egen dør i The Hearth og egne rekorder. Echoes stables uten grense, og fiendene blir stadig flere.
+- [Bestemt] Etter hver etasje velger du én av tre Echoes.
+- [Forslag] Den evige modusen bruker etasjene som finnes. Nye biomer kommer inn etter hvert. Den må tåle svært mange fiender og effekter uten å hakke.
+- [Forslag] Start med seks evner på to taster. Det er nok til å teste om blandingene er gøy.
+
+**Ferdig når** to runder med samme helt og ulike talenter spilles tydelig forskjellig, og du får lyst til å ta en runde til i den evige modusen.
+
+## 0.20: Gear
+- [Bestemt] Inventory og gear i retning Diablo og Path of Exile, med et karakterpanel.
+- [Bestemt] Plasser til våpen, hode, hals (amulett), skuldre, kappe, bryst, belte, bein, føtter, håndledd, hansker, fire ringer, to trinkets og pet.
+- [Bestemt] Plassene åpnes i puljer, så hver ny plass merkes:
+  1. Våpen, hode, bryst, føtter, amulett og to ringer
+  2. Skuldre, kappe, belte, bein, håndledd, hansker, to ringer til og to trinkets
+  3. Pet
+- [Bestemt] Karakterpanelet viser alle plassene fra starten. Hjelm, skuldre, kappe, bryst og våpen synes på figuren.
+- [Forslag] Lagringen lages også for alle plassene, så senere puljer ikke krever ombygging.
+- [Bestemt] Alt gear samles i et felles lager i basen, The Hearth. Der kan det selges, oppgraderes, enchantes og gis til en hvilken som helst helt.
+- [Forslag] Hver gjenstand får sin egen id og tilhører lageret. Helten låner den bare. Da kan en party-modus bruke det samme lageret senere.
+- [Bestemt] The Forge: selg for gull, oppgrader med gull og materialer, og enchant med sjeler.
+- [Forslag] Først lager, bytte og salg. Så oppgradering og enchanting når det er nok gear å velge mellom.
+- [Forslag] Få gjenstander som endrer hvordan du spiller, heller enn mange med litt høyere tall.
+- [Bestemt] Når du dør, mister du bare det du fant i den runden. Alt i basen er trygt.
+
+**Ferdig når** du bytter utstyr fordi du vil spille annerledes, ikke bare fordi pilen er grønn.
+
+## 0.30: Quests og legendary gear
+- [Bestemt] Quests, med tracker under kartet til høyre og en journal.
+- [Bestemt] Quests kan gi bra gear og legendary gear.
+- [Forslag] Maks tre quests i trackeren.
+- [Forslag] Quests gis av figurer i The Hearth, slik at de også forteller historien.
+- [Forslag] Hver legendary endrer en evne. Derfor må evnene i 0.10 sitte først.
+
+**Ferdig når** en quest får deg til å velge en annen dør eller vei enn du ellers ville gjort.
+
+## 0.40: Nye steder
+- [Bestemt] Flere og vanskeligere dører, og biomer. Første nye dør får ett helt nytt biom, egne fiender og egen sjef.
+- [Bestemt, senere] Necromancer med ljå som fjerde klasse. [Forslag] Den kommer her.
+
+**Ferdig når** den nye døren føles som et nytt sted, ikke The Bell Tower i nye farger. Da vet vi også hvor mye arbeid ett biom er.
+
+## 0.50: Party
+- [Bestemt] En modus der du går inn som et party, og kan gi gear fra basen til alle.
+- [Bestemt] Først helter som spillet styrer. De har hvert sitt utstyr, nivå og talenttre.
+- [Bestemt] Deretter venner på samme skjerm, som kan bli med over nett gjennom Steam. Eget nettspill er ikke med i planen.
+- [Forslag] Partyet kommer som 0.50, etter gear og første nye sted.
+
+**Hva dagens spill tåler** (lest i koden 26. desember 2026, ikke prøvd):
+- Spillet er laget for én helt. Kamera, fiender, døråpning og død spør alle etter den samme helten, flere hundre steder i kampkoden.
+- Tiden går i ujevne steg som følger bildefarten, og tilfeldighetene i regler og effekter kommer fra samme kilde. To PC-er vil derfor ikke få samme resultat av de samme knappetrykkene.
+- Kampen er skilt fra Unreal. Det gjør den lett å teste, men Unreals ferdige nettspill virker ikke av seg selv.
+
+| Valg | Hva det krever |
+|---|---|
+| AI-helter | Flere helter samtidig, og en AI som slåss fornuftig. Ingen nettkode. |
+| Venner på samme skjerm | Flere helter, flere kontrollere og et felles kamera. Kan spilles over nett gjennom [Steam Remote Play Together](https://partner.steamgames.com/doc/features/remoteplay). |
+| Venner på hver sin PC | Alt over, pluss at én PC styrer kampen og sender den til de andre, invitasjoner, forsinkelse, frakobling og regler for hvem som eier gear. Klart dyrest. |
+
+Derfor kommer 0.06 før evner og gear.
+
+## 0.60 til 0.80: Hele spillet
+- [Bestemt] Flere biomer og dører, og historien om tårnet.
+- [Forslag] Fem dører med hvert sitt preg og en siste sjef som gir spillet en slutt. Den evige modusen er målet for den som vil komme lengst mulig.
+- [Forslag] Statistikken på tvers av runder brukes til Steam-prestasjoner.
+- Balanse, håndkontroll, fullskjerm, skjermvalg og egne taster. Håndkontroll og fullskjerm er ikke prøvd ennå.
+
+**Ferdig når** innholdet er låst. Etter dette retter vi bare feil og balanse.
+
+## 0.90: Demo
+- [Forslag] The First Steps og The Bell Tower, med et lite talenttre.
+- Test på flere PC-er og med folk som ikke har sett spillet før.
+- Bli med på Steam Next Fest. Et spill kan bare delta én gang, så demoen må være god.
+
+## 1.0: Lansering
+- [Bestemt] Steam på PC.
+- Pris, lanseringsdato og Early Access eller ferdig spill avgjøres etter demoen.
+
+## Steam: det som må gjøres utenfor spillet
+
+Sjekket 26. desember 2026.
+
+| Hva | Når | Krav |
+|---|---|---|
+| Endelig navn | Før Steam-siden | Se under |
+| Steamworks-konto | Rundt 0.30 | [100 dollar per spill](https://partner.steamgames.com/doc/gettingstarted/appfee), pluss avtaler, bank og skatt. [Minst 30 dager](https://partner.steamgames.com/doc/gettingstarted/onboarding) fra betaling til lansering. Mathias må gjøre dette selv. |
+| Steam-side | Rundt 0.40, når grafikk og UI er slik de blir | [Offentlig i minst to uker](https://partner.steamgames.com/doc/store/releasing) før lansering. Jo tidligere, desto flere ønskelister. |
+| Next Fest | Med 0.90 | [14. til 21. juni 2027](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027): påmelding innen 25. april, demo til godkjenning innen 17. mai for å være med i pressevisningen. Neste er i oktober 2027. [Februar er avlyst](https://www.keengamer.com/articles/news/valve-cancels-the-february-2027-steam-next-fest/). |
+| Opplysning om AI | Med Steam-siden | Steam ber om at [grafikk, kode og lyd laget med AI-hjelp oppgis](https://partner.steamgames.com/doc/gettingstarted/contentsurvey). Det gjelder dette spillet. |
+| Unreal | Etter lansering | [5 % av omsetningen over 1 million dollar](https://www.gamingonlinux.com/2026/12/epic-games-get-more-generous-with-the-new-unreal-engine-5-9-eula/page=1/). |
+| Lisenser | Før 0.90 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene i 0.04 er CC0 ifølge kildelisten. |
+
+[Forslag] Velg juni eller oktober når 0.30 er spilt, og senest i midten av april. Er ikke 0.40 god da, tar vi oktober.
+
+## Åpne valg for Mathias
+
+Ingen av dem stopper 0.05.
+
+1. **Navnet (før Steam-siden).** «Hollow Spire» er arbeidsnavnet, men [«Hollowspire»](https://store.steampowered.com/app/2739970) av MONKE ligger alt på Steam som kommende spill. Anbefaling: behold navnet internt, og velg et annet før siden lages.
+2. **Åpent eller privat repo.** Koden ligger åpent på GitHub nå. Anbefaling: gjør repoet privat, siden spillet skal selges.
+3. **Echoes i de vanlige dørene?** Avgjøres etter at 0.10 er spilt.
+4. **En siste sjef i tillegg til den evige modusen (før 0.60)?** Anbefaling: ja.
+
+## Ikke i planen ennå
+Ideer kommer fra tråden «Finn ideer til Hollow Spire». De flyttes inn her når Mathias har godkjent dem i [idépanelet](https://claude.ai/artifact/6gVwhscM57cTn3PsGYKpxa).
+
+## Største risikoer
+- **For mange systemer på en gang.** Talenter, gear og quests påvirker hverandre. Derfor kommer de én om gangen.
+- **Biomer tar tid.** Alt er håndlaget pixel art. 0.40 viser hva ett biom koster før vi lover flere.
+- **Bare én har spilt det.** La gjerne en venn prøve allerede etter 0.10.

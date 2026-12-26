@@ -1,0 +1,36 @@
+# Slik jobber teamene
+
+Planteamet eier denne filen og PLAN.md. Oppgavene ligger som [saker](https://github.com/matfelhau/Tower/issues), samlet per utgave.
+
+## Hvem eier hvilke filer
+
+Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om den.
+
+| Område | Filer | Eier |
+|---|---|---|
+| Spill, kart, UI-kode, Unreal | `unreal/Source/` unntatt lyddelene under | Utviklerteam |
+| Figurer og miljø | `tools/pixel/`, `assets/*.js` | Utviklerteam |
+| Lyd og musikk | `tools/sound/`, `assets/sounds.npz`, `Core/Audio.cpp`, og `class Audio`, `enum Sfx` og `SfxNames` i `Core/TowerCore.h` | Lydteam |
+| Tester | `tests/` og `.github/`, unntatt `tests/core.cpp` | Testteam |
+| Kjernetesten | `tests/core.cpp` | Utviklerteam til 0.05 er slått sammen, deretter testteam. Nye tester legges i egne filer. |
+| Spilletesten | `tests/play.cpp` | Testteam. Utviklerteamet endrer den i samme pull request som en feilretting, og bytter da merket `kjent(saksnummer, ...)` til `expect()`. |
+| Utviklerpanel | `Core/Dev.h`, `Core/Dev.cpp` | Testteam. Utviklerteamet legger inn kallene i sine filer etter 0.05. |
+| Plan og arbeidsmåte | `PLAN.md`, `docs/ARBEIDSMATE.md` | Planteam |
+| Pakket innhold | `unreal/Content/Tower/tower.bin` | Utviklerteam. Pakkes på nytt på utgavegrenen når figurer og lyd er inne. Andre tar den ikke med. |
+
+## Fra sak til ferdig
+
+1. Ta en sak som er merket med teamet ditt. Lag en egen gren. Arbeid til en utgave samles på utgavegrenen, for eksempel `v5`.
+2. Skriv testen først og se at den feiler. Gjelder saken utseende eller følelse, legg ved bilde før og etter i stedet.
+3. Åpne en pull request mot `unreal`, med «Closes #nummer» og en linje om hva som ikke er prøvd.
+4. Et annet team enn det som skrev koden, ser over. Testteamet gjør det vanligvis. Utviklerteamet ser over testteamets pull requests.
+5. Planteamet slår sammen når testene er grønne og noen andre har sett over.
+
+`unreal` er arbeidsgrenen. Den slås sammen med `main` når Mathias har godkjent en utgave.
+
+## Utgaver
+
+- Små utgaver øker med 0.01, store med 0.10. Nummeret og en kort liste over hva som er nytt, synes i spillet.
+- v4 heter 0.04. Grenen `v5` blir 0.05.
+- Forrige utgave beholdes. Lagret fremgang skal alltid virke i neste.
+- Vent med tunge bygg og tester når Mathias bruker PC-en. Lukk bare programmer du selv har startet.
