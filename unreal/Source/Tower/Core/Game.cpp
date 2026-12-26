@@ -600,6 +600,7 @@ void Game::extras(Player& h, bool third)
 void Game::smash(Pot& q, double dx, double dz, bool mine)
 {
 	static const char* const Shard[5][2] = {{"#b0683c", "#7c4438"}, {"#9a6b40", "#5e3d28"}, {"#8a5a34", "#8a8f98"}, {"#8a5a34", "#e6b33e"}, {"#8a5a34", "#e6b33e"}};
+	if (t < q.shut) return;
 	q.gone = true;
 	for (int i = 0; i < 16; i++)
 	{
@@ -624,6 +625,24 @@ void Game::smashAll(double x, double z, double r, double dir, double half)
 		const double dx = q.x - x, dz = q.z - z, d = hyp(dx, dz);
 		if (!q.gone && !caged(q.x, q.z) && d < r + .2 && (d < .6 || std::fabs(wrapAngle(std::atan2(dx, dz) - dir)) < half)) smash(q, dx / std::max(d, .01), dz / std::max(d, .01));
 	}
+}
+
+/**
+ * En fiende møter det som står på gulvet. Krukker og kasser tråkker den ned. En kiste er det bare helten som åpner,
+ * så den glir langs kanten mot (tx, tz). Er det ikke plass til det, klatrer den over etter et sekund.
+ */
+void Game::pass(Actor& f, double tx, double tz, double v, double dt)
+{
+	const double x = f.x, z = f.z; const bool climbs = f.push > 1;
+	Pot* q = aside(f.x, f.z, .45);
+	f.push = q ? f.push + dt : 0;
+	if (!q) return;
+	if (q->kind < 3) { if (f.push > .4) { smash(*q, tx * .5, tz * .5, false); f.push = 0; } return; }
+	if (climbs) { f.x = x; f.z = z; return; }
+	double sx = -(f.z - q->z), sz = f.x - q->x; const double l = std::max(hyp(sx, sz), .01), way_ = (sx * tx + sz * tz < 0 ? -v : v) / l;
+	sx *= way_; sz *= way_;
+	if (stand(f.x + sx, f.z, .2)) f.x += sx;
+	if (stand(f.x, f.z + sz, .2)) f.z += sz;
 }
 
 Pot* Game::aside(double& x, double& z, double r)
@@ -971,10 +990,7 @@ void Game::foe(Actor& f, double dt)
 			f.walking = true; f.stride += v;
 			if (!D.fly)
 			{
-				// En fiende som blir stående mot en krukke, tråkker den ned
-				Pot* q = aside(f.x, f.z, .45);
-				f.push = q ? f.push + dt : 0;
-				if (f.push > .4) { smash(*q, dx / d * .5, dz / d * .5, false); f.push = 0; }
+				pass(f, gx * go, gz * go, v, dt);
 			}
 		}
 		if (f.named >= 0 && f.t <= 0 && invoke(f, d, face)) return;
@@ -1144,7 +1160,7 @@ void Game::world(double dt)
 		}
 		if (s.kind == 1 && spark() < dt * 40) { const double a = spark() - .5, b = spark() - .5; bits.push_back({s.x, s.y, s.z, a, .6, b, .35, hexColor(s.mine ? "#6ae0ee" : "#8a9fcc"), 1, true}); }
 		for (Pot& q : pots)
-			if (!q.gone && !end && hyp(q.x - s.x, q.z - s.z) < .42) { smash(q, s.vx * .1, s.vz * .1); end = s.splash > 0 || !s.mine; }
+			if (!q.gone && !end && hyp(q.x - s.x, q.z - s.z) < .42) { if (s.mine || q.kind < 3) smash(q, s.vx * .1, s.vz * .1); end = s.splash > 0 || !s.mine; }
 		if (s.mine)
 		{
 			for (size_t i = 0; i < foes.size(); i++)

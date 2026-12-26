@@ -36,11 +36,17 @@ static int put(Game& g, Foe f, double dx, double dz) { const auto o = beside(g, 
 /** Vekker en fiende, og lar den ikke slå mens vi ser på noe annet. */
 static Actor& wake(Game& g, int i) { Actor& f = g.foes[static_cast<size_t>(i)]; f.st = St::Chase; f.t = 1e9; return f; }
 
-static void names()
+static void names(Game& g)
 {
 	std::set<std::string> all; std::set<std::pair<int, int>> pairs;
 	for (int i = 0; i < NamedCount; i++) { const NamedDef& d = namedDef(i); all.insert(namedName(i)); pairs.insert(std::minmax(static_cast<int>(d.first), static_cast<int>(d.second))); expect(d.first != d.second, namedName(i)); }
 	expect(all.size() == 15 && pairs.size() == 15, "femten navn, ett for hvert par av krefter");
+	for (const auto& q : {std::array<int, 2>{1280, 720}, {1920, 1080}, {2560, 1440}, {1024, 768}, {800, 600}})
+	{
+		g.resize(q[0], q[1]); int over = 0; const int map = g.shownW() - (g.tight() ? 12 + 124 + 3 : 16 + 176 + 3);
+		for (const std::string& s : all) over += g.shownW() / 2 + g.U.textWidth(s, g.titleSize(s)) / 2 >= map;
+		expect(!over, "navnet går ikke over kartet i " + std::to_string(q[0]) + "x" + std::to_string(q[1]) + " (" + std::to_string(over) + ")");
+	}
 	expect(all.count("Orrin the Burning Wall") && all.count("Maeve the Frozen Hook") && all.count("Osric the Howling Mirror"), "navnene fra tegningene er med");
 }
 
@@ -68,7 +74,7 @@ static void floors(Game& g)
 	std::printf("      på %u etasjer: dør 2 %d, dør 3 høyt oppe %d, trappen i etasje 31 %d\n", N, bell, high, far);
 	expect(!first && !low, "ingen bak The First Steps, i den første etasjen eller nederst i The Endless Stair");
 	expect(bell > 30 && bell < 80 && most == 1, "bak dør 2 er det høyst én i etasjen");
-	expect(high > bell && top == 2 && far > bell && farMost == 2, "høyere oppe er det flere");
+	expect(high > 30 && top == 1, "bak dør 3 også"); expect(far > bell + 20 && farMost == 2, "høyt i The Endless Stair er det flere");
 	Run r; r.plan = {planDoor(doorDefs()[1], 5).back()}; g.save = Save(); g.begin(r); expect(!g.roster.any, "ikke hos sjefene");
 	g.enterHub(); expect(!g.roster.any, "ikke i The Hearth");
 }
@@ -107,6 +113,7 @@ static void powers(Game& g)
 		for (size_t k = 0; k < g.foes.size(); k++) if (g.foes[k].named >= 0 && g.foes[k].alive()) { g.kill(g.foes[k], &g.p); left++; if (left == 1) expect(g.pots.size() == pots, "kisten kommer ikke før begge er borte"); }
 		expect(left == 2 && g.pots.size() == pots + 1 && g.pots.back().loot >= 8 && g.save.stats.count["slain.named.tofrost"] <= 1, "så kommer én kiste");
 		// Kisten gir alltid gear som er minst rare bak dørene, og sjelden noe i The Endless Stair når man alt har funnet mye
+		{ Pot& q = g.pots.back(); g.smashAll(q.x, q.z, 1); expect(!q.gone, "slaget som feller den, åpner ikke kisten med en gang"); g.stop = 0; for (int k = 0; k < 40; k++) g.step(Step); g.smash(q, 0, 0, true); expect(q.gone, "men et halvt sekund etter går det"); g.pots.back().gone = false; }
 		const Pot chest = g.pots.back(); const auto found = [&](bool stair, int n) { int got = 0; const bool lab = g.run.lab, dev = g.run.dev; g.run.lab = g.run.dev = false; g.run.endless = stair; g.run.found = n; for (int k = 0; k < 40; k++) { g.drops.clear(); Pot q = chest; g.smash(q, 0, 0, true); if (g.drops.size() == 1 && g.drops[0].it.rarity >= Rarity::Rare) got++; } g.drops.clear(); g.run.endless = false; g.run.found = 0; g.run.lab = lab; g.run.dev = dev; return got; };
 		expect(found(false, 0) == 40, "kisten gir gear som er minst rare"); expect(found(true, 6) < 10, "men i The Endless Stair blir det færre etter hvert");
 	}
@@ -140,7 +147,7 @@ static void powers(Game& g)
 	{
 		hall(g); const int i = rouse(g, which(Might::Wall, Might::Horn), 3, 0); wake(g, i).t = 0; g.p.inv = 1e9; size_t most = 0;
 		for (int k = 0; k < 60 * 60; k++) { Actor& f = g.foes[static_cast<size_t>(i)]; f.hp = f.max; g.step(Step); most = std::max(most, g.foes.size()); }
-		expect(g.foes[static_cast<size_t>(i)].calls == 3 && most == 7, "den roper tre ganger, to om gangen");
+		expect(g.foes[static_cast<size_t>(i)].calls == 2 && most == 5, "den roper to ganger, to om gangen");
 		const int n = put(g, Foe::Skjelett, 3, 2); wake(g, n); const bool fast = g.gifted(g.foes[static_cast<size_t>(n)], Might::Horn); g.kill(g.foes[static_cast<size_t>(i)], &g.p);
 		expect(fast && !g.gifted(g.foes[static_cast<size_t>(n)], Might::Horn), "hjelpen tar slutt når navnet er borte");
 	}
@@ -192,7 +199,7 @@ int main(int n, char** a)
 	std::vector<u8> d{std::istreambuf_iterator<char>(f), {}};
 	Game g; if (!g.init(d.data(), d.size(), 3)) return 1;
 	const std::string only = n > 1 ? a[1] : "";
-	if (only.empty() || only == "navn") names();
+	if (only.empty() || only == "navn") names(g);
 	if (only.empty() || only == "etasjer") floors(g);
 	if (only.empty() || only == "krefter") powers(g);
 	if (only.empty() || only == "par") pairs(g);

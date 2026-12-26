@@ -964,8 +964,36 @@ static void bilder(const std::string& dir)
 }
 
 /** Alle kistene kan nås og knuses, og siktet blir rødt over alle fiendene, men ikke ved siden av dem. */
+/** Fiender går rundt kister, også i en smal åpning, og bare helten kan åpne dem (sak 213). */
+static void kisteVei()
+{
+	for (const bool narrow : {false, true})
+	{
+		int lost = 0, stuck = 0, pots = 0;
+		for (int k = 0; k < 24; k++)
+		{
+			Play q; q.room(); Game& g = q.g; g.pots.clear(); g.p.inv = 1e9; g.p.x = std::round(g.p.x); g.p.z = std::round(g.p.z);
+			const int i = rnd(g.p.x), j = rnd(g.p.z);
+			if (narrow) for (int a = -3; a <= 3; a++) if (a) g.F.cells[static_cast<size_t>(at(i + 2, j + a))].solid = true;
+			Pot c{}; c.kind = k == 23 ? 0 : 3; c.x = i + 2 + (k % 3 - 1) * .1; c.z = j + (narrow ? 0 : (k / 3 % 3 - 1) * .1); g.pots.push_back(c);
+			Actor& f = q.foe(k % 2 ? Foe::Skjelett : Foe::Vakt, 4); f.st = St::Chase; f.t = 0; f.hp = f.max = 99;
+			bool near_ = false; for (int n = 0; n < 60 * 8 && !near_; n++) { g.tick(1 / 60., Input()); near_ = hyp(f.x - g.p.x, f.z - g.p.z) < 1.6; }
+			if (c.kind < 3) pots += g.pots[0].gone; else { lost += g.pots[0].gone; stuck += !near_; }
+		}
+		const std::string where = narrow ? " i en smal åpning" : " i et åpent rom";
+		expect(!lost, "fiender ødelegger ikke kister" + where + " (" + std::to_string(lost) + ")"); expect(!stuck, "og ingen blir stående fast" + where + " (" + std::to_string(stuck) + ")"); expect(pots == 1 || !narrow, "men krukker tråkker de fortsatt ned");
+	}
+	{
+		Play q; q.room(); Game& g = q.g; g.pots.clear(); Pot c{}; c.kind = 3; c.x = g.p.x + 2; c.z = g.p.z; g.pots.push_back(c);
+		Shot s{}; s.x = c.x + 1.5; s.z = c.z; s.y = .6; s.vx = -6; s.dir = -Tau / 4; s.life = 2; s.dmg = 1; s.why = "test"; g.shots.push_back(s); q.wait(1);
+		expect(!g.pots[0].gone && g.shots.empty(), "skuddet til en fiende stopper i kisten uten å åpne den");
+		s.x = c.x - 1; s.vx = 6; s.dir = Tau / 4; s.mine = true; g.shots.push_back(s); q.wait(.6); expect(g.pots[0].gone, "men helten kan skyte den opp");
+	}
+}
+
 static void kister()
 {
+	kisteVei();
 	int all = 0, far = 0, whole = 0;
 	for (int c = 0; c < 3; c++) for (u32 seed = 1; seed <= 8; seed++)
 	{

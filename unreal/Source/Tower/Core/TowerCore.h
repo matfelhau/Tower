@@ -205,7 +205,7 @@ struct Cell
 	bool isFree() const { return used && !solid; }
 };
 /** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne, 3 og 4 kiste inntil veggen langs x og z. */
-struct Pot { double x, z; int kind; bool gone = false; /** Sjeler i en kiste. */ int loot = 1; /** Skinn på gulvet rundt, 0 er ingen. */ u32 glow = 0; /** Gear fra kisten er minst rare. */ bool rich = false; };
+struct Pot { double x, z; int kind; bool gone = false; /** Sjeler i en kiste. */ int loot = 1; /** Skinn på gulvet rundt, 0 er ingen. */ u32 glow = 0; /** Gear fra kisten er minst rare. */ bool rich = false; /** Kan ikke åpnes før tiden er kommet hit. */ double shut = 0; };
 /** Hva et rom er til i etasjen. Et rom i Rooms.cpp kan passe til flere. */
 enum Job { JobStart = 1, JobFight = 2, JobTreasure = 4, JobRest = 8, JobGoal = 16 };
 /** Hvordan et rom kan snus: bare speiles mot høyre og venstre, alle veier, eller bytte om de to bakveggene så det som står inntil dem, fortsatt gjør det. */
@@ -913,7 +913,7 @@ private:
 	/** Knuser alt innenfor r. half er halve buen rundt dir. */
 	void smashAll(double x, double z, double r, double dir = 0, double half = 9);
 	/** Skyver noen utenom det som står på gulvet. Svarer med det som var i veien. */
-	Pot* aside(double& x, double& z, double r);
+	Pot* aside(double& x, double& z, double r); void pass(Actor& f, double tx, double tz, double v, double dt);
 	void lightUp();
 	void drawEffect(Effect& e, double dt);
 	void drawMotes(double dt);
@@ -939,6 +939,7 @@ private:
 	/** small: teksten er stor i forhold til skjermen, så innholdet må være tettere. */
 	struct Pane { int x = 0, y = 0, w = 0, h = 0, X = 0, Y = 0, W = 0, H = 0; bool small = false; } pane;
 	bool tight() const { return shownW() < 846 || shownH() < 476; }
+	/** Skriften på det store skiltet. Lange navn blir mindre, så de ikke går over kartet. */ int titleSize(const std::string& s) const;
 	bool roomForLarge = false;
 	/** Knappen som er valgt nå, talentet som er valgt og det musen er over, underfanen i hver fane, og fienden i Bestiary. */
 	int pick = 0, node = 0, nodeOver = -1; /** Det som er valgt på hver side i journalen, og om siden til en fiende er åpen. */ std::array<int, 4> leaf{}; bool reading = false; std::array<int, TowerTabs> page{};

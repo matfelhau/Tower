@@ -14,7 +14,9 @@ constexpr double RimeTime = 5.5, RimeSize = 2.9, RimeGrow = .55;
 /** Kroken: hvor langt og fort den går, og hvor fort den drar. */
 constexpr double ChainReach = 6.6, ChainSpeed = 15, HaulSpeed = 11, HaulEnd = 1.25;
 constexpr double HookEvery = 5.5, RimeEvery = 8, CallEvery = 9;
-constexpr int Calls = 3, CallMany = 2, Crowded = 14, ChestSouls = 8;
+constexpr int Calls = 2, CallMany = 2, Crowded = 14, ChestSouls = 8;
+/** Så mange står den blant, regnet med seg selv. I en større flokk blir den for hard. */
+constexpr int Followers = 4;
 /** Så lenge henger en venns slag i helten. */
 constexpr double StingTime = 1.6;
 enum { HookDue, RimeDue, CallDue };
@@ -128,13 +130,13 @@ void Game::christen()
 	const bool stair = run.endless;
 	if (s.hub || F.theme().boss || s.goal == Goal::Boss || (stair ? run.i < 5 : s.grade < 1 || !run.i)) return;
 	Rng r{s.seed ^ 0x4e414d45u};
-	const bool high = stair ? run.i >= 24 : s.grade > 1 && s.depth > 2;
-	int many = r.next() < (stair ? std::min(.6, .25 + run.i * .01) : .25 + .15 * s.grade);
+	const bool high = stair ? run.i >= 24 : s.grade > 1 && s.depth > 2 && run.loop > 0;
+	int many = r.next() < (stair ? std::min(.6, .25 + run.i * .01) : .4);
 	many += many && high && r.next() < .35;
 	const int home = F.start_().room; int before = -1;
 	for (; many > 0; many--)
 	{
-		// Den tar plassen til den som har flest venner rundt seg
+		// Den tar plassen til den som har flest venner rundt seg, men ikke midt i en stor flokk
 		int best = -1, most = 0;
 		for (size_t i = 0; i < foes.size(); i++)
 		{
@@ -143,7 +145,7 @@ void Game::christen()
 			const bool plain = f.type == Foe::Skjelett || f.type == Foe::Gast || f.type == Foe::Druknet || f.type == Foe::Bueskytter || f.type == Foe::Vakt;
 			if (!plain || f.elite || f.named >= 0 || !c || c->room < 0 || c->room == home || c->room == before || c->cage >= 0) continue;
 			const int near_ = static_cast<int>(std::count_if(foes.begin(), foes.end(), [&](const Actor& e) { return hyp(e.x - f.x, e.z - f.z) < 6; }));
-			if (near_ > most) { most = near_; best = static_cast<int>(i); }
+			if (near_ > most && near_ <= Followers) { most = near_; best = static_cast<int>(i); }
 		}
 		if (best < 0) return;
 		int which = fl(r.next() * NamedCount);
@@ -238,6 +240,7 @@ void Game::named(double dt)
 		{
 			// Var den midt i en kraft, prøver den igjen straks. Speilbildet er litt etter, så de to ikke slår i takt
 			f.st = St::Rest; f.t = .7; for (double& q : f.due) q = std::min(q, .6);
+			f.hp = (f.hp * 2 + 2) / 3; // to halve er farligere enn én hel, så begge tåler mindre
 			Actor e = f; e.twin = true; e.t += .45; for (double& q : e.due) q += 1.6; e.burn = 0; e.ph += 1.7; e.kx = e.kz = 0;
 			const double a = f.dir + (Tau / 2) / 2;
 			for (const double s : {1.3, -1.3, .9, -.9}) if (stand(f.x + std::sin(a) * s, f.z + std::cos(a) * s, .2) && !barred(f.x, f.z, f.x + std::sin(a) * s, f.z + std::cos(a) * s)) { e.x += std::sin(a) * s; e.z += std::cos(a) * s; break; }
@@ -283,6 +286,7 @@ bool Game::laid(Actor& f)
 	tally("named"); tally("slain.named." + id);
 	const Cell& c = F.cells[static_cast<size_t>(f.safe)];
 	Pot chest{}; chest.kind = 3; chest.x = c.i; chest.z = c.j; chest.loot = ChestSouls; chest.rich = true; chest.glow = mightDef(namedDef(f.named).first).color;
+	chest.shut = t + .5; // ellers åpner slaget som feller den, også kisten
 	pots.push_back(chest);
 	souls.push_back({static_cast<double>(c.i), static_cast<double>(c.j), 0, false, false});
 	for (Player* h : standing()) heal(*h, 2);

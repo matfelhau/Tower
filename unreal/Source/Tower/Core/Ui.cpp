@@ -366,6 +366,12 @@ std::string Game::goalLine() const
 	return s;
 }
 
+int Game::titleSize(const std::string& s) const
+{
+	const int room = shownW() / 2 - (tight() ? 12 + 124 : 16 + 176) - 12; // fra midten til kartet
+	return U.textWidth(s, 3) / 2 <= room ? 3 : 2;
+}
+
 /** Liv, dash og evner nede til venstre, kart og mål oppe til høyre, fanene nede til høyre, og sjefens liv øverst. */
 void Game::hud()
 {
@@ -560,7 +566,8 @@ void Game::ui(double dt)
 	if (cardT > 0 && mode == Mode::Play)
 	{
 		const int y = U.H / 7;
-		center(cx, y, cardA, Bright, 3, true);
+		const int size = titleSize(cardA);
+		center(cx, y + (3 - size) * 7, cardA, Bright, size, true);
 		center(cx, y + 42, cardB, Gold);
 		center(cx, y + 60, cardC, Text);
 	}
