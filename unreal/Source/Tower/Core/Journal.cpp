@@ -72,12 +72,13 @@ void Game::turn(int by)
 
 void Game::journal()
 {
-	leaf = {clampi(leaf[0], 0, PageCount - 1), clampi(leaf[1], 0, FoundCount - 1), clampi(leaf[2], 0, PlaceCount - 1)};
-	switch (side({"Bestiary", "Echoes", "Places"}))
+	leaf = {clampi(leaf[0], 0, PageCount - 1), clampi(leaf[1], 0, FoundCount - 1), clampi(leaf[2], 0, PlaceCount - 1), clampi(leaf[3], 0, NamedCount - 1)};
+	switch (side({"Bestiary", "Echoes", "Places", "The Named"}))
 	{
 	case 0: if (reading && met(leaf[0])) foePage(); else { reading = false; bestiary(); } break;
 	case 1: foundEchoes(); break;
-	default: places(); break;
+	case 2: places(); break;
+	default: namedPage(); break;
 	}
 }
 
@@ -256,5 +257,43 @@ void Game::places()
 		const int all = d.floors.empty() ? 5 : static_cast<int>(d.floors.size()), high = save.done(d.id) && !d.endless ? all : counted(std::string("top.door.") + d.id); // eldre lagringer har bare listen over klarte dører
 		statRow(rx, y, info, d.name, !high ? "-" : d.endless ? big(high) : std::to_string(std::min(high, all)) + "/" + std::to_string(all), row++, high ? Gold : Faint); y += step;
 	}
+}
+
+// ---------------------------------------------------------------- The Named Dead
+void Game::namedPage()
+{
+	const bool s = pane.small;
+	const int info = s ? 150 : 196, X = pane.X + (s ? 108 : 138), gw = pane.X + pane.W - X - info - (s ? 16 : 26), gp = s ? 4 : 6, cols = 5, head = s ? 16 : 20, cw = (gw - gp * (cols - 1)) / cols, ch = (pane.H - head - gp * 2) / 3;
+	const auto slain = [&](int i) { return counted(std::string("slain.named.") + namedDef(i).id); };
+	const auto known = [&](int i) { return slain(i) || counted(std::string("first.named.") + namedDef(i).id); };
+	const auto sheet = [&](int i) -> const Sheet& { return assets.sheets.at(std::string("n_") + namedDef(i).id); };
+	int many = 0;
+	for (int i = 0; i < NamedCount; i++)
+	{
+		const int x = X + i % cols * (cw + gp), y = pane.Y + head + i / cols * (ch + gp);
+		const bool seen_ = known(i), on = leaf[3] == i, hot = hit(FirstLeaf + i, x, y, cw, ch, seen_ ? namedName(i).c_str() : "Not met yet"); many += seen_;
+		box(x, y, cw, ch, on ? Gold : hot ? Edge : Rule_, on ? Lit : Night);
+		const Sheet& S = sheet(i); const int fi = R.frame(S, "idle", .785, seen_ ? fl(uiT * 2 + i) % 2 : 0); const Frame& f = S.f[static_cast<size_t>(fi)];
+		// Bare den øvre delen får plass i ruten, så hodet er alltid med
+		U.clip(x + 2, y + 2, cw - 4, ch - (s ? 4 : 18)); figure(S, fi, x + cw / 2, s ? std::max(y + ch - 8, y + 6 - f.oy) : y + ch - 20, 1, !seen_); U.clip();
+		if (!s) middle(x + cw / 2, y + ch - 15, seen_ ? namedDef(i).name : "?", !seen_ ? Faint : on ? Gold : Dim);
+	}
+	U.text(X, pane.Y, "The Named Dead", Bright, 1, true); right(X + gw, pane.Y, std::to_string(many) + " of " + std::to_string(NamedCount) + " met", Dim);
+	const int i = leaf[3], rx = pane.X + pane.W - info, feet = pane.Y + (s ? 104 : 132); const bool seen_ = known(i); const NamedDef& d = namedDef(i); const Sheet& S = sheet(i);
+	U.rect(rx - (s ? 9 : 13), pane.Y, 1, pane.H, Rule_);
+	U.clip(rx - 6, pane.Y - 6, info + 12, pane.H); figure(S, R.frame(S, seen_ ? "walk" : "idle", .785, seen_ ? fl(uiT * 8) % 8 : 0), rx + info / 2, feet, 1, !seen_); U.clip();
+	int y = feet + (s ? 12 : 20);
+	y = para(rx, y, info, seen_ ? namedName(i) : "Not met yet", seen_ ? mightDef(d.first).color : Gold, s ? 13 : 17) + (s ? 3 : 5);
+	if (!seen_) { para(rx, y, info, "Some of the dead kept their names. Each of them carries two powers.", Dim, 17); return; }
+	for (const Might q : {d.first, d.second})
+	{
+		const MightDef& w = mightDef(q);
+		y = para(rx, y, info, w.text, w.color, s ? 13 : 17); y = para(rx, y, info, w.friends, Dim, s ? 13 : 17) + (s ? 3 : 8);
+	}
+	const int step = s ? 17 : 26, first = counted(std::string("first.named.") + d.id); const auto deaths = save.stats.deaths.find(namedName(i));
+	y += s ? 2 : 6;
+	statRow(rx, y, info, "Slain", big(slain(i)), 0, Bright);
+	statRow(rx, y + step, info, "Slain you", big(deaths == save.stats.deaths.end() ? 0 : deaths->second), 1, deaths == save.stats.deaths.end() ? Bright : Red);
+	if (!s) statRow(rx, y + step * 2, info, "First met", first ? date(first) : "-", 2, Bright);
 }
 }

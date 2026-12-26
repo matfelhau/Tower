@@ -89,9 +89,11 @@ void Game::teach(Actor& f, Rng& r)
 /** De som jakter i flokk, våkner sammen. */
 void Game::pack(const Actor& f)
 {
-	if (f.trick != Trick::Pack) return;
+	const bool lead = f.named >= 0; // en navngitt vekker vennene sine
+	if (f.trick != Trick::Pack && !lead) return;
+	if (lead) audio.play(Sfx::Named, near(f.x, f.z));
 	const double x = f.x, z = f.z;
-	for (Actor& e : foes) if (e.trick == Trick::Pack && e.st == St::Idle && hyp(e.x - x, e.z - z) < 8) { e.st = St::Chase; e.t = .2 + rand() * .4; }
+	for (Actor& e : foes) if ((lead || e.trick == Trick::Pack) && e.st == St::Idle && hyp(e.x - x, e.z - z) < 8) { e.st = St::Chase; e.t = .2 + rand() * .4; }
 }
 
 void Game::burnFuses(double dt)

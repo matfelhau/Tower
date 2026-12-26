@@ -95,6 +95,14 @@ bool Dev::one(Game& g, const std::string& line)
 		for (int i = 0; i < FoeCount; i++) if (name == foeDef(static_cast<Foe>(i)).id) return place(g, static_cast<Foe>(i), n);
 		return false;
 	}
+	if (word == "named")
+	{
+		// named 1 til 15, i rekkefølgen i namedDef
+		int n = 0; if (!(in >> n) || n < 1 || n > NamedCount || g.mode != Mode::Play || g.F.spec.hub) return false;
+		if (!place(g, namedDef(n - 1).base, 1)) return false;
+		const double x = g.foes.back().x, z = g.foes.back().z; g.foes.pop_back(); g.rouse(n - 1, x, z);
+		return true;
+	}
 	if (word == "souls") { int n = 0; if (!(in >> n) || n < 0 || n > 1000000) return false; g.save.souls = std::min(g.save.souls + n, 1000000000); return true; }
 	if (word == "skills")
 	{

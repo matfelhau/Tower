@@ -81,11 +81,14 @@ struct Bot
 			const double a = p.x - m->x, b = p.z - m->z, side = a * std::cos(m->dir) - b * std::sin(m->dir), to = side < 0 ? -1 : 1;
 			if (std::fabs(side) < 1.2 && a * std::sin(m->dir) + b * std::cos(m->dir) > -.5) go(p.x + std::cos(m->dir) * to * 1.5, p.z - std::sin(m->dir) * to * 1.5);
 		}
+		// Ut av sporet til en navngitt, etter omtrent så lang tid som et menneske bruker på å se det
+		for (const Blaze& b : g.roster.trail) if (b.t > .25 && b.t < 3.2) flee(b.x, b.z, .6);
 		bool threat = false;
 		for (const Actor& f : g.foes) threat |= f.st == St::Wind && f.t < .12 && hyp(f.x - p.x, f.z - p.z) < f.reach + .4;
 		for (const Shot& s : g.shots) threat |= !s.mine && hyp(s.x - p.x, s.z - p.z) < 1.1;
 		for (const Ring& r : g.rings) threat |= std::fabs(hyp(p.x - r.x, p.z - r.z) - r.r) < .6;
 		for (const Surge& r : g.court.waves) threat |= p.wet && std::fabs(hyp(p.x - r.x, p.z - r.z) - r.r) < .6;
+		for (const Chain& c : g.roster.chains) threat |= c.hero < 0 && c.len > 1.5;
 		if (threat && q.next() < .35) g.dash();
 		if (!foe) clearPots(g, 0);
 	}

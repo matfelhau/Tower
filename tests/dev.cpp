@@ -19,6 +19,7 @@ int main(int c, char** v)
 
 	expect(dev.command(g, "door 2 3") && g.mode == Mode::Play && g.run.door == 1 && g.run.i == 2, "hopper til dør 2, etasje 3");
 	expect(!dev.command(g, "door 9 1") && !dev.command(g, "door 1 99") && !dev.command(g, "door") && !dev.command(g, "tull") && g.run.door == 1, "ukjente kommandoer avvises og endrer ingenting");
+	expect(dev.command(g, "named 1") && g.foes.back().named == 0 && !dev.command(g, "named 16") && !dev.command(g, "named"), "reiser en navngitt fiende");
 	expect(dev.command(g, "boss 3") && g.F.theme().boss && g.run.door == 2, "hopper til sjefen bak dør 3");
 	expect(dev.command(g, "hero hunter") && g.p.cls == Cls::Hunter && g.F.theme().boss, "bytter helt på samme sted");
 	{

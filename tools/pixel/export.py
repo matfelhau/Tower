@@ -85,12 +85,17 @@ def dronning(a):
     # The Drowned Queen: figuren står i queen.py
     from queen import frame,ARK
     nm,an,d,i=a;A,sc=ARK[nm];return raw(frame(an,i),d*(np.pi/4 if A[an][1]==8 else np.pi/2),sc,420,420,210,300,rad=2.1,hgt=3.4)
+def navngitt(a):
+    # The Named Dead: ett ark for hvert par av krefter, i named.py
+    from named import frame,ARK
+    nm,an,d,i=a;A,sc=ARK[nm];return raw(frame(nm,an,i),d*(np.pi/4 if A[an][1]==8 else np.pi/2)+(.4 if an=='die' else 0),sc,300,300,150,215,rad=1.75,hgt=2.75)
 if __name__=='__main__':
     from prisoner import ARK
     from choir import ARK as KOR
     from queen import ARK as DRONNING
-    OWN={n:fange for n in ARK}|{n:kor for n in KOR}|{n:dronning for n in DRONNING};ARK={**ARK,**KOR,**DRONNING}
-    import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in sys.argv[1:] if a in CAST or a in ARK] if len(sys.argv)>1 else [*CAST,*ARK]
+    from named import ARK as NAVN
+    OWN={n:fange for n in ARK}|{n:kor for n in KOR}|{n:dronning for n in DRONNING}|{n:navngitt for n in NAVN};ARK={**ARK,**KOR,**DRONNING,**NAVN}
+    import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in ARK if a in NAVN] if 'named' in sys.argv else [a for a in sys.argv[1:] if a in CAST or a in ARK] if len(sys.argv)>1 else [*CAST,*ARK]
     with Pool(4) as p:
         for nm in names:
             A=ARK[nm][0] if nm in ARK else CAST[nm][1];J=[(nm,an,d,i) for an,(n,k) in A.items() for d in range(k) for i in range(n)];F=p.map(OWN.get(nm,job),J,chunksize=8);im,meta=pack(F);idx={};c=0
