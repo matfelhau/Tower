@@ -57,9 +57,12 @@ skisser ─> v6 evner og talenttre ─> v7 gear ─> v8 quests og legendary ─�
   2. Skuldre, kappe, belte, bein, håndledd, to ringer til og to trinkets
   3. Pet
 - [Forslag] Lagringen og karakterpanelet lages for alle plassene fra starten, så senere puljer ikke krever ombygging.
+- [Bestemt] Alt gear samles i et felles lager i basen, The Hearth. Der kan det selges, oppgraderes, enchantes og gis til en hvilken som helst helt.
+- [Forslag] Hver gjenstand får sin egen id og tilhører lageret. Helten låner den bare. Da kan en party-modus bruke det samme lageret senere.
+- [Forslag] Først lager, bytte og salg. Så oppgradering og enchanting når det er nok gear å velge mellom.
 - [Forslag] Få gjenstander som endrer hvordan du spiller, heller enn mange med litt høyere tall.
 - [Forslag] Gear beholdes når du dør, slik sjelene gjør.
-- [Forslag] Gull brukes hos en selger i The Hearth, sjeler bare på talenter. Gull teller i statistikken, men har ingen bruk ennå.
+- [Forslag] Salg gir gull, og gull betaler oppgradering og enchanting. Sjeler brukes bare på talenter. Gull teller i statistikken, men har ingen bruk ennå.
 
 **Ferdig når** du bytter utstyr fordi du vil spille annerledes, ikke bare fordi pilen er grønn.
 
@@ -77,6 +80,23 @@ skisser ─> v6 evner og talenttre ─> v7 gear ─> v8 quests og legendary ─�
 - [Bestemt, senere] Necromancer med ljå som fjerde klasse. [Forslag] Den kommer her.
 
 **Ferdig når** den nye døren føles som et nytt sted, ikke The Bell Tower i nye farger. Da vet vi også hvor mye arbeid ett biom er.
+
+## Party-modus (ikke plassert i en versjon ennå)
+- [Bestemt] En modus der du går inn som et party, og kan gi gear fra basen til alle.
+- [Åpent] Er de andre AI-helter eller venner på nett? Ingenting bygges før Mathias har svart.
+
+**Hva dagens spill tåler** (lest i koden 26. desember 2026, ikke prøvd):
+- Spillet er laget for én helt. Kamera, fiender, døråpning og død spør alle etter den samme helten, flere hundre steder i kampkoden.
+- Tiden går i ujevne steg som følger bildefarten, og tilfeldighetene i regler og effekter kommer fra samme kilde. To PC-er vil derfor ikke få samme resultat av de samme knappetrykkene.
+- Kampen er skilt fra Unreal. Det gjør den lett å teste, men Unreals ferdige nettspill virker ikke av seg selv.
+
+| Valg | Hva det krever |
+|---|---|
+| AI-helter | Flere helter samtidig, og en AI som slåss fornuftig. Ingen nettkode. |
+| Venner på samme skjerm | Flere helter, flere kontrollere og et felles kamera. Kan spilles over nett gjennom [Steam Remote Play Together](https://partner.steamgames.com/doc/features/remoteplay). |
+| Venner på hver sin PC | Alt over, pluss at én PC styrer kampen og sender den til de andre, invitasjoner, forsinkelse, frakobling og regler for hvem som eier gear. Klart dyrest. |
+
+[Forslag] Gjør kampen klar for flere helter rett etter v5, før evner og gear bygges oppå. Alle tre valgene trenger det. Lag AI-helter først, og avgjør nettspill når det er prøvd.
 
 ## v10: Hele spillet
 - [Bestemt] Flere biomer og dører, og historien om tårnet.
@@ -120,7 +140,8 @@ Ingen av dem stopper v5.
 3. **Beholder du gear når du dør (før v7)?** Anbefaling: ja.
 4. **Skal Echoes også være i de vanlige dørene?** Anbefaling: prøv dem i den evige modusen i v6, og avgjør etterpå.
 5. **Skal tårnet ha en siste sjef i tillegg til den evige modusen (før v10)?** Anbefaling: ja.
-6. **Åpent eller privat repo.** Koden ligger åpent på GitHub nå. Anbefaling: gjør repoet privat, siden spillet skal selges.
+6. **Party med AI-helter eller venner på nett (før v6 bygges)?** Anbefaling: AI-helter først, med kampen klargjort for flere helter.
+7. **Åpent eller privat repo.** Koden ligger åpent på GitHub nå. Anbefaling: gjør repoet privat, siden spillet skal selges.
 
 ## Ikke i planen ennå
 Ideer kommer fra tråden «Finn ideer til Hollow Spire». De flyttes inn her når Mathias har valgt dem.
