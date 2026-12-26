@@ -33,7 +33,7 @@ for t in "${tests[@]}"; do "${CXX:-g++}" $kontroll "$out/tests_$t.o" "$out"/unre
 
 mkdir "$out/bilder"
 jobs=("core gen" "core audio" "core input $out/bilder" "dev" "look" "forbedring" "horde" "spree" "lys" "choir" "queen" "codex_souls 1 3" "codex_souls 4 6" "codex_souls 7 9" "codex_souls 10 12" "codex_lang" "codex_input" "codex_lagring" "trapp warrior 50" "trapp wizard 50" "trapp hunter 50")
-for g in fiender utgang sjefer dorer kontroll skjerm vindu journal gear lagring helter likt kister opprydding evner echoes stair; do jobs+=("play $g"); done
+for g in fiender utgang veier sjefer dorer kontroll skjerm vindu journal gear lagring helter likt kister opprydding evner echoes stair; do jobs+=("play $g"); done
 for d in 0 1 2; do for h in warrior wizard hunter; do jobs+=("core bot $h $d"); done; done
 # Annenhver prøve til hver del, så de tar omtrent like lang tid
 mine=(); for i in "${!jobs[@]}"; do [ $((i % av)) -eq $((nr - 1)) ] && mine+=("${jobs[$i]}"); done

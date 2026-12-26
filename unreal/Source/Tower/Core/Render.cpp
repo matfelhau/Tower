@@ -753,7 +753,7 @@ void Renderer::door(const Doorway& d, double t, double open, double chains)
 {
 	constexpr double W = .57, Spring = 1.38;
 	const double wx = d.x(), wz = d.z(), side = d.fx ? wz : wx;
-	const std::vector<u32> &S = A->ramp("soul"), &Wood = A->ramp("wood"), &Iron = A->ramp("iron"), &Steel = A->ramp("steel"), &Gold = A->ramp("gold");
+	const std::vector<u32> &S = A->ramp(d.road == Road::Gear ? "fire" : "soul"), &Wood = A->ramp("wood"), &Iron = A->ramp("iron"), &Steel = A->ramp("steel"), &Gold = A->ramp("gold");
 	auto top = [&](double u) { return Spring + std::sqrt(std::max(0., W * W - u * u)); };
 	const int X0 = rnd((wx - wz) * 24) - cxp;
 	if (X0 < -60 || X0 > VW + 60) return;

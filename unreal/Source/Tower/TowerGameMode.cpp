@@ -299,6 +299,8 @@ void ATowerController::PlayerTick(float DeltaTime)
 	for (int32 I = 0; I < 26; I++) { if (WasInputKeyJustPressed(Letters[I])) { In.typed += static_cast<char>((bShift ? 'A' : 'a') + I); } }
 	for (int32 I = 0; I < 10; I++) { if (WasInputKeyJustPressed(Digits[I])) { In.typed += static_cast<char>('0' + I); } }
 	if (WasInputKeyJustPressed(EKeys::SpaceBar)) { In.typed += ' '; }
+	if (WasInputKeyJustPressed(EKeys::Apostrophe)) { In.typed += '\''; }
+	if (WasInputKeyJustPressed(EKeys::Hyphen)) { In.typed += '-'; }
 	In.usesPad = Hit({EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_RightTrigger, EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right})
 		|| bPadAttack || FMath::Abs(PadX) + FMath::Abs(PadY) > 0.3;
 

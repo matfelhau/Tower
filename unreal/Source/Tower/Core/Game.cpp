@@ -178,7 +178,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	{
 		Actor& e = foes[static_cast<size_t>(spawn(f.type, F.cells[static_cast<size_t>(f.cell)].i, F.cells[static_cast<size_t>(f.cell)].j))];
 		// Mestere: gullkant, mer liv, raskere, og tre sjeler
-		if (f.type != Foe::Skalle && f.type != Foe::Vokter && f.type != Foe::Sanger && f.type != F.spec.boss && r.next() < (spec.grade ? .09 + .03 * spec.grade : spec.depth > 1 ? .06 : 0)) { e.elite = true; e.hp = e.max = e.max * 2 + 1; }
+		if (f.type != Foe::Skalle && f.type != Foe::Vokter && f.type != Foe::Sanger && f.type != F.spec.boss && r.next() < (spec.grade ? .09 + .03 * spec.grade : spec.depth > 1 ? .06 : 0) + (spec.road == Road::Gear ? .08 : 0)) { e.elite = true; e.hp = e.max = e.max * 2 + 1; }
 		if (run.endless && realRun) teach(e, r);
 	}
 	if (save.hasGhost && realRun && save.ghostDoor == run.door && save.ghostDepth == spec.depth && !F.theme().boss)
@@ -607,8 +607,9 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 	kick(.05, 0);
 	if (!mine) return;
 	tally("broken");
-	if (q.kind > 2) { Rng own(F.spec.seed + static_cast<u32>(rnd(q.x * 97) * 389 + rnd(q.z * 97))); const int g = 3 + 2 * std::min(tier(), 8) + own.range(0, 4); earn(q.glow ? g * 3 : g, q.glow || own.next() < .5 ? 1 : 0); } // egne tall, så det ikke endrer hva slags gear som faller
-	if (q.kind > 2 && (q.glow || luck.next() < .7 * scarce())) drop(q.x, q.z);
+	if (q.kind > 2) { Rng own(F.spec.seed + static_cast<u32>(rnd(q.x * 97) * 389 + rnd(q.z * 97))); const int g = 3 + 2 * std::min(tier(), 8) + own.range(0, 4); const bool rich = q.glow && q.road != Road::Souls; earn(rich ? g * 3 : g, rich || own.next() < .5 ? 1 : 0); } // egne tall, så det ikke endrer hva slags gear som faller
+	if (q.road == Road::Gear) drop(q.x, q.z, Rarity::Rare);
+	else if (q.kind > 2 && q.road == Road::None && (q.glow || luck.next() < .7 * scarce())) drop(q.x, q.z);
 	// En kiste har alltid noe i seg
 	if (!run.lab && (q.kind > 2 || rand() < .22)) for (int i = 0; i < q.loot; i++) souls.push_back({q.x + (i ? spark() - .5 : 0), q.z + (i ? spark() * .8 : 0), -i * .05, false, false, true});
 }
@@ -1193,13 +1194,17 @@ void Game::world(double dt)
 	if (!open && got >= F.need && !F.theme().boss)
 	{
 		open = true;
-		const Doorway& d = F.doors[0];
-		R.addLight({d.x() + (d.fx ? .8 : 0), 1.2, d.z() + (d.fx ? 0 : .8), 1., 5, true});
-		way = flood(unbarred(F, false), F.gate);
-		say("The way up is open", "Follow the lights to the door.");
+		for (const Doorway& d : F.doors)
+		{
+			R.addLight({d.x() + (d.fx ? .8 : 0), 1.2, d.z() + (d.fx ? 0 : .8), 1., 5, d.road != Road::Gear});
+			// Lysene på gulvet går til den nærmeste døren
+			const std::vector<int> l = flood(unbarred(F, false), d.front);
+			if (way.empty()) way = l; else for (size_t n = 0; n < l.size(); n++) if (l[n] >= 0 && (way[n] < 0 || l[n] < way[n])) way[n] = l[n];
+		}
+		if (F.doors.size() > 1) say("Two ways up are open", "The signs above the doors show what waits."); else say("The way up is open", "Follow the lights to the door.");
 		audio.play(Sfx::Unlock);
 	}
-	if (open && leaving < 0 && over <= 0 && atDoor(F.doors[0])) leave(0);
+	if (open && leaving < 0 && over <= 0) for (size_t i = 0; i < F.doors.size(); i++) if (atDoor(F.doors[i])) { leave(static_cast<int>(i)); break; }
 	// Små lys flyr foran helten langs veien til døren
 	if (open && leaving < 0 && (wayT -= dt) <= 0)
 	{
@@ -1217,7 +1222,7 @@ bool Game::goal(double& x, double& z)
 	double best = 1e9;
 	auto see = [&](double a, double b) { const double d = hyp(a - p.x, b - p.z); if (d < best) { best = d; x = a; z = b; } };
 	if (horde.shut) { for (const Actor& f : foes) if (f.horde && f.alive()) see(f.x, f.z); if (best < 1e9) return true; x = p.x; z = p.z; return true; }
-	if (open) { x = F.gate_().i; z = F.gate_().j; return true; }
+	if (open) { for (const Doorway& d : F.doors) { const Cell& q = F.cells[static_cast<size_t>(d.front)]; see(q.i, q.j); } return true; }
 	const Goal g = F.spec.goal;
 	if (g == Goal::Lys) { for (const Candle& l : candles) if (!l.on) see(l.x, l.z); return best < 1e9; }
 	for (const Actor& f : foes) if (f.alive() && (g == Goal::Sjeler || f.type == (g == Goal::Boss ? F.spec.boss : Foe::Vokter))) see(f.x, f.z);
@@ -1378,7 +1383,7 @@ void Game::doorways(double dt)
 		{
 			// Små lys driver rolig ut av åpningen
 			const double u = (spark() - .5) * .8, out = .35 + spark() * .5, side = (spark() - .5) * .25, y = .15 + spark() * 1.1, l = 1 + spark() * .8;
-			if (bits.size() < 200) bits.push_back({d.x() + (d.fx ? .1 : u), y, d.z() + (d.fx ? u : .1), d.fx ? out : side, .12, d.fx ? side : out, l, hexColor(spark() < .5 ? "#3cc4ae" : "#6af0d0"), .8 + spark() * .5, true});
+			if (bits.size() < 200) bits.push_back({d.x() + (d.fx ? .1 : u), y, d.z() + (d.fx ? u : .1), d.fx ? out : side, .12, d.fx ? side : out, l, hexColor(d.road == Road::Gear ? spark() < .5 ? "#ff8a3c" : "#ffcf6a" : spark() < .5 ? "#3cc4ae" : "#6af0d0"), .8 + spark() * .5, true});
 		}
 	}
 	if (unlockT > 0) unlockT -= dt;
@@ -1397,7 +1402,7 @@ void Game::doorways(double dt)
 	if (deep < 1.3) return;
 	const int door = leaving;
 	leaving = -1; p.inv = 0;
-	if (F.spec.hub) startRun(door); else finish(false);
+	if (F.spec.hub) startRun(door); else { takeRoad(F.doors[static_cast<size_t>(door)].road); finish(false); }
 }
 
 /** Kjøper talent nummer i til helten som er valgt. Er det en evne som alt er kjøpt, flyttes den til neste tast. */
@@ -1640,7 +1645,7 @@ void Game::draw(double dt)
 			if (r.r > .3 && r.part < 0) R.ground(r.x, r.z, 0, r.r + .1, [&](double a, double b, int, int) { const double d = hyp(a, b) - r.r; return d > .1 || d < -.42 ? Ink{} : d > -.04 ? Ink{Fire0, 2} : d > -.18 ? Ink{Fire1, 2} : Ink{Fire2, 1}; });
 	}
 	if (!menu) drawDropFloor();
-	if (!menu && F.horde >= 0) drawGlow();
+	if (!menu) drawGlow();
 	if (arriving()) drawShock();
 	if (!menu) for (size_t i = 0; i < F.doors.size(); i++)
 	{
@@ -1652,10 +1657,11 @@ void Game::draw(double dt)
 			const double out = (d.fx ? a : b) + .9, side = std::fabs(d.fx ? b : a), v = (1 - out / 2.1) * (1 - side / (.45 + .3 * out));
 			if (out < 0 || v <= 0) return Ink{};
 			const double wave = .6 + .4 * std::sin(out * 6 - t * 2 + std::sin(side * 5 + t * .8) * 1.3);
-			return Ink{hexColor("#2a8f86"), v * wave * k > .22 + R.dither(X, Y) * .55 ? 1 : 0};
+			return Ink{hexColor(d.road == Road::Gear ? "#a8501e" : "#2a8f86"), v * wave * k > .22 + R.dither(X, Y) * .55 ? 1 : 0};
 		});
 	}
 	for (size_t i = 0; i < F.doors.size(); i++) if (F.doors[i].stair) R.stair(F.doors[i], t); else R.door(F.doors[i], t, swing[i], menu ? 0 : chains[i]);
+	for (size_t i = 0; i < F.doors.size(); i++) if (F.doors[i].road != Road::None) R.medal(F.doors[i], t, !menu && nearWay() == static_cast<int>(i));
 	if (!menu && !F.bars.empty()) drawBars();
 	if (!menu && F.horde >= 0) drawHorde();
 	if (!menu) drawSpree();

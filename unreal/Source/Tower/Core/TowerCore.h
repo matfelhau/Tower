@@ -204,8 +204,10 @@ struct Cell
 	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false, bare = false; int room = -1; /** Cellen ruten er i, som plass i Floor::cages. */ int cage = -1;
 	bool isFree() const { return used && !solid; }
 };
+/** To utganger: den trygge veien til en kiste med sjeler, eller den farlige til en med gear. */
+enum class Road { None, Souls, Gear };
 /** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne, 3 og 4 kiste inntil veggen langs x og z. */
-struct Pot { double x, z; int kind; bool gone = false; /** Sjeler i en kiste. */ int loot = 1; /** Skinn på gulvet rundt, 0 er ingen. */ u32 glow = 0; };
+struct Pot { double x, z; int kind; bool gone = false; /** Sjeler i en kiste. */ int loot = 1; /** Skinn på gulvet rundt, 0 er ingen. */ u32 glow = 0; /** Kisten som ble lovet over døren. */ Road road = Road::None; };
 /** Hva et rom er til i etasjen. Et rom i Rooms.cpp kan passe til flere. */
 enum Job { JobStart = 1, JobFight = 2, JobTreasure = 4, JobRest = 8, JobGoal = 16 };
 /** Hvordan et rom kan snus: bare speiles mot høyre og venstre, alle veier, eller bytte om de to bakveggene så det som står inntil dem, fortsatt gjør det. */
@@ -221,13 +223,13 @@ struct Wall { int i = 0, j = 0; bool fx = false, fz = false; double h = 0; int d
 struct FoeSpawn { Foe type; int cell; };
 struct Decor { int cell; double v, a, x, z; };
 struct FloorSpec { Theme theme = Theme::Krypt; std::vector<Rule> rules; Goal goal = Goal::Sjeler; int layout = -1; u32 seed = 1; int depth = 0, loop = 0;
-	int grade = 1, rooms = 0; double crowd = 1; Foe boss = Foe::Klokkeren; const char* title = nullptr; bool hub = false; /** Forbannelsen Dead Candles: ingen fakler på veggene. */ bool unlit = false; /** Ett av rommene låser seg (Horde.cpp). */ bool horde = false;
+	int grade = 1, rooms = 0; double crowd = 1; Foe boss = Foe::Klokkeren; const char* title = nullptr; bool hub = false; /** Forbannelsen Dead Candles: ingen fakler på veggene. */ bool unlit = false; /** Ett av rommene låser seg (Horde.cpp). */ bool horde = false; /** Etasjen ender med to dører å velge mellom. */ bool fork = false; /** Veien som førte hit. */ Road road = Road::None;
 	bool has(Rule r) const;
 };
 /** Fast pynt. x og z flytter den fra midten av ruten. */
 struct Fixture { const char* prop; int cell; double x = 0, z = 0; };
 /** Dør i en vegg. i, j er veggruten, fx sier at veggen vender mot +x (ellers +z), og front er gulvruten foran. */
-struct Doorway { int i = 0, j = 0; bool fx = false; int front = -1; /** Buen til The Endless Stair, uten fløyer. */ bool stair = false; double x() const { return fx ? i + .5 : i; } double z() const { return fx ? j : j + .5; } };
+struct Doorway { int i = 0, j = 0; bool fx = false; int front = -1; /** Buen til The Endless Stair, uten fløyer. */ bool stair = false; /** Hva som venter bak den ene av to dører. */ Road road = Road::None; double x() const { return fx ? i + .5 : i; } double z() const { return fx ? j : j + .5; } };
 /** En dør med gitter, eller en port over en gang. Den åpnes med spaken i ruten lever og stenger rutene i tiles. fx sier at den vender mot +x (ellers +z). */
 struct Bars { enum Kind { Cell, Iron, Port } kind = Cell; bool fx = false; double x = 0, z = 0; std::vector<int> tiles; int lever = -1; /** Cellen bak, eller -1. */ int cage = -1; };
 /** Den som sitter i cellen. */
@@ -250,6 +252,7 @@ Floor buildFloor(const FloorSpec& spec);
 /** pieces er hvor mye gear som er samlet. Hyllene i The Vault fylles etter det. */ Floor buildHub(int pieces = 0, bool legend = false);
 /** Hvor fulle hyllene er: 0 er tomme, 1 halvfulle og 2 fulle. */ int shelved(int pieces);
 std::vector<int> flood(const std::vector<Cell>& cells, int from);
+/** Sjelene i kisten på den trygge veien. depth er etasjen, fra 0. */ int roadSouls(int depth);
 /** Rutene slik de er når portene er åpne, og cellene også hvis cells er sant. */
 std::vector<Cell> unbarred(const Floor& F, bool cells);
 std::vector<FloorSpec> planRun(u32 seed, int loop);
@@ -341,6 +344,7 @@ public:
 	/** Døråpningen med fløyer. open 0..1, chains 0..1 er lenkene som faller av. */
 	void door(const Doorway& d, double t, double open, double chains);
 	void stair(const Doorway& d, double t);
+	/** Merket over en av to dører: hva som venter, og hodeskaller når det er farlig. */ void medal(const Doorway& d, double t, bool near_);
 	/** Stillestående figur til en meny, ferdig farget i rammens egen størrelse. dark gir bare omrisset. */
 	/** Arket er tegnet om, så bildene fra det må lages på nytt. */ void forget(const Sheet& S) { for (auto i = pictures.begin(); i != pictures.end();) i = i->first.first == &S ? pictures.erase(i) : std::next(i); }
 	const std::vector<u32>& picture(const Sheet& s, int fi, bool dark);
@@ -714,7 +718,7 @@ private:
 	void outlines();
 	/** Finner det helten står ved. */
 	void reachFor(const std::vector<Thing>& l);
-	void hearth();
+	void hearth(); /** To utganger (Ways.cpp). */ void takeRoad(Road r); int nearWay() const; void waySign();
 	void sign(const Thing& a, bool near_);
 	void ask();
 	int keycap(int x, int y, const std::string& s, bool show = true);
