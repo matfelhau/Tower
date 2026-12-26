@@ -165,8 +165,9 @@ int Talents::spent(Cls c) const
 
 int oldSkillCost(const std::string& id)
 {
-	for (int i = 0; i < SkillCount; i++) if (id == skillDef(i).id) return skillDef(i).cost;
-	return 0;
+	static const std::map<std::string, int> C = {{"heart", 8}, {"rest", 16}, {"feast", 28}, {"ribs", 45}, {"last", 70}, {"edge", 8}, {"reach", 16}, {"crush", 28}, {"blood", 45}, {"circle", 70}, {"bolt", 8}, {"fire", 16}, {"frost", 28}, {"ricochet", 45}, {"burst", 70}, {"foot", 8}, {"hands", 16}, {"fleet", 28}, {"throw", 45}, {"volley", 70}};
+	const auto it = C.find(id);
+	return it == C.end() ? 0 : it->second;
 }
 
 bool Save::learn(Cls c, int i)
@@ -180,10 +181,4 @@ bool Save::learn(Cls c, int i)
 }
 
 void Save::forget(Cls c) { souls += tree(c).spent(c); tree(c) = Talents(); }
-
-void Save::refundOldSkills()
-{
-	for (const std::string& s : skills) souls += oldSkillCost(s);
-	skills.clear();
-}
 }

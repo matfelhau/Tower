@@ -151,7 +151,7 @@ static void bot(Game& g, Cls cls, int door)
 	{
 		g.save.cls = cls; g.save.hasGhost = n % 2; g.save.ghostDepth = n % 4; g.save.ghostDoor = 1; g.save.ghostCls = cls;
 		// De fire siste rundene har alle ferdighetene, så hver av dem blir brukt
-		g.save.skills.clear(); if (n >= 4) for (int i = 0; i < SkillCount; i++) g.save.skills.push_back(skillDef(i).id);
+		g.save.tree(cls) = Talents(); if (n >= 4) for (int i = 0; i < TalentCount; i++) g.save.tree(cls).add(cls, i);
 		g.startRun(door >= 0 ? door : n == 6 ? 2 : 1);
 		g.useBot = true;
 		int t = 0;
@@ -242,9 +242,10 @@ static void input(Game& g, const std::string& dir)
 	to(g.F.posts[0]); key(&Input::use); expect(g.p.cls == Cls::Wizard, "bytter tilbake");
 	to(g.F.stone); key(&Input::use); ppm(g, dir + "/stein.ppm"); expect(g.mode == Mode::Records, "leser steinen"); key(&Input::back); expect(g.mode == Mode::Play && g.F.spec.hub, "tilbake til bålet");
 	to(g.F.altar); g.save.souls = 30; key(&Input::use); expect(g.mode == Mode::Skills, "åpner alteret"); ppm(g, dir + "/skill0.ppm");
-	key(&Input::accept); expect(g.save.has(Skill::Hjerte) && g.save.souls == 22 && g.p.max == 6, "kjøper en ferdighet");
-	key(&Input::right); key(&Input::right); key(&Input::accept); expect(g.save.has(Skill::Kule), "kjøper i en annen gren");
-	key(&Input::up); key(&Input::accept); expect(!g.save.has(Skill::Ild) && g.save.souls == 14, "kjøper ikke uten nok sjeler"); ppm(g, dir + "/skill.ppm");
+	auto own = [&](const char* id) { return g.save.tree(Cls::Wizard).has(talentIndex(Cls::Wizard, id)); };
+	key(&Input::accept); expect(own("heart") && g.save.souls == 30 - talentDefs(Cls::Wizard)[0].cost && g.p.max == 6, "kjøper et talent");
+	key(&Input::right); key(&Input::right); key(&Input::accept); expect(own("focus1") || own("keen") || own("foot"), "kjøper i en annen gren");
+	g.save.souls = 1; key(&Input::right); key(&Input::accept); expect(g.save.souls == 1 && !own("lance"), "kjøper ikke uten nok sjeler"); ppm(g, dir + "/skill.ppm");
 	key(&Input::back); expect(g.mode == Mode::Play && g.F.spec.hub, "tilbake fra alteret");
 	{
 		// Ved alteret står kameraet stille, uansett hvor musen er
@@ -278,7 +279,7 @@ static void input(Game& g, const std::string& dir)
 	for (int i = 0; i < 60; i++) g.tick(1 / 60., Input());
 	expect(g.mode == Mode::End && g.save.hasGhost, "død lagrer skjelettet");
 	g.save.music = .4; Save s; s.read(g.save.write());
-	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skeleton"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1 && s.stats.count["steps"] > 0 && s.stats.count == g.save.stats.count && s.skills == g.save.skills && s.souls == g.save.souls && std::fabs(s.volume - g.save.volume) < .006 && std::fabs(s.music - .4) < .001, "lagring tur og retur");
+	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skeleton"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1 && s.stats.count["steps"] > 0 && s.stats.count == g.save.stats.count && s.write() == g.save.write() && s.souls == g.save.souls && std::fabs(s.volume - g.save.volume) < .006 && std::fabs(s.music - .4) < .001, "lagring tur og retur");
 	key(&Input::accept); expect(g.mode == Mode::Play, "prøv igjen");
 	expect(std::any_of(g.foes.begin(), g.foes.end(), [](const Actor& f) { return f.type == Foe::Minne; }), "møter sitt eget skjelett");
 	g.startRun(0); for (int i = 0; i < 200; i++) one(Input()); ppm(g, dir + "/steg.ppm");
@@ -318,9 +319,9 @@ static void input(Game& g, const std::string& dir)
 		// En lagring fra v4 skal leses uten tap
 		Save old; old.read("class=2\nvolume=60\neffects=90\nambience=40\nsouls=87\nskill=1 heart\nskill=1 edge\ncleared=1 steps\nghostdoor=1\nghost=2 1\nruns=9\nwins=2\nbest=5\ntime=1234\nkill=77 skjelett\nslain=3 Skeleton\nplayed=9 hunter\ncount=55 arrows\nlog=hunter door 0 seed 1\n");
 		Save again; again.read(old.write());
-		for (const Save* q : {&old, &again}) expect(q->cls == Cls::Hunter && q->souls == 87 && q->has(Skill::Hjerte) && q->has(Skill::Egg) && q->done("steps") && !q->done("bell") && q->hasGhost && q->stats.runs == 9 && q->stats.wins == 2 && q->stats.kills.at("skjelett") == 77 && q->stats.count.at("arrows") == 55 && q->stats.log.size() == 1, "v4-lagring leses uten tap");
-		again.pending = 4; { Save q; q.read(again.write()); expect(q.souls == 91 && q.pending == 0, "sjeler fra en avbrutt runde telles én gang"); } again.pending = 0;
-		expect(again.write().find("version=5") == 0, "lagringen har versjonsnummer");
+		for (const Save* q : {&old, &again}) expect(q->cls == Cls::Hunter && q->souls == 87 + 8 + 8 && q->tree(Cls::Hunter).spent(Cls::Hunter) == 0 && q->done("steps") && !q->done("bell") && q->hasGhost && q->stats.runs == 9 && q->stats.wins == 2 && q->stats.kills.at("skjelett") == 77 && q->stats.count.at("arrows") == 55 && q->stats.log.size() == 1, "v4-lagring leses uten tap");
+		again.pending = 4; { Save q; q.read(again.write()); expect(q.souls == 107 && q.pending == 0, "sjeler fra en avbrutt runde telles én gang"); } again.pending = 0;
+		expect(again.write().find("version=6") == 0, "lagringen har versjonsnummer");
 	}
 	{
 		// Ingen røde streker på gulvet når en fiende er på vei til å slå

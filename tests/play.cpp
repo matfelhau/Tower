@@ -33,7 +33,7 @@ struct Keys
 	Keys()
 	{
 		const std::string s = file("unreal/Source/Tower/TowerGameMode.cpp");
-		static const std::regex line(R"(In\.(\w+) = Hit\(\{([^}]*)\}\))"), key(R"(EKeys::(\w+))");
+		static const std::regex line(R"(In\.(\w+(?:\[\d\])?) = Hit\(\{([^}]*)\}\))"), key(R"(EKeys::(\w+))");
 		for (std::sregex_iterator i(s.begin(), s.end(), line), e; i != e; ++i)
 		{
 			const std::string l = (*i)[2];
@@ -44,6 +44,7 @@ struct Keys
 	{
 		const std::map<std::string, bool Input::*> field = {{"dash", &Input::dash}, {"pause", &Input::pause}, {"map", &Input::map}, {"use", &Input::use}, {"up", &Input::up}, {"down", &Input::down}, {"left", &Input::left}, {"right", &Input::right}, {"accept", &Input::accept}, {"back", &Input::back}, {"click", &Input::click}, {"usesPad", &Input::usesPad}};
 		const auto q = of.find(k);
+		if (q != of.end()) for (int i = 0; i < SlotCount; i++) if (q->second.count("cast[" + std::to_string(i) + "]")) in.cast[static_cast<size_t>(i)] = true;
 		if (q == of.end()) return false;
 		for (const std::string& f : q->second) if (field.count(f)) in.*field.at(f) = true;
 		return true;
@@ -352,8 +353,8 @@ static void kontroll()
 	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.mode == Mode::Play && q.g.F.spec.hub, "kontroller: A starter spillet"); q.wait(1);
 	q.g.save.souls = 100;
 	auto by = [&](int cell) { for (const int m : {cell + 1, cell + GridN, cell - 1, cell - GridN}) if (q.g.F.cells[static_cast<size_t>(m)].isFree()) return q.walk(m); return false; };
-	by(q.g.F.altar); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Skills && q.g.save.skills.empty(), "kontroller: Y åpner alteret uten å kjøpe noe");
-	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.save.skills.size() == 1, "kontroller: A kjøper en ferdighet");
+	by(q.g.F.altar); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Skills && !q.g.save.tree(q.g.save.cls).spent(q.g.save.cls), "kontroller: Y åpner alteret uten å kjøpe noe");
+	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.save.tree(q.g.save.cls).spent(q.g.save.cls) > 0, "kontroller: A kjøper et talent");
 	q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play, "kontroller: B lukker alteret");
 	by(q.g.F.stone); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Records, "kontroller: Y leser steinen"); q.key("Gamepad_FaceButton_Right");
 	by(q.g.F.posts[0]); const Cls was = q.g.p.cls; q.key("Gamepad_FaceButton_Top"); expect(q.g.p.cls != was, "kontroller: Y bytter helt");
@@ -376,7 +377,7 @@ static void kontroll()
 		at_(n.g.F.altar); n.key(k);
 		const bool e = std::string(k) == "Enter"; // Enter åpner og velger i samme trykk
 		auto check = [&](bool ok, const std::string& what) { expect(ok, what); };
-		check(n.g.mode == Mode::Skills && n.g.save.skills.empty(), std::string(k) + " åpner alteret uten å kjøpe noe");
+		check(n.g.mode == Mode::Skills && !n.g.save.tree(n.g.save.cls).spent(n.g.save.cls), std::string(k) + " åpner alteret uten å kjøpe noe");
 		n.g.mode = Mode::Play; n.wait(.1);
 		at_(n.g.F.stone); n.key(k);
 		check(n.g.mode == Mode::Records, std::string(k) + " åpner steinen og lar den stå åpen");
@@ -391,7 +392,7 @@ static void skjerm()
 	for (const auto& s : Screens)
 	{
 		const std::string size = std::to_string(s[0]) + "x" + std::to_string(s[1]);
-		Play q; q.g.save.souls = 500; q.g.save.skills = {"heart"};
+		Play q; q.g.save.souls = 500; q.g.save.learn(q.g.save.cls, 0);
 		q.g.resize(s[0], s[1]);
 		bool covers = (q.g.R.VW - 1) * q.g.scale() >= s[0] && (q.g.R.VH - 1) * q.g.scale() >= s[1] && q.g.U.W * q.g.uiScale() >= s[0] && q.g.U.H * q.g.uiScale() >= s[1];
 		std::string off;
@@ -420,10 +421,108 @@ static void skjerm()
 	}
 }
 
+// ---------------------------------------------------------------- evner og talenter
+static void evner()
+{
+	auto give = [](Play& q, std::initializer_list<const char*> ids) { const Cls c = q.g.p.cls; for (const char* id : ids) { const int i = talentIndex(c, id); if (i < 0) expect(false, std::string(id) + " finnes hos " + classDef(c).name); else q.g.save.tree(c).add(c, i); } };
+	// Fiender som bare tar imot, så tallene er rene
+	auto still = [](Play& q, double dx, double dz = 0, Foe f = Foe::Skjelett) -> Actor& { Actor& a = q.foe(f, dx, dz); a.st = St::Rest; a.t = 99; a.hp = a.max = 40; return a; };
+	auto lost = [](const Actor& a) { return 40 - a.hp; };
+
+	{ Play q; q.room(); expect(!q.g.cast(q.g.p, 0), "uten talentet skjer ingenting"); }
+	{
+		Play q; q.room(); give(q, {"reap"}); q.g.p.dir = Tau / 4; Actor& a = still(q, 2); still(q, -2);
+		expect(q.g.cast(q.g.p, 0) && lost(a) == 3 && lost(q.g.foes[1]) == 0, "Reaper's Arc treffer foran, ikke bak"); expect(!q.g.cast(q.g.p, 0), "evnen må lades opp"); q.wait(8.2); expect(q.g.cast(q.g.p, 0), "og er klar igjen etterpå");
+	}
+	{
+		Play q; q.room(); give(q, {"slam"}); still(q, 1.5); still(q, -1.5); Actor& w = still(q, 0, 1.5); w.st = St::Wind; w.t = .3; w.wl = 1; q.g.p.inv = 0;
+		q.g.cast(q.g.p, 0); expect(lost(q.g.foes[0]) == 2 && lost(q.g.foes[1]) == 2 && q.g.foes[2].st == St::Rest && q.g.foes[2].stun > 1, "Grave Slam treffer rundt og avbryter angrep");
+	}
+	{
+		Play q; q.room(); give(q, {"boneshield"}); q.g.cast(q.g.p, 0); const int hp = q.g.p.hp;
+		for (int i = 0; i < 3; i++) { q.g.p.inv = 0; q.g.hurt(q.g.p, 1, "x"); } expect(q.g.p.hp == hp - 1, "Bone Shield stopper to treff, ikke tre");
+		q.wait(17); q.g.cast(q.g.p, 0); q.wait(8.2); q.g.p.inv = 0; q.g.hurt(q.g.p, 1, "x"); expect(q.g.p.hp == hp - 2, "og varer i åtte sekunder");
+	}
+	{
+		Play q; q.room(Cls::Wizard); give(q, {"lance"}); q.g.p.dir = Tau / 4; for (const double d : {1.5, 2.5, 3.5}) still(q, d); q.g.cast(q.g.p, 0); q.wait(.5);
+		expect(lost(q.g.foes[0]) == 3 && lost(q.g.foes[1]) == 3 && lost(q.g.foes[2]) == 3, "Soul Lance går gjennom alle");
+	}
+	{
+		Play q; q.room(Cls::Wizard); give(q, {"frostnova"}); Actor& a = q.foe(Foe::Skjelett, 2); a.st = St::Chase; a.hp = a.max = 40; q.g.p.inv = 0; q.g.cast(q.g.p, 0); const double x = a.x, z = a.z; const int hp = q.g.p.hp; q.wait(1.2);
+		expect(hyp(a.x - x, a.z - z) < .1 && q.g.p.hp == hp && a.hp == 40, "Winter Grave fryser, uten skade");
+	}
+	{
+		Play q; q.room(Cls::Wizard); give(q, {"harvest"}); q.g.p.hp = 1; for (int i = 0; i < 6; i++) still(q, 1.6 * std::cos(i), 1.6 * std::sin(i)); q.g.cast(q.g.p, 0);
+		expect(q.g.p.hp == 3 && lost(q.g.foes[0]) == 1, "Soul Harvest gir ett hjerte per tre fiender");
+	}
+	{
+		Play q; q.room(Cls::Hunter); give(q, {"fan"}); q.g.p.dir = Tau / 4; for (const double a : {-.5, 0., .5}) still(q, 2.5 * std::cos(a), 2.5 * std::sin(a)); q.g.cast(q.g.p, 0); expect(q.g.shots.size() == 9, "Blade Fan kaster ni kniver"); q.wait(.4);
+		expect(lost(q.g.foes[0]) > 0 && lost(q.g.foes[1]) > 0 && lost(q.g.foes[2]) > 0, "og treffer i en vifte");
+	}
+	{
+		Play q; q.room(Cls::Hunter); give(q, {"step"}); q.g.p.dir = Tau / 4; const double x = q.g.p.x; q.g.cast(q.g.p, 0); expect(q.g.p.x > x + 2 && q.g.stand(q.g.p.x, q.g.p.z), "Shadow Step flytter helten fremover, og aldri i en vegg");
+		bool ok = true; for (int i = 0; i < 40; i++) { q.g.p.cool.fill(0); q.g.p.dir = i * 1.3; q.g.cast(q.g.p, 0); ok &= q.g.stand(q.g.p.x, q.g.p.z); } expect(ok, "heller ikke etter førti ganger");
+	}
+	{
+		Play q; q.room(Cls::Hunter); give(q, {"rain"}); q.g.p.dir = Tau / 4; Actor& a = still(q, 4); still(q, -4); q.g.cast(q.g.p, 0); expect(lost(a) == 0, "pilene bruker litt tid ned"); q.wait(2.3); expect(lost(q.g.foes[0]) == 4 && lost(q.g.foes[1]) == 0, "Rain of Arrows treffer fire ganger der du sikter");
+	}
+	// Talentene som endrer evnene
+	{ Play q; q.room(); give(q, {"reap", "power"}); q.g.p.dir = Tau / 4; still(q, 2); q.g.cast(q.g.p, 0); expect(lost(q.g.foes[0]) == 4, "Old Words gir evner mer skade"); }
+	{ Play q; q.room(); give(q, {"reap", "focus1", "focus2"}); q.g.cast(q.g.p, 0); expect(std::fabs(q.g.p.cool[static_cast<size_t>(Ability::Reap)] - 8 * .86) < .01, "ventetiden blir kortere"); }
+	{ Play q; q.room(Cls::Wizard); give(q, {"lance", "storm"}); q.g.cast(q.g.p, 0); expect(q.g.shots.size() == 7, "Spirit Storm sender seks kuler"); }
+	// Talentene i kampen
+	auto blows = [&](std::initializer_list<const char*> ids, int n, int dmg, int hp, Foe f) { Play q; q.room(); give(q, ids); q.g.p.max = 9; q.g.p.hp = hp; Actor& a = still(q, 1.2, 0, f); a.hp = a.max = 100000; for (int i = 0; i < n; i++) { a.st = St::Rest; q.g.hitFoe(a, q.g.p, dmg, 1, 0, 0); } return std::pair<int, int>(100000 - a.hp, q.g.p.hp); };
+	const int plain = blows({}, 1000, 1, 6, Foe::Skjelett).first, crit = blows({"keen", "keen2", "keen3"}, 1000, 1, 6, Foe::Skjelett).first, death = blows({"keen", "keen2", "keen3", "deathhand"}, 1000, 1, 6, Foe::Skjelett).first;
+	expect(plain == 1000 && crit > 1140 && crit < 1260 && death > 1300 && death < 1500, "doble treff kommer så ofte som det står, og Death's Hand gjør dem tredoble");
+	expect(blows({"rage"}, 10, 1, 2, Foe::Skjelett).first == 20 && blows({"rage"}, 10, 1, 3, Foe::Skjelett).first == 10, "Cornered virker bare med to hjerter eller færre");
+	expect(blows({"giant"}, 10, 1, 5, Foe::Vokter).first == 20 && blows({"giant"}, 10, 1, 5, Foe::Skjelett).first == 10, "Giant Slayer virker bare mot de store");
+	expect(blows({"drinker"}, 45, 1, 2, Foe::Skjelett).second == 5 && blows({"drinker"}, 1000, 1, 2, Foe::Skjelett).second == 9, "Blood Drinker gir ett hjerte per femten treff, og aldri over fullt");
+	{ Play q; q.room(); give(q, {"execute"}); Actor& a = still(q, 1.2); a.hp = 2; q.g.hitFoe(a, q.g.p, 1, 1, 0, 0); expect(!a.alive(), "Mercy Stroke fullfører"); }
+	{ Play q; q.room(); give(q, {"thorns"}); Actor& a = still(q, 1); a.move = Move::Hugg; a.dir = -Tau / 4; q.g.p.inv = 0; q.g.strike(a, q.g.p, 1, -Tau / 4); expect(lost(a) == 1, "Bone Thorns skader den som slår"); }
+	{ Play q; q.room(); give(q, {"stone"}); q.g.p.inv = 0; q.g.hurt(q.g.p, 1, "x"); expect(q.g.p.inv > 1.6, "Stone Blood gir lengre pause etter et treff"); }
+	{ Play q; q.room(); give(q, {"skin1", "skin2"}); q.g.p.max = q.g.p.hp = 5000; for (int i = 0; i < 2000; i++) { q.g.p.inv = 0; q.g.hurt(q.g.p, 1, "x"); } const int n = q.g.p.hp - 3000; expect(n > 210 && n < 350, "rustning stopper omtrent 14 av 100"); }
+	{ Play q; q.room(); give(q, {"twin"}); q.g.botX = 1; q.g.dash(q.g.p); q.wait(.3); const bool one = q.g.p.dash <= 0; q.g.dash(q.g.p); const bool two = q.g.p.dash > 0; q.wait(.25); q.g.dash(q.g.p); expect(one && two && q.g.p.dash <= 0, "Second Shadow gir to dash på rad, ikke tre"); }
+	{ Play q; q.room(); give(q, {"killdash"}); q.g.p.dcd = 5; Actor& a = still(q, 1); a.hp = 1; q.g.hitFoe(a, q.g.p, 1, 1, 0, 0); expect(q.g.p.dcd <= 0, "Death Dance gjør dash klar"); }
+	{ Play q; q.room(); give(q, {"wake"}); still(q, 1); q.g.dash(q.g.p); expect(q.g.foes[0].cold > 0, "Cold Wake kjøler"); }
+	{ Play q; q.room(); give(q, {"fire", "wild"}); Actor& a = still(q, 1.2); q.g.hitFoe(a, q.g.p, 1, 1, 0, 0); q.wait(1.6); expect(lost(a) == 3, "Wildfire dobler ilden"); }
+	{ Play q; q.room(); give(q, {"fire", "contagion"}); Actor& a = still(q, 1.2); still(q, 2.2); a.hp = 1; q.g.hitFoe(a, q.g.p, 1, 1, 0, 0); expect(lost(q.g.foes[1]) == 1, "Pyre sprer seg når en brennende fiende dør"); }
+	{ Play q; q.room(); q.g.run.lab = false; give(q, {"greed1", "greed2"}); int n = 0; for (int i = 0; i < 400; i++) { q.g.souls.clear(); q.g.souls.push_back({q.g.p.x, q.g.p.z, 1, false, false, true}); const int was = q.g.run.souls; q.g.world(1 / 60.); n += q.g.run.souls - was; } expect(n > 490 && n < 590, "sjeler teller dobbelt omtrent 35 av 100 ganger"); }
+	{
+		// Heltene deler ikke talenter i kamp
+		Play q; q.room(); give(q, {"heart", "keen"}); Player& w = q.g.join(Cls::Wizard); expect(w.max == classDef(Cls::Wizard).hp && !q.g.skill(w, Stat::Crit) && q.g.skill(q.g.p, Stat::Crit), "hver helt bruker sitt eget tre");
+	}
+	{
+		// Tastene og kontrolleren
+		Play q; q.room(); give(q, {"boneshield", "reap", "slam"}); int n = 0;
+		for (const char* k : {"Q", "R", "F", "Gamepad_LeftShoulder", "Gamepad_LeftTrigger", "Gamepad_RightTrigger"}) { q.g.p.cool.fill(0); q.key(k); n += std::count_if(q.g.p.cool.begin(), q.g.p.cool.end(), [](double c) { return c > 0; }) == 1; q.wait(.3); }
+		expect(n == 6, "tre taster og tre knapper bruker hver sin evne");
+		q.g.enterHub(); q.g.p.cool.fill(0); q.wait(.3); expect(!q.g.cast(q.g.p, 0), "ingen evner i The Hearth");
+	}
+	{
+		// Tilfeldige blandinger av talenter, midt i kamp
+		Rng r(8); bool ok = true;
+		for (int n = 0; n < 24; n++)
+		{
+			const Cls c = static_cast<Cls>(n % 3); Play q(static_cast<u32>(n) + 1); q.g.save.cls = c; q.g.save.souls = 1 << 20;
+			for (int k = r.range(20, 400); k > 0; k--) q.g.save.learn(c, r.range(0, TalentCount - 1));
+			q.g.startRun(n % 2 + 1); q.g.useBot = true;
+			for (int i = 0; i < 14; i++) if (const Actor* a = &q.g.foes[static_cast<size_t>(q.g.spawn(static_cast<Foe>(r.range(0, 10)), q.g.p.x + r.next() * 6 - 3, q.g.p.z + r.next() * 6 - 3))]; !a) ok = false;
+			for (int i = 0; i < 1500 && q.g.mode == Mode::Play; i++)
+			{
+				if (i % 20 == 0) { q.g.botX = r.next() * 2 - 1; q.g.botZ = r.next() * 2 - 1; }
+				Input in; in.attack = i % 3 == 0; in.dash = i % 50 == 0; for (size_t s = 0; s < 3; s++) in.cast[s] = i % 30 == static_cast<int>(s) * 7;
+				q.g.tick(1 / 60., in);
+				ok &= std::isfinite(q.g.p.x) && q.g.p.hp <= q.g.p.max && (q.g.p.dash > 0 || q.g.cellAt(q.g.p.x, q.g.p.z)) && q.g.shots.size() < 400;
+			}
+		}
+		expect(ok, "tilfeldige blandinger av talenter tåler kamp");
+	}
+}
+
 // ---------------------------------------------------------------- lagring
 static void lagring()
 {
-	Save a; a.souls = 77; a.cleared = {"steps"}; a.skills = {"heart", "edge"}; a.hasGhost = true; a.ghostDepth = 2; a.ghostDoor = 1; a.stats.runs = 5; a.stats.kills["skjelett"] = 9; a.stats.deaths["Bone Archer"] = 2; a.stats.log = {"x y"};
+	Save a; a.souls = 77; a.cleared = {"steps"}; a.learn(Cls::Warrior, 0); a.hasGhost = true; a.ghostDepth = 2; a.ghostDoor = 1; a.stats.runs = 5; a.stats.kills["skjelett"] = 9; a.stats.deaths["Bone Archer"] = 2; a.stats.log = {"x y"};
 	const std::string w = a.write(); Save b; b.read(w); expect(b.write() == w, "lagret og lest er helt likt");
 	bool cr = true; { std::string win; for (const char c : w) { if (c == '\n') win += '\r'; win += c; } Save c; c.read(win); cr = c.write() == w; } expect(cr, "tåler linjeskift fra Windows");
 	{ Save o; o.read("class=2\nmute=0\nruns=4\nwins=1\nbest=5\ntime=900\nkill=12 skjelett\n"); expect(o.cls == Cls::Hunter && o.stats.runs == 4 && o.done("steps") && o.done("bell") && o.souls == 0, "en gammel lagring uten sjeler og dører leses"); }
@@ -529,13 +628,13 @@ static void lagring()
 		Save s; s.read("talent=1 warrior reap\ntalent=1 warrior slam\nslot=0 warrior slam\nslot=1 warrior reap\ntalent=1 warrior meteor\ntalent=1 monk heart\n");
 		expect(s.tree(Cls::Warrior).slots[0] == static_cast<int>(Ability::Slam) && s.tree(Cls::Warrior).slots[1] == static_cast<int>(Ability::Reap), "evnene kommer tilbake på samme taster");
 		expect(s.write().find("talent=1 warrior meteor\n") != std::string::npos && s.write().find("talent=1 monk heart\n") != std::string::npos, "talenter fra en nyere utgave blir med videre");
-		Save old; old.read("souls=5\nskill=1 heart\nskill=1 edge\nskill=1 rest\nskill=1 volley\n"); old.refundOldSkills(); expect(old.souls == 5 + 8 + 8 + 16 + 70 && old.skills.empty(), "sjelene fra det gamle treet gis tilbake");
+		Save old; old.read("souls=5\nskill=1 heart\nskill=1 edge\nskill=1 rest\nskill=1 volley\n"); Save again; again.read(old.write()); expect(old.souls == 5 + 8 + 8 + 16 + 70 && again.souls == old.souls, "sjelene fra det gamle treet gis tilbake");
 	}
 	{
 		// En eldre utgave skal ikke kaste det en nyere har lagt til
 		Save s; s.read("version=99\nsouls=5\nskill=1 heart\nskill=1 meteor\ngear=1 helmet\n");
 		const std::string o = s.write();
-		expect(o.find("version=99\n") == 0 && o.find("gear=1 helmet\n") != std::string::npos && o.find("skill=1 meteor\n") != std::string::npos && s.skills.size() == 1, "ukjente linjer fra en nyere utgave blir med videre");
+		expect(o.find("version=99\n") == 0 && o.find("gear=1 helmet\n") != std::string::npos && o.find("skill=1 meteor\n") != std::string::npos && s.souls == 13, "ukjente linjer fra en nyere utgave blir med videre");
 		Save old; old.read("class=1\nsouls=5\n"); expect(old.version == 0 && old.foreign.empty() && old.write().find("version=" + std::to_string(SaveVersion) + "\n") == 0, "en lagring uten nummer løftes til dette formatet");
 	}
 	{
@@ -650,7 +749,7 @@ static void helter()
 	expect(a == c, "gnister og risting påvirker ikke kampen");
 	{
 		// Crushing Blow skyver fiendene lenger
-		double far[2]; for (int i = 0; i < 2; i++) { Play q; q.room(); if (i) q.g.save.skills = {skillDef(static_cast<int>(Skill::Knus)).id}; Actor& f = q.g.foes[static_cast<size_t>(q.g.spawn(Foe::Skjelett, q.g.p.x + 1, q.g.p.z))]; f.st = St::Chase; f.hp = 9; q.g.hitFoe(f, q.g.p, 1, 1, 0, 4); far[i] = f.kx; }
+		double far[2]; for (int i = 0; i < 2; i++) { Play q; q.room(); if (i) q.g.save.tree(Cls::Warrior).add(Cls::Warrior, talentIndex(Cls::Warrior, "crush")); Actor& f = q.g.foes[static_cast<size_t>(q.g.spawn(Foe::Skjelett, q.g.p.x + 1, q.g.p.z))]; f.st = St::Chase; f.hp = 9; q.g.hitFoe(f, q.g.p, 1, 1, 0, 4); far[i] = f.kx; }
 		expect(std::fabs(far[1] / far[0] - 1.5) < 1e-6, "Crushing Blow skyver fiendene lenger");
 	}
 	{
@@ -744,7 +843,7 @@ int main(int c, char** v)
 {
 	const std::string only = c > 1 ? v[1] : "";
 	if (only == "bilder") { bilder(c > 2 ? v[2] : "."); return 0; }
-	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"helter", helter}, {"likt", likt}};
+	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"evner", evner}, {"helter", helter}, {"likt", likt}};
 	int ran = 0;
 	for (const auto& q : groups) if (only.empty() || only == q.first) { std::printf("-- %s\n", q.first); q.second(); ran++; }
 	if (!ran) { std::printf("Ukjent gruppe: %s\n", only.c_str()); return 2; }

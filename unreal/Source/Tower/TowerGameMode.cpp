@@ -248,6 +248,9 @@ void ATowerController::PlayerTick(float DeltaTime)
 	In.pause = Hit({EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right});
 	In.map = Hit({EKeys::Tab, EKeys::M, EKeys::Gamepad_Special_Left});
 	In.use = Hit({EKeys::E, EKeys::Enter, EKeys::Gamepad_FaceButton_Top});
+	In.cast[0] = Hit({EKeys::Q, EKeys::Gamepad_LeftShoulder});
+	In.cast[1] = Hit({EKeys::R, EKeys::Gamepad_LeftTrigger});
+	In.cast[2] = Hit({EKeys::F, EKeys::Gamepad_RightTrigger});
 	In.up = Hit({EKeys::W, EKeys::Up, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up});
 	In.down = Hit({EKeys::S, EKeys::Down, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down});
 	In.left = Hit({EKeys::A, EKeys::Left, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left});
@@ -255,7 +258,7 @@ void ATowerController::PlayerTick(float DeltaTime)
 	In.accept = Hit({EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom});
 	In.back = Hit({EKeys::Escape, EKeys::BackSpace, EKeys::Gamepad_FaceButton_Right});
 	In.click = Hit({EKeys::LeftMouseButton});
-	In.usesPad = Hit({EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right})
+	In.usesPad = Hit({EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_RightTrigger, EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right})
 		|| bPadAttack || FMath::Abs(PadX) + FMath::Abs(PadY) > 0.3;
 
 	// Musen måles i spillets egne piksler, for bildet kan stikke noen piksler utenfor vinduet.

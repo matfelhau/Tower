@@ -35,8 +35,8 @@ int main(int c, char** v)
 	dev.command(g, "god"); g.p.inv = 0; { const int hp = g.p.hp; wait(20); expect(g.p.hp < hp || g.mode == Mode::End, "skade virker igjen når udødelig er av"); }
 	dev.command(g, "door 1 1"); g.save.souls = 5;
 	expect(dev.command(g, "souls 200") && g.save.souls == 205, "gir sjeler");
-	expect(dev.command(g, "skills all") && g.save.skills.size() == static_cast<size_t>(SkillCount) && g.p.max == classDef(g.p.cls).hp + 2 && g.p.hp == g.p.max, "gir alle ferdighetene, med hjertene");
-	expect(dev.command(g, "skills none") && g.save.skills.empty() && g.p.max == classDef(g.p.cls).hp, "tar dem bort igjen");
+	expect(dev.command(g, "skills all") && g.save.tree(g.p.cls).has(TalentCount - 1) && g.p.max == classDef(g.p.cls).hp + g.save.tree(g.p.cls).stat(Stat::Hearts) && g.p.hp == g.p.max, "gir alle ferdighetene, med hjertene");
+	expect(dev.command(g, "skills none") && !g.save.tree(g.p.cls).spent(g.p.cls) && g.p.max == classDef(g.p.cls).hp, "tar dem bort igjen");
 	g.foes.clear(); expect(dev.command(g, "exit"), "åpner utgangen"); wait(.2); expect(g.open, "veien ut er åpen");
 	expect(dev.command(g, "door 1 1; souls 10; god") && dev.immortal && g.save.souls == 215, "flere kommandoer på en linje"); dev.command(g, "god");
 

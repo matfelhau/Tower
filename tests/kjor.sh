@@ -22,7 +22,7 @@ for t in "${tests[@]}"; do "${CXX:-g++}" "$out/tests_$t.o" "$out"/unreal_*.o -o 
 
 mkdir "$out/bilder"
 jobs=("core gen" "core audio" "core input $out/bilder" "dev" "forbedring")
-for g in fiender utgang sjefer dorer kontroll skjerm lagring helter likt; do jobs+=("play $g"); done
+for g in fiender utgang sjefer dorer kontroll skjerm lagring helter likt evner; do jobs+=("play $g"); done
 for d in 0 1 2; do for h in warrior wizard hunter; do jobs+=("core bot $h $d"); done; done
 
 one() {

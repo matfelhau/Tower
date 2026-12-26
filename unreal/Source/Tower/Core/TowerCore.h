@@ -55,7 +55,7 @@ constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 constexpr const char* GameVersion = "0.0.7";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
-constexpr int SaveVersion = 5;
+constexpr int SaveVersion = 6;
 
 enum class Cls { Warrior, Wizard, Hunter };
 enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Dukke };
@@ -94,12 +94,6 @@ struct DoorFloor { const char* title; Theme theme; int rule; Goal goal; int room
 struct DoorDef { const char* id; const char* name; const char* text; int grade; const char* needs; Foe boss; int loop; std::vector<DoorFloor> floors; };
 const std::vector<DoorDef>& doorDefs();
 
-/** Skill-treet: fire grener med fem ferdigheter hver, kjøpt nedenfra med sjeler. Alle helter deler treet, så grenene kan blandes fritt. */
-enum class Skill { Hjerte, Hvile, Fest, Ribbein, Siste, Egg, Rekke, Knus, Blod, Virvel, Kule, Ild, Frost, Sprett, Nova, Fot, Hender, Skygge, Kast, Salve };
-constexpr int SkillCount = 20, BranchSize = 5;
-/** icon er 9 x 9 piksler: # mørk, a hovedfarge, b lys. */
-struct SkillDef { const char* id; const char* name; const char* text; int cost; const char* icon; };
-const SkillDef& skillDef(int i);
 /** Det talentene gir. Mengdene legges sammen. Ability låser opp en evne i stedet. Nye settes inn før Count. */
 enum class Stat { Ability, Hearts, FloorHeal, Feast, LastBreath, Third, Reach, Knock, Blood, Whirl, Bolt, Burn, Frost, Bounce, Nova, Speed, Haste, DashCd, Throw, Volley, Pierce, Crit, CritDmg, Execute, Rage, Giant, Greed, Armor, Thorns, Steady, Cooldown, AbilityDmg, Echo, Storm, Contagion, Dash2, DashFar, KillDash, Leech, Soulfire, Wake, Dance, Lifesteal, Count };
 enum class Ability { Shield, Harvest, Reap, Slam, Lance, FrostNova, Step, Fan, Rain };
@@ -110,7 +104,7 @@ const AbilityDef& abilityDef(Ability a);
 struct TalentDef { const char* id; const char* name; const char* text; int cost; const char* icon; int branch; double x, y; std::array<int, 2> need; Stat stat; int amount, kind; };
 const std::vector<TalentDef>& talentDefs(Cls c);
 int talentIndex(Cls c, const std::string& id);
-/** Det en ferdighet kostet i treet fra før 0.1.0, 0 for ukjente. */
+/** Det en ferdighet kostet i treet fra før 0.1.0, 0 for ukjente. Sjelene gis tilbake når lagringen leses. */
 int oldSkillCost(const std::string& id);
 
 /** Det én helt har kjøpt, og evnene på tastene (-1 er tom). */
@@ -375,12 +369,12 @@ struct Input
 	bool attack = false, attackByMouse = false, dash = false, pause = false;
 	bool up = false, down = false, left = false, right = false, accept = false, back = false, click = false;
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
-	bool map = false, use = false; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
+	bool map = false, use = false; std::array<bool, SlotCount> cast{}; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
 enum class Mode { Menu, Records, News, Settings, Controls, Skills, Ask, Play, Pause, End };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
-struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
+struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
 	/** Formatet filen kom med, 0 fra før det fantes. Linjer denne utgaven ikke kjenner, tas vare på og skrives tilbake, så en nyere utgave ikke mister noe. */
 	int version = SaveVersion; std::vector<std::string> foreign;
 	/** Ett tre per helt, felles sjeler. */
@@ -389,12 +383,10 @@ struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghos
 	const Talents& tree(Cls c) const { return trees[static_cast<size_t>(c)]; }
 	bool learn(Cls c, int i);
 	void forget(Cls c);
-	/** Sjelene brukt i treet fra før 0.1.0 gis tilbake. */
-	void refundOldSkills();
 	std::string write() const; void read(const std::string& s); };
 
 /** Styringen til en helt spilleren ikke styrer selv: retning, slag og sikte. dash gjelder ett trykk. */
-struct Control { double x = 0, z = 0, dir = 0; bool attack = false, dash = false, aims = false; };
+struct Control { double x = 0, z = 0, dir = 0; bool attack = false, dash = false, aims = false; int cast = -1; };
 struct Player
 {
 	/** Plassen i trinnet før, for myk bevegelse mellom trinnene. */ double ox = 0, oy = 0, oz = 0;
@@ -405,11 +397,15 @@ struct Player
 	double face = Tau / 8, dur = .32, vx = 0, vz = 0, stride = 0, want = 0, wantDash = 0; bool land = false, heavy = false, blink = false;
 	/** Hvor langt våpenet er trukket, fra 0 (hylstret) til 1. chain er sant når angrepet følger rett etter det forrige, og keep når det kommer et til. */
 	double drawn = 1; bool chain = false, keep = false;
+	/** Evnene: ventetid for hver, beinskjoldet, og pilregnet med stedet det faller. */
+	std::array<double, AbilityCount> cool{}; double shieldT = 0, rainT = 0, rainX = 0, rainZ = 0; int shield = 0;
+	/** second er ventetiden på det andre av to dash, dance tiden etter et dash, og resten teller treff mot neste hjerte. */
+	double second = 0, dance = 0; int crits = 0, strikes = 0;
 };
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false, met = false;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; }; // kind 0 bein, 1 kule, 2 pil
@@ -539,9 +535,19 @@ private:
 	void leave(int door);
 	bool atDoor(const Doorway& d) const;
 	void blast(Player& h, double r, int dmg);
+	void heal(Player& h, int n);
+	/** Evnen på en av tastene. Sann hvis den ble brukt. */
+	bool cast(Player& h, int slot);
+	void rain(Player& h, double dt);
+	double coolOf(const Player& h, Ability a) const { return abilityDef(a).cool * (1 - std::min(60, stat(h, Stat::Cooldown)) / 100.); }
+	/** Fiender innenfor r, og foran helten hvis half er mindre enn Pi. */
+	std::vector<size_t> around(const Player& h, double r, double half = 9) const;
 	void extras(Player& h, bool third);
-	bool skill(Skill s) const { return save.has(s); }
-	double reach() const { return skill(Skill::Rekke) ? 1.2 : 1; }
+	int stat(const Player& h, Stat s) const { return save.tree(h.cls).stat(s); }
+	bool skill(const Player& h, Stat s) const { return stat(h, s) > 0; }
+	bool chance(int percent) { return percent > 0 && rand() * 100 < percent; }
+	double reach(const Player& h) const { return 1 + stat(h, Stat::Reach) / 100.; }
+	double dashCool(const Player& h) const { return DashCool * (1 - std::min(60, stat(h, Stat::DashCd)) / 100.); }
 	void learn(int i);
 	void volumes() { audio.setVolume(save.volume, save.music, save.effects, save.ambience); }
 	void enter();
@@ -574,6 +580,8 @@ private:
 	void hud();
 	void records();
 	void skillTree();
+	void abilities();
+	void icon(int x, int y, const char* s, int scale, u32 main, bool lit_);
 	void slide(int id, double v);
 	void again();
 };

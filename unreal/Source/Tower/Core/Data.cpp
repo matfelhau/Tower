@@ -83,33 +83,7 @@ const std::vector<DoorDef>& doorDefs()
 
 const BranchDef& branchDef(int i)
 {
-	static const BranchDef D[] = {{"Vigor", "Live longer", hexColor("#e0483a")}, {"Wrath", "Hit harder", hexColor("#f0a83c")}, {"Spirit", "Borrow magic", hexColor("#58c8f0")}, {"Shadow", "Move and throw", hexColor("#94c850")}};
-	return D[i];
-}
-
-const SkillDef& skillDef(int i)
-{
-	static const SkillDef D[] = {
-		{"heart", "Strong Heart", "One more heart.", 8, ".##...##.#ab#.#aa##baaaaaa##aaaaaaa#.#aaaaa#...#aaa#.....#a#.......#............."},
-		{"rest", "Deep Rest", "Heal two more hearts between floors.", 16, "...###.....#bb#....#bb#....#ab#.....#ab#.....#aab#..#..#aabbb#...#aaa#.....###..."},
-		{"feast", "Soul Feast", "Souls heal you more often: every sixth instead of every ninth.", 28, "....#.......#a#......#aa#...#.#aaa#.#a#aabaa##aaabbba##aabbbba#.#abbba#...#####.."},
-		{"ribs", "Iron Ribs", "One more heart.", 45, "....#.....##b#b##.#aa#b#aa#.##b#b##.#aa#b#aa#.##b#b##..#a#b#a#...##b##......#...."},
-		{"last", "Last Breath", "Once per run, a killing blow leaves you with one heart and throws enemies back.", 70, "..#####...#bbbbb#.#b##b##b##b##b##b##bbb#bbb#.#bbbbb#...#b#b#....#a#a#.....#.#..."},
-		{"edge", "Honed Edge", "Every third attack deals one more damage.", 8, "......###.....#bb#....#bb#....#bb#..#.#bb#...#a#b#.....#a#.....#a#a#....##.#....."},
-		{"reach", "Long Reach", "Your swings and shots reach a fifth further.", 16, "........#####...#b#bbb#.#b##aa#b#b#..#a#bb#....#bbb#...#bbbb#..#aaa###..###......"},
-		{"crush", "Crushing Blow", "Hits push enemies further and stun them longer.", 28, ".######..#bbaaaa#.#baaaaa#.#aaaaaa#..##aa##....#ba#.....#ba#.....#ba#......##...."},
-		{"blood", "Blood Price", "Every twelfth kill gives back a heart.", 45, "....#.......#b#......#b#.....#baa#...#baaaa#..#baaaa#.#aaaaaaa#.#aaaaa#...#####.."},
-		{"circle", "Reaper's Circle", "Every third attack also strikes everything around you.", 70, "..#####...#abbba#.#ab###ba##b#...#b##b#.#.#b##b#...#b##ab###ba#.#abbba#...#####.."},
-		{"bolt", "Soul Bolt", "Every third attack also casts a bolt that explodes. Any hero can use it.", 8, ".....###.....#aab#.#.#abbb#..#aabbb#.#.#abba##...#aa#....#.##....#..............."},
-		{"fire", "Grave Fire", "Your hits set enemies on fire. The fire hurts them a little later.", 16, "....#.......#a#......#aa#...#.#aaa#.#a#aabaa##aaabbaa##aabbbba#.#abbba#...#####.."},
-		{"frost", "Cold Hands", "Enemies you hit are slower for two seconds.", 28, "....b.....b..a..b...b.a.b.....bab...baaabaaab...bab.....b.a.b...b..a..b.....b...."},
-		{"ricochet", "Restless Bolts", "Your bolts and arrows bounce once off walls, and explosions are wider.", 45, "#........#b......b#.b....b.#..b..b..#...bb...#..a..a..#.a....###a.....###........"},
-		{"burst", "Soul Burst", "Your dash ends in a blast that hurts everything close.", 70, "b...a...b.b..a..b...b.a.b.....#b#...aaabbbaaa...#b#.....b.a.b...b..a..b.b...a...b"},
-		{"foot", "Light Foot", "Move a little faster.", 8, "..####.....#ab#.....#ab#.....#ab#.....#aab##..#aaaabb#.#aaaaaa#.#######.........."},
-		{"hands", "Quick Hands", "Attack faster.", 16, "....#......##b##...#b#b#b#..#a#a#a##.#a#a#a#a#a#aaaaa##aaaaaa#..#aaaa#....####..."},
-		{"fleet", "Fleeting Shadow", "Your dash is ready much sooner.", 28, "#..#..#..b#.b#.b#.ab#ab#ab#.ab#ab#ab..ab#ab#a.ab#ab#abab#ab#ab#b#.b#.b#.#..#..#.."},
-		{"throw", "Thrown Blade", "Every third attack also throws a blade that flies through one enemy.", 45, ".......##......#b#.....#b#.....#b#...#.#b#....#a#b#.....#a#.....#a#a#...#a#.##..."},
-		{"volley", "Volley", "Thrown Blade throws three blades instead of one.", 70, "#b#.....##b#...#b#.#b#.#b#...#b#b#..#bb###bb#..#b#b#...#b#.#b#.#b#...#b##b#.....#"}};
+	static const BranchDef D[] = {{"Vigor", "Live longer", hexColor("#e0483a")}, {"Wrath", "Hit harder", hexColor("#f0a83c")}, {"Spirit", "Fire, cold and abilities", hexColor("#58c8f0")}, {"Shadow", "Move and throw", hexColor("#94c850")}};
 	return D[i];
 }
 }

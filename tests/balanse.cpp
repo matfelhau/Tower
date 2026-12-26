@@ -85,7 +85,7 @@ int main(int c, char** v)
 	for (int n = 0; n < runs; n++)
 	{
 		g.save = Save(); g.save.cls = hero == "wizard" ? Cls::Wizard : hero == "hunter" ? Cls::Hunter : Cls::Warrior;
-		if (skills == "alle") for (int i = 0; i < SkillCount; i++) g.save.skills.push_back(skillDef(i).id);
+		if (skills == "alle") for (int i = 0; i < TalentCount; i++) g.save.tree(g.save.cls).add(g.save.cls, i);
 		g.rng = Rng(static_cast<u32>(n) * 7919u + 1); // samme runder i alle utgaver så lenge spillet trekker likt
 		g.startRun(door);
 		Bot b{g, Rng(static_cast<u32>(n) + 5), {}};
