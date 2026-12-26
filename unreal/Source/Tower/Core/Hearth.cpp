@@ -7,7 +7,7 @@ namespace
 {
 const u32 Text = hexColor("#f3e6c8"), Dim = hexColor("#a4937f"), Gold = hexColor("#ffd36a"), Bright = hexColor("#fff3d2"), Line = hexColor("#0b0610");
 const u32 Edge = hexColor("#c08a3c"), Rust = hexColor("#7c4c26"), Shut = hexColor("#d8503c"), Panel = hexColor("#150f18");
-const char* const RoomName[] = {"The Hearth", "The Altar Room", "The Training Room", "The Vault"};
+const char* const RoomName[] = {"The Hearth", "The Altar Room", "The Training Room", "The Vault", "The Forge"};
 }
 
 /** Alt som kan brukes i The Hearth, og spakene i The Endless Cells, med figuren som vises og hvor nær man må stå. */
@@ -38,9 +38,12 @@ std::vector<Game::Thing> Game::things() const
 	}
 	for (const Fixture& f : F.fixtures)
 	{
-		if (f.cell != F.altar && f.cell != F.stone && f.cell != F.desk) continue;
+		if (f.cell != F.altar && f.cell != F.stone && f.cell != F.desk && f.cell != F.anvil && f.cell != F.runes) continue;
+		if (std::string(f.prop) == "jernplate") continue; // platen under ambolten
 		const Cell& c = F.cells[static_cast<size_t>(f.cell)]; const bool altar = f.cell == F.altar;
 		if (f.cell == F.desk) { l.push_back({Thing::Vault, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, 2.1, "The Vault", "Dress your heroes", ""}); continue; }
+		if (f.cell == F.anvil) { l.push_back({Thing::Forge, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, 2.1, "The Forge", "Sell and upgrade", ""}); continue; }
+		if (f.cell == F.runes) { l.push_back({Thing::Runes, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, 1.9, "The Rune Table", save.gear.turn.id ? "Choose your enchantment" : "Enchant your gear", ""}); continue; }
 		l.push_back({altar ? Thing::Altar : Thing::Stone, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, altar ? 2.1 : 1.9, altar ? "The Altar of Souls" : "The Stone of Deeds", altar ? "Open talents" : "Read your deeds", ""});
 	}
 	return l;
@@ -77,6 +80,7 @@ void Game::hub()
 		}
 		else if (a.kind == Thing::Altar) openWindow(Mode::Skills);
 		else if (a.kind == Thing::Vault) { openWindow(Mode::Character); vault = true; looked = save.cls; }
+		else if (a.kind == Thing::Forge || a.kind == Thing::Runes) { openWindow(Mode::Forge); openForge(a.kind == Thing::Runes ? 2 : 0); }
 		else openWindow(Mode::Records);
 	}
 	const Cell* here = cellAt(p.x, p.z);
@@ -84,7 +88,7 @@ void Game::hub()
 	training = room == 2;
 	if (room < 0) return;
 	const size_t r = static_cast<size_t>(room);
-	if (room != lastRoom && lastRoom != -9 && t - roomT[r] > 10) { static const char* const Under[] = {"Safe", "Spend your souls", "Weapons drawn", "All your gear"}; say(RoomName[r], Under[r]); cardT = 1.6; }
+	if (room != lastRoom && lastRoom != -9 && t - roomT[r] > 10) { static const char* const Under[] = {"Safe", "Spend your souls", "Weapons drawn", "All your gear", "Sell, upgrade and enchant"}; say(RoomName[r], Under[r]); cardT = 1.6; }
 	roomT[r] = t; lastRoom = room;
 }
 
@@ -110,7 +114,7 @@ int Game::keycap(int x, int y, const std::string& s, bool show)
 std::pair<std::string, std::string> Game::roomLabel() const
 {
 	if (lastRoom < 0) return {};
-	const std::string under = lastRoom == 1 ? std::to_string(save.souls) + (save.souls == 1 ? " soul" : " souls") : lastRoom == 2 ? "Practice" : lastRoom == 3 ? std::to_string(save.gear.items.size()) + (save.gear.items.size() == 1 ? " piece" : " pieces") : "Safe";
+	const std::string under = lastRoom == 1 ? std::to_string(save.souls) + (save.souls == 1 ? " soul" : " souls") : lastRoom == 2 ? "Practice" : lastRoom == 3 ? std::to_string(save.gear.items.size()) + (save.gear.items.size() == 1 ? " piece" : " pieces") : lastRoom == 4 ? std::to_string(save.gold) + " gold" : "Safe";
 	return {RoomName[lastRoom], under};
 }
 

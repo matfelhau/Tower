@@ -712,8 +712,10 @@ Floor buildHub(int pieces, bool legend)
 	room(14, 0, 4, 7);   // sjelealteret
 	room(0, 14, 4, 7);   // øvingsrommet
 	room(28, 0, 4, 8);   // The Vault, innenfor sjelealteret
+	room(14, 14, 4, 8);  // The Forge, mellom sjelealteret og øvingsrommet
 	for (int s = 6; s <= 9; s++) for (int o = -1; o <= 1; o++) { put(s, o, -1); put(o, s, -1); put(14 + s, o, -1); }
 	for (int o = -1; o <= 1; o++) put(19, o, -1);
+	for (int s = 4; s <= 9; s++) for (int o = -1; o <= 1; o++) { put(14 + o, s, -1); put(s, 14 + o, -1); }
 	auto fix = [&](const char* n, int x, int z, bool solid = true, double ox = 0, double oz = 0) { F.fixtures.push_back({n, cell(x, z), ox, oz}); Cell& c = F.cells[static_cast<size_t>(cell(x, z))]; c.solid = c.bare = solid; return cell(x, z); };
 	F.start = cell(3, 3); F.gate = F.start; F.need = 1 << 20;
 	F.posts = {cell(4, 1), cell(1, 4)};
@@ -732,6 +734,9 @@ Floor buildHub(int pieces, bool legend)
 	fix(half ? "vaapen1X" : "vaapen0X", 24, 3, false, -.46, 0); fix("teppe", 28, 1, false, 0, .35); fix(half ? "kiste1Z" : "kiste0Z", 32, -3); fix(all ? "kiste1Z" : "kiste0Z", 31, 3);
 	F.desk = fix("diskZ", 28, 0, true, 0, -.35);
 	fix(legend ? "trofe1" : "trofe0", 31, -1); fix(half ? "rustning1" : "rustning0", 32, 1); fix(all ? "rustning1" : "rustning0", 28, 4); fix("kapell_s1", 25, 2);
+	fix("esseZ", 11, 10, true, -.1, .1); fix("belg", 12, 10, true, .15, .1); fix("verktoyZ", 17, 10, false, 0, -.46); fix("vaapen1X", 10, 17, false, -.46, 0); fix("jernplate", 12, 13, false, 0, 0);
+	F.anvil = fix("amboltZ", 12, 13); fix("barrer", 10, 12, true, -.1, 0); fix("kar", 17, 11); fix("slipesteinZ", 10, 17, true, .2, .1);
+	F.runes = fix("runebord", 16, 15);
 	fix("krypt_d2", 3, 16, false); fix("krypt_d2", -3, 16, false);
 	Rng r(11);
 	raiseWalls(F, r);

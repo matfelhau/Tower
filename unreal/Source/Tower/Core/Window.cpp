@@ -127,11 +127,13 @@ void Game::steer()
 		if (in_.open[i]) { const Mode m = tabs()[i].mode; if (m == mode) shutWindow(); else openWindow(m); return; }
 	if (in_.tabLeft != in_.tabRight)
 	{
+		if (mode == Mode::Forge) { openForge((forgeTab + (in_.tabRight ? 1 : 2)) % 3); return; }
 		int i = static_cast<int>(mode) - static_cast<int>(Mode::Character);
 		do i = (i + (in_.tabRight ? 1 : TabCount - 1)) % TabCount; while (!tabFits(tabs()[static_cast<size_t>(i)].mode));
 		openWindow(tabs()[static_cast<size_t>(i)].mode);
 		return;
 	}
+	if (mode == Mode::Forge && save.gear.turn.id && forgeTab == 2) for (int i = 0; i < 3; i++) if (in_.digit[static_cast<size_t>(i)]) { press(ForgeOffer + i); return; }
 	if (in_.zoom && mode == Mode::Skills) { press(Zoom); return; }
 	const int mx = mouseAtX(), my = mouseAtY();
 	if (!in_.attackByMouse) { drag = 0; grab = false; }
@@ -178,7 +180,7 @@ void Game::steer()
 			const double d = a + c * 1.2;
 			if (a > 4 && d < bd) { bd = d; best = &b; }
 		}
-		if (best) { pick = best->id; if (pick >= FirstSkill) node = pick - FirstSkill; else if (pick < 0) pickPiece(pick); else if (pick >= FirstLeaf) leaf[static_cast<size_t>(page[2])] = pick - FirstLeaf; audio.play(Sfx::Click); }
+		if (best) { pick = best->id; if (pick >= FirstSkill) node = pick - FirstSkill; else if (pick <= ForgeLast) forgePick(pick); else if (pick < 0) pickPiece(pick); else if (pick >= FirstLeaf) leaf[static_cast<size_t>(page[2])] = pick - FirstLeaf; audio.play(Sfx::Click); }
 		return;
 	}
 	if (in_.accept) press(pick);
@@ -197,7 +199,8 @@ void Game::window()
 	U.rect(x, y, w, top_, Well); U.rect(x, y + top_, w, 1, Rust);
 	for (const int a : {x - 4, x + w - 3}) for (const int b : {y - 4, y + h - 3}) { U.rect(a - 1, b - 1, 9, 9, Line); U.rect(a, b, 7, 7, Edge); U.rect(a + 2, b + 2, 3, 3, Line); }
 	int tx = x + (small ? 8 : 10);
-	for (int i = 0; i < TabCount; i++)
+	if (mode == Mode::Forge) forgeHead(x, y, w, top_);
+	else for (int i = 0; i < TabCount; i++)
 	{
 		const Tab& t_ = tabs()[static_cast<size_t>(i)];
 		if (!tabFits(t_.mode)) continue;
@@ -210,7 +213,7 @@ void Game::window()
 	}
 	const bool out = hit(Shut, x + w - top_, y, top_, top_, "Close");
 	for (int i = 0; i < 9; i++) for (const int q : {i, 8 - i}) U.rect(x + w - top_ / 2 - 5 + i, y + top_ / 2 - 4 + q, 2, 1, out ? Gold : Dim);
-	if (padUsed) { right(x + w - top_ - 10, y + (small ? 10 : 13), "LB  RB", Faint); }
+	if (padUsed && mode != Mode::Forge) { right(x + w - top_ - 10, y + (small ? 10 : 13), "LB  RB", Faint); }
 	const size_t first = buttons.size();
 	switch (mode)
 	{
@@ -219,6 +222,7 @@ void Game::window()
 	case Mode::Journal: journal(); break;
 	case Mode::Map: mapTab(); break;
 	case Mode::Records: records(); break;
+	case Mode::Forge: forge(); break;
 	default: settings(); break;
 	}
 	U.clip();

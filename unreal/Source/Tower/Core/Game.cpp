@@ -139,7 +139,7 @@ bool Game::wallAt(double x, double z)
 void Game::loadFloor(const FloorSpec& spec, bool realRun)
 {
 	foes.clear(); shots.clear(); souls.clear(); pots.clear(); rings.clear(); bits.clear(); fx.clear(); spells.clear(); candles.clear();
-	laterT = 0; hits.clear(); floorNo++; drops.clear(); atDrop = -1; luck = Rng(spec.seed ^ 0x6ea2u); if (spec.hub) gains.clear();
+	laterT = 0; hits.clear(); floorNo++; drops.clear(); atDrop = -1; luck = Rng(spec.seed ^ 0x6ea2u); if (spec.hub) { gains.clear(); purse = Purse(); }
 	clearEchoes();
 	for (Player& h : party) h.rainT = h.shieldT = h.shield = 0; // evner blir igjen i etasjen de ble brukt
 	while (heroes > 1 && party[static_cast<size_t>(heroes - 1)].guest) party[static_cast<size_t>(--heroes)] = Player(); // fangene går sin egen vei
@@ -463,7 +463,7 @@ void Game::dropped(Actor& f)
 		run.souls += grand(f) ? 25 : 12;
 	}
 	else if (f.horde) thinned(f);
-	if (master) take(rollItem(luck, run.cls, tier(), Rarity::Rare)); // etasjen er snart slutt, så helten får den med en gang
+	if (master) { take(rollItem(luck, run.cls, tier(), Rarity::Rare)); earn(20 + 10 * std::min(tier(), 8), 2); } // etasjen er snart slutt, så helten får den med en gang
 	else if (!f.horde && F.spec.goal != Goal::Boss && f.type != Foe::Minne && luck.next() < (f.elite || f.type == Foe::Vokter ? .15 : .05) * scarce()) drop(c.i, c.j);
 	if (!master && !f.horde && f.type != Foe::Minne && f.type != Foe::Vokter) { const double a = rand(), b = rand(); for (int i = 0; i < (f.elite ? 3 : 1); i++) souls.push_back({c.i + (a - .5) * .3 + i * .25, c.j + (b - .5) * .3, -i * .12, false, false}); }
 }
@@ -607,6 +607,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 	kick(.05, 0);
 	if (!mine) return;
 	tally("broken");
+	if (q.kind > 2) { Rng own(F.spec.seed + static_cast<u32>(rnd(q.x * 97) * 389 + rnd(q.z * 97))); const int g = 3 + 2 * std::min(tier(), 8) + own.range(0, 4); earn(q.glow ? g * 3 : g, q.glow || own.next() < .5 ? 1 : 0); } // egne tall, så det ikke endrer hva slags gear som faller
 	if (q.kind > 2 && (q.glow || luck.next() < .7 * scarce())) drop(q.x, q.z);
 	// En kiste har alltid noe i seg
 	if (!run.lab && (q.kind > 2 || rand() < .22)) for (int i = 0; i < q.loot; i++) souls.push_back({q.x + (i ? spark() - .5 : 0), q.z + (i ? spark() * .8 : 0), -i * .05, false, false, true});
@@ -1318,6 +1319,7 @@ void Game::enter()
 
 void Game::startRun(int door)
 {
+	save.gear.sold.clear(); basket.clear();
 	begin(runFor(door, static_cast<u32>(rand() * 1e9)));
 }
 
