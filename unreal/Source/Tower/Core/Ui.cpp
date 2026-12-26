@@ -46,6 +46,13 @@ std::string Save::write() const
 	std::ostringstream o;
 	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls + pending << "\n";
 	for (const std::string& d : skills) o << "skill=1 " << d << "\n";
+	for (int c = 0; c < 3; c++)
+	{
+		const Talents& T = trees[static_cast<size_t>(c)];
+		const std::string who = classDef(static_cast<Cls>(c)).id;
+		for (int i = 0; i < TalentCount; i++) if (T.has(i)) o << "talent=1 " << who << " " << talentDefs(static_cast<Cls>(c))[static_cast<size_t>(i)].id << "\n";
+		for (int i = 0; i < SlotCount; i++) if (T.slots[static_cast<size_t>(i)] >= 0) o << "slot=" << i << " " << who << " " << abilityDef(static_cast<Ability>(T.slots[static_cast<size_t>(i)])).talent << "\n";
+	}
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
 	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
 	if (hasGhost) o << "ghost=" << ghostDepth << " " << static_cast<int>(ghostCls) << "\n";
@@ -86,6 +93,28 @@ void Save::read(const std::string& s)
 		{
 			bool known = false;
 			for (int i = 0; i < SkillCount; i++) if (rest == skillDef(i).id) { known = true; if (!has(static_cast<Skill>(i))) skills.push_back(rest); }
+			if (!known) foreign.push_back(l);
+		}
+		else if (k == "talent" || k == "slot")
+		{
+			std::istringstream w(rest); std::string who, id; w >> who >> id;
+			bool known = false;
+			for (int c = 0; c < 3; c++)
+			{
+				const Cls hero = static_cast<Cls>(c);
+				const int i = who == classDef(hero).id ? talentIndex(hero, id) : -1;
+				if (i < 0) continue;
+				Talents& T = tree(hero);
+				const TalentDef& d = talentDefs(hero)[static_cast<size_t>(i)];
+				if (k == "talent") { known = true; T.add(hero, i); }
+				else if (n >= 0 && n < SlotCount && T.has(i) && d.stat == Stat::Ability)
+				{
+					// Talentene står først i filen, så evnen har alt fått en plass. Den flyttes hit
+					known = true;
+					for (int& has_ : T.slots) if (has_ == d.amount) has_ = T.slots[static_cast<size_t>(n)];
+					T.slots[static_cast<size_t>(n)] = d.amount;
+				}
+			}
 			if (!known) foreign.push_back(l);
 		}
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 3); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }

@@ -494,6 +494,44 @@ static void lagring()
 		Save old; old.read("class=2\nkill=12 skjelett\ncount=7 arrows\n"); expect(old.stats.kills["skjelett"] == 12 && n(old, "arrows") == 7 && n(old, "first.foe.skjelett") == 0, "en eldre lagring viser 0 for det nye");
 	}
 	{
+		// Ett tre per helt: alt kan nås, og hver helt har tre egne evner
+		std::set<int> given; bool reach = true, icons = true, ids = true, slots = true;
+		for (const Cls c : {Cls::Warrior, Cls::Wizard, Cls::Hunter})
+		{
+			const std::vector<TalentDef>& D = talentDefs(c); std::set<std::string> seen; int abilities = 0;
+			ids &= D.size() == static_cast<size_t>(TalentCount);
+			for (const TalentDef& d : D) { ids &= seen.insert(d.id).second && d.cost > 0; icons &= std::string(d.icon).size() == 81; if (d.stat == Stat::Ability) { abilities++; given.insert(d.amount); slots &= std::string(abilityDef(static_cast<Ability>(d.amount)).talent) == d.id; } }
+			slots &= abilities == 3;
+			Save s; s.souls = 100000; for (int round = 0; round < TalentCount; round++) for (int i = 0; i < TalentCount; i++) s.learn(c, i);
+			for (int i = 0; i < TalentCount; i++) reach &= s.tree(c).has(i);
+			for (const int q : s.tree(c).slots) slots &= q >= 0;
+		}
+		expect(reach, "alle talenter kan nås"); expect(ids, "hvert talent har egen id og en pris"); expect(icons, "ikonene er 9 x 9");
+		expect(slots && given.size() == static_cast<size_t>(AbilityCount), "hver helt har tre egne evner, og alle evnene er i bruk");
+
+		// Tilfeldige kjøp for alle heltene: sjelene er felles og går aldri tapt
+		Rng q(4); bool sums = true, apart = true, kept = true;
+		for (int n = 0; n < 200; n++)
+		{
+			Save s; s.souls = 900; const int all = 900;
+			for (int k = 0; k < 60; k++)
+			{
+				const Cls c = static_cast<Cls>(q.range(0, 2)); const int i = q.range(0, TalentCount - 1), was = s.souls; const bool can = s.tree(c).ready(c, i) && was >= talentDefs(c)[static_cast<size_t>(i)].cost; const auto others = s.trees;
+				sums &= s.learn(c, i) == can && s.souls >= 0 && (can || s.souls == was);
+				for (int o = 0; o < 3; o++) if (o != static_cast<int>(c)) apart &= others[static_cast<size_t>(o)].spent(static_cast<Cls>(o)) == s.trees[static_cast<size_t>(o)].spent(static_cast<Cls>(o));
+			}
+			int used = 0; for (int o = 0; o < 3; o++) used += s.trees[static_cast<size_t>(o)].spent(static_cast<Cls>(o));
+			sums &= s.souls + used == all;
+			Save b; b.read(s.write()); kept &= b.write() == s.write() && b.trees[0].slots == s.trees[0].slots && b.trees[2].stat(Stat::Crit) == s.trees[2].stat(Stat::Crit);
+			for (int o = 0; o < 3; o++) s.forget(static_cast<Cls>(o)); sums &= s.souls == all;
+		}
+		expect(sums, "sjelene stemmer etter hvert kjøp, og glemte talenter gir alt tilbake"); expect(apart, "et kjøp endrer bare treet til den ene helten"); expect(kept, "trærne og tastene overlever omstart");
+		Save s; s.read("talent=1 warrior reap\ntalent=1 warrior slam\nslot=0 warrior slam\nslot=1 warrior reap\ntalent=1 warrior meteor\ntalent=1 monk heart\n");
+		expect(s.tree(Cls::Warrior).slots[0] == static_cast<int>(Ability::Slam) && s.tree(Cls::Warrior).slots[1] == static_cast<int>(Ability::Reap), "evnene kommer tilbake på samme taster");
+		expect(s.write().find("talent=1 warrior meteor\n") != std::string::npos && s.write().find("talent=1 monk heart\n") != std::string::npos, "talenter fra en nyere utgave blir med videre");
+		Save old; old.read("souls=5\nskill=1 heart\nskill=1 edge\nskill=1 rest\nskill=1 volley\n"); old.refundOldSkills(); expect(old.souls == 5 + 8 + 8 + 16 + 70 && old.skills.empty(), "sjelene fra det gamle treet gis tilbake");
+	}
+	{
 		// En eldre utgave skal ikke kaste det en nyere har lagt til
 		Save s; s.read("version=99\nsouls=5\nskill=1 heart\nskill=1 meteor\ngear=1 helmet\n");
 		const std::string o = s.write();

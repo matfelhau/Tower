@@ -100,6 +100,33 @@ constexpr int SkillCount = 20, BranchSize = 5;
 /** icon er 9 x 9 piksler: # mørk, a hovedfarge, b lys. */
 struct SkillDef { const char* id; const char* name; const char* text; int cost; const char* icon; };
 const SkillDef& skillDef(int i);
+/** Det talentene gir. Mengdene legges sammen. Ability låser opp en evne i stedet. Nye settes inn før Count. */
+enum class Stat { Ability, Hearts, FloorHeal, Feast, LastBreath, Third, Reach, Knock, Blood, Whirl, Bolt, Burn, Frost, Bounce, Nova, Speed, Haste, DashCd, Throw, Volley, Pierce, Crit, CritDmg, Execute, Rage, Giant, Greed, Armor, Thorns, Steady, Cooldown, AbilityDmg, Echo, Storm, Contagion, Dash2, DashFar, KillDash, Leech, Soulfire, Wake, Dance, Lifesteal, Count };
+enum class Ability { Shield, Harvest, Reap, Slam, Lance, FrostNova, Step, Fan, Rain };
+constexpr int AbilityCount = 9, SlotCount = 3, TalentCount = 64;
+struct AbilityDef { const char* talent; double cool; };
+const AbilityDef& abilityDef(Ability a);
+/** x, y er plassen i treet. kind: 0 liten, 1 viktig, 2 evne, 3 nøkkel. */
+struct TalentDef { const char* id; const char* name; const char* text; int cost; const char* icon; int branch; double x, y; std::array<int, 2> need; Stat stat; int amount, kind; };
+const std::vector<TalentDef>& talentDefs(Cls c);
+int talentIndex(Cls c, const std::string& id);
+/** Det en ferdighet kostet i treet fra før 0.1.0, 0 for ukjente. */
+int oldSkillCost(const std::string& id);
+
+/** Det én helt har kjøpt, og evnene på tastene (-1 er tom). */
+struct Talents
+{
+	std::array<int, SlotCount> slots{{-1, -1, -1}};
+	bool has(int i) const { return owned[static_cast<size_t>(i)]; }
+	int stat(Stat s) const { return sum[static_cast<size_t>(s)]; }
+	/** Kan kjøpes hvis sjelene strekker til. */
+	bool ready(Cls c, int i) const;
+	bool add(Cls c, int i);
+	int spent(Cls c) const;
+
+private:
+	std::array<bool, TalentCount> owned{}; std::array<int, static_cast<size_t>(Stat::Count)> sum{};
+};
 struct BranchDef { const char* name; const char* text; u32 color; };
 const BranchDef& branchDef(int i);
 const char* goalText(Goal g);
@@ -356,6 +383,14 @@ struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::
 struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
 	/** Formatet filen kom med, 0 fra før det fantes. Linjer denne utgaven ikke kjenner, tas vare på og skrives tilbake, så en nyere utgave ikke mister noe. */
 	int version = SaveVersion; std::vector<std::string> foreign;
+	/** Ett tre per helt, felles sjeler. */
+	std::array<Talents, 3> trees;
+	Talents& tree(Cls c) { return trees[static_cast<size_t>(c)]; }
+	const Talents& tree(Cls c) const { return trees[static_cast<size_t>(c)]; }
+	bool learn(Cls c, int i);
+	void forget(Cls c);
+	/** Sjelene brukt i treet fra før 0.1.0 gis tilbake. */
+	void refundOldSkills();
 	std::string write() const; void read(const std::string& s); };
 
 /** Styringen til en helt spilleren ikke styrer selv: retning, slag og sikte. dash gjelder ett trykk. */
