@@ -5,6 +5,7 @@ music_floor    Etasjene: et dypt teppe som skifter langsomt. Går i ring.
 music_tension  Legges oppå teppet når fiender er våkne: dempede slag og korte celloer. Samme ring, delt i to.
 music_phrase   Korte, ensomme fraser som spillet spiller i tilfeldig rekkefølge med stillhet imellom, så to etasjer aldri høres like ut.
 music_boss     Sjefen: jagende celloer, pauker og mørkt messing. Går i ring.
+music_cells    The Endless Cells: skritt som aldri kommer frem, og en fagott som synger for seg selv. Like lang som etasjene, så kamplaget passer til begge.
 music_stair    The Endless Stair: fire lag som går i takt. Det første ligger alltid der, og de andre kommer inn når man klatrer."""
 import functools, glob, json, re
 from dsp import *
@@ -85,6 +86,20 @@ def floor():
     for at, g in ((14., -14), (46., -16)): T.add('bassdrum', 60, at, 3, g, 0, bright=300)
     T.add('timpaniRoll', 'D2', 29, 3, -25, -.4, bright=500, up=1.2, down=1.4)
     return T.ring(4.5, .8, -31)
+def cells():
+    """24 takter i 90 slag, altså FLOOR sekunder."""
+    b = 60 / 90; bar = 4 * b; T = Track(FLOOR); r = np.random.default_rng(31)
+    roots = ['D2'] * 4 + ['Eb2'] * 2 + ['D2'] * 2 + ['G2'] * 2 + ['Eb2'] * 2 + ['D2'] * 4 + ['Bb1'] * 2 + ['Eb2'] * 2 + ['A1'] * 2 + ['D2'] * 2
+    for i, root in enumerate(roots):
+        t = i * bar; n = midi(root); m = n + 12 if n < 36 else n
+        for q, up in enumerate((0, 7, 0, 6 if i % 4 == 3 else 7)):
+            if i % 8 == 7 and q > 1: continue
+            T.add('celliPizz', m + up, t + q * b + r.uniform(0, .02), .8, -10 - (q % 2) * 3 + r.uniform(-1, 1), .25 - .5 * (q % 2), bright=1300, down=.5)
+        if i % 2 == 0: T.pad('basses', root, t - .5, 2 * bar + 1, -14, .1, bright=420)
+        if i % 4 == 2: T.add('timpani', 38, t + 2.5 * b, 1.5, -20, -.4, bright=420); T.add('timpani', 38, t + 3 * b, 1.5, -17, -.4, bright=420)
+    for t, n, d in ((4, 'Bb3 Eb4', 4), (8, 'Bb3 D4', 4), (14, 'F3 D4', 4), (18, 'G3 Bb3', 2), (20, 'E3 C#4', 3)): T.pad('violas', n, t * bar, d * bar, -20, -.35, bright=1200)
+    T.line('bassoon', '-:16 A3:6 Bb3:2 G3:5 F3:1 D3:2 -:8 D4:5 C4:1 Bb3:2 G3:6 -:2 -:4 A3:4 F3:3 E3:1 D3:6 -:2 Bb3:4 G3:4 E3:5 C#3:3 D3:6', 0, b, -12, .2, bright=1500, up=.12, down=.4)
+    return T.ring(4., .8, -30)
 def tension():
     b = 60 / 90; T = Track(FLOOR / 2); r = np.random.default_rng(8)
     for bar in range(12):
@@ -161,5 +176,5 @@ def stair(part):
 def make(name, *a): return globals()[name](*a)
 def tracks():
     from concurrent.futures import ProcessPoolExecutor
-    with ProcessPoolExecutor(3) as pool: s = [pool.submit(make, 'stair', i) for i in range(4)]; a = list(pool.map(make, ('hub', 'boss', 'phrases', 'floor', 'tension'))); s = [q.result() for q in s]
-    return dict(music_hub=[a[0]], music_floor=[a[3]], music_tension=[a[4]], music_phrase=a[2], music_boss=[a[1]], **{f'music_stair{i + 1}': [q] for i, q in enumerate(s)})
+    with ProcessPoolExecutor(3) as pool: s = [pool.submit(make, 'stair', i) for i in range(4)]; a = list(pool.map(make, ('hub', 'boss', 'phrases', 'floor', 'tension', 'cells'))); s = [q.result() for q in s]
+    return dict(music_hub=[a[0]], music_floor=[a[3]], music_tension=[a[4]], music_phrase=a[2], music_boss=[a[1]], music_cells=[a[5]], **{f'music_stair{i + 1}': [q] for i, q in enumerate(s)})
