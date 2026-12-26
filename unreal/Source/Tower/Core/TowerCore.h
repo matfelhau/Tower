@@ -1,4 +1,4 @@
-// Spillkjernen til Det våkne tårnet. Ren C++17 uten avhengighet til Unreal, så den kan testes for seg.
+// Spillkjernen til Hollow Spire. Ren C++17 uten avhengighet til Unreal, så den kan testes for seg.
 // Unreal-laget (TowerGameMode.cpp) gir inn styring og tid, og viser bildet og lyden som kommer ut.
 #pragma once
 #include <algorithm>
@@ -49,6 +49,14 @@ struct Rng
 };
 
 // ---------------------------------------------------------------- tallverdier (Data.cpp)
+/** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
+constexpr const char* GameTitle[] = {"Hollow", "Spire"};
+/** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
+constexpr const char* GameVersion = "0.0.5";
+struct Release { const char* version; std::vector<const char*> news; };
+const std::vector<Release>& releases();
+constexpr int SaveVersion = 5;
+
 enum class Cls { Warrior, Wizard, Hunter };
 enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Dukke };
 enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke };
@@ -106,6 +114,8 @@ struct Cell
 	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false, bare = false; int room = -1;
 	bool isFree() const { return used && !solid; }
 };
+/** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne. */
+struct Pot { double x, z; int kind; bool gone = false; };
 struct Room { int id = 0; RoomType type = RoomType::Hall; int cx = 0, cz = 0; bool low = false; std::vector<int> links; };
 struct Wall { int i = 0, j = 0; bool fx = false, fz = false; double h = 0; int dc = -1; };
 struct FoeSpawn { Foe type; int cell; };
@@ -121,7 +131,7 @@ struct Doorway { int i = 0, j = 0; bool fx = false; int front = -1; double x() c
 struct Floor
 {
 	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1;
-	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures;
+	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures;
 	const char* name() const { return spec.title ? spec.title : theme().name; }
 	const ThemeDef& theme() const { return themeDef(spec.theme); }
 	Cell* cell(int n) { return n < 0 || !cells[static_cast<size_t>(n)].used ? nullptr : &cells[static_cast<size_t>(n)]; }
@@ -147,7 +157,6 @@ struct Glyph { int w = 0, adv = 0, left = 0; std::array<u16, 20> rows{}; };
 struct Assets
 {
 	std::vector<std::string> matNames; std::vector<std::vector<u32>> ramps; std::map<std::string, Sheet> sheets; std::map<int, Glyph> font;
-	std::vector<std::vector<std::vector<float>>> sounds; // [Sfx][variant]
 	bool load(const u8* data, size_t size);
 	int mat(const char* n) const;
 	const std::vector<u32>& ramp(const char* n) const { return ramps[static_cast<size_t>(mat(n))]; }
@@ -267,22 +276,53 @@ struct Canvas
 };
 
 // ---------------------------------------------------------------- lyd (Audio.cpp)
-enum class Sfx { Swing, Heavy, Hit, Crush, Stick, Block, Shot, Magic, Boom, Dash, Step, Hurt, Bone, Collapse, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Ambience };
-constexpr const char* SfxNames[] = {"swing", "heavy", "hit", "crush", "stick", "block", "shot", "magic", "boom", "dash", "step", "hurt", "bone", "collapse", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "ambience"};
+enum class Sfx { Swing, Heavy, Lunge, Hit, Crush, Stick, Block, Draw, Shot, Magic, Hex, Boom, Dash, Hurt, Bone, Collapse, Slump, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Smash, Freeze, Slam, Vanish };
+constexpr const char* SfxNames[] = {"swing", "heavy", "lunge", "hit", "crush", "stick", "block", "draw", "shot", "magic", "hex", "boom", "dash", "hurt", "bone", "collapse", "slump", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "smash", "freeze", "slam", "vanish"};
+constexpr size_t SfxCount = std::size(SfxNames);
+/** Hvor sterkt en lyd høres, og fra hvilken side: -1 er venstre, 1 er høyre. */
+struct Spot { double volume = 1, pan = 0; Spot() = default; Spot(double v, double p = 0) : volume(v), pan(p) {} Spot operator*(double k) const { return {volume * k, pan}; } };
+/** Et opptak: prøvene ligger kanal for kanal etter hverandre i tid (v h v h), 16 bit. */
+struct Clip { int channels = 1; std::vector<std::int16_t> a; size_t frames() const { return a.size() / static_cast<size_t>(channels); } };
+/** Et rom av stein: lyden går rundt i åtte ulike lange ganger og dør langsomt ut. */
+class Hall
+{
+public:
+	void size(int rate);
+	void step(float in, float& l, float& r);
+
+private:
+	std::array<std::vector<float>, 8> line; std::array<size_t, 8> pos{}; std::array<float, 8> damp{}, keep{};
+};
 class Audio
 {
 public:
 	static constexpr int Rate = 32000;
-	void load(const std::vector<std::vector<std::vector<float>>>& b);
-	/** Trygg å kalle fra spilltråden mens lydtråden leser. */
-	void play(Sfx s, double volume = 1);
+	enum Track { Silence = -1, Hearth = 0, Floors = 1, Boss = 2 };
+	/** Leser sound.bin (tools/sound/build.py). */
+	bool load(const u8* data, size_t size);
+	/** Resten er trygt å kalle fra spilltråden mens lydtråden leser. */
+	void play(Sfx s, Spot at = {});
+	/** Bytter musikk med en myk overgang. Å be om den som alt spiller, gjør ingenting. */
+	void setMusic(int track) { std::lock_guard<std::mutex> g(lock); want = track; }
+	/** 0 er rolig, 1 er full kamp. Legger slag og celloer oppå musikken i etasjene. */
+	void setTension(double v) { std::lock_guard<std::mutex> g(lock); tension = clampd(v, 0, 1); }
+	/** Alt, musikk, effekter og bakgrunn, alle fra 0 til 1. */
+	void setVolume(double all, double tunes, double effects, double ambience) { std::lock_guard<std::mutex> g(lock); all *= all; musicGain = all * tunes * tunes; fxGain = all * effects * effects; ambGain = all * ambience * ambience; }
 	void render(float* out, int frames, int channels, int rate);
-	/** Alle fra 0 til 1. */
-	void setVolume(double all, double effects, double ambience) { std::lock_guard<std::mutex> g(lock); fxGain = all * all * effects * effects; ambGain = all * all * ambience * ambience; }
+	size_t variants(const std::string& name) const { const auto i = bank.find(name); return i == bank.end() ? 0 : i->second.size(); }
 
 private:
-	struct Voice { size_t sfx, clip; double at, pitch, volume; };
-	std::mutex lock; std::vector<std::vector<std::vector<float>>> bank; std::vector<Voice> voices; std::array<int, 32> last{}; double fxGain = 1, ambGain = 1, ambNow = 0, ambAt = 0; Rng rng{77};
+	struct Voice { const Clip* c; double at, pitch, l, r, send, soft, lowL = 0, lowR = 0; };
+	/** En ring som toner inn og ut. */
+	struct Loop { const Clip* c = nullptr; double at = 0, gain = 0; };
+	const Clip* pick(const std::string& name);
+	void distant(double dt);
+	std::mutex lock; std::map<std::string, std::vector<Clip>> bank; std::array<const std::vector<Clip>*, SfxCount> clips{}; std::map<std::string, size_t> lastOf; std::array<size_t, SfxCount> last{};
+	/** Hvor mye hver lyd er brukt i det siste, og hvor lenge siden den startet. */
+	std::array<double, SfxCount> heat{}, since{};
+	std::vector<Voice> voices, phrases, fars; std::array<Loop, 4> music; std::array<Loop, 2> amb; Hall hall; int hallRate = 0;
+	double musicGain = 1, fxGain = 1, ambGain = 1, musicNow = 0, fxNow = 0, ambNow = 0, tension = 0, dense = 0, held = 0, nextPhrase = 5, nextFar = 6, nextDrip = 2; int want = Silence;
+	std::vector<std::array<float, 2>> ahead; size_t aheadAt = 0; double holdCut = 0; int holdFor = 0; Rng rng{77};
 };
 
 // ---------------------------------------------------------------- spillet (Game.cpp og Ui.cpp)
@@ -295,14 +335,17 @@ struct Input
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
 	bool map = false, use = false; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
-enum class Mode { Menu, Records, Settings, Controls, Skills, Play, Pause, End };
+enum class Mode { Menu, Records, News, Settings, Controls, Skills, Play, Pause, End };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
-struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, effects = 1, ambience = .8; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats; std::string write() const; void read(const std::string& s); };
+struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
+	/** Formatet filen kom med, 0 fra før det fantes. Linjer denne utgaven ikke kjenner, tas vare på og skrives tilbake, så en nyere utgave ikke mister noe. */
+	int version = SaveVersion; std::vector<std::string> foreign;
+	std::string write() const; void read(const std::string& s); };
 
 struct Player
 {
-	Cls cls = Cls::Warrior; double x = 0, y = 0, z = 0, cd = 0, dcd = 0, inv = 0, dash = 0, dir = Tau / 8, last = -9, hit = 0, mv = 0, lx = 0, lz = 0, fx = 0, fz = 0, tx = 0, tz = 0;
+	Cls cls = Cls::Warrior; double push = 0; double x = 0, y = 0, z = 0, cd = 0, dcd = 0, inv = 0, dash = 0, dir = Tau / 8, last = -9, hit = 0, mv = 0, lx = 0, lz = 0, fx = 0, fz = 0, tx = 0, tz = 0;
 	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
 	/** Slaget: hit går fra 1 til 0 over dur sekunder. land er sant til det treffer. want og wantDash husker trykk som kom litt for tidlig. */
 	double face = Tau / 8, dur = .32, vx = 0, vz = 0, stride = 0, want = 0, wantDash = 0; bool land = false, heavy = false, blink = false;
@@ -310,16 +353,16 @@ struct Player
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; }; // kind 0 bein, 1 kule, 2 pil
-struct Soul { double x, z, t; bool key, gone; };
+struct Soul { double x, z, t; bool key, gone; /** Fra noe som ble knust. Teller ikke mot målet. */ bool loose = false; };
 struct Candle { double x, z, h, v; bool on; };
 struct Ring { double x, z, r; bool gone; };
 struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
 struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
-struct Run { Cls cls = Cls::Warrior; bool lab = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
+struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
 
 struct Button { int id, x, y, w, h; std::string label; int scale; double value = -1; };
 
@@ -328,7 +371,7 @@ class Game
 public:
 	Assets assets; Renderer R; Canvas U; Audio audio; Save save; Mode mode = Mode::Menu; Floor F; Player p; Run run; std::deque<Actor> foes;
 	bool quit = false, saveDirty = false; bool useBot = false; double botX = 0, botZ = 0; std::vector<int> dist;
-	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::string cause; bool won = false, open = false; double over = 0;
+	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
 	void resize(int screenW, int screenH);
@@ -354,8 +397,8 @@ public:
 	void pause(bool on);
 
 private:
-	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Soul> souls; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
-	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int got = 0, tideN = 0; bool mouseUsed = false; double mouseX = .5, mouseY = .5;
+	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
+	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false; double mouseX = .5, mouseY = .5;
 	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
@@ -375,7 +418,9 @@ private:
 	double aim();
 	void release();
 	void tally(const char* what, int n = 1) { if (!run.lab) save.stats.count[what] += n; }
-	double near(double x, double z) const { return clampd(1.15 - hyp(x - p.x, z - p.z) / 11, 0, 1); }
+	/** Hvordan noe på etasjen høres fra der helten står. Høyre på skjermen er +x og -z. */
+	Spot near(double x, double z) const { return {clampd(1.15 - hyp(x - p.x, z - p.z) / 11, 0, 1), clampd((x - p.x - z + p.z) / 14, -.75, .75)}; }
+	void score();
 	void shoot(double x, double z, double dir, double sp, Shot s);
 	void moveDir(double& x, double& z) const;
 	void player(double dt);
@@ -393,17 +438,21 @@ private:
 	bool skill(Skill s) const { return save.has(s); }
 	double reach() const { return skill(Skill::Rekke) ? 1.2 : 1; }
 	void learn(int i);
-	void volumes() { audio.setVolume(save.volume, save.effects, save.ambience); }
+	void volumes() { audio.setVolume(save.volume, save.music, save.effects, save.ambience); }
 	void enter();
 	void finish(bool boss);
-	void record(bool w);
+	void bank(); void record(bool w);
 	void die();
 	void endScreen(bool w);
 	void setHero(Cls c);
 	void say(const std::string& a, const std::string& b, const std::string& c = "") { cardA = a; cardB = b; cardC = c; cardT = b.empty() ? 1.5 : 3.6; }
 	int foeFrame(const Actor& f) const;
 	int heroFrame() const;
-	void telegraph(const Actor& f);
+	void smash(Pot& q, double dx, double dz, bool mine = true);
+	/** Knuser alt innenfor r. half er halve buen rundt dir. */
+	void smashAll(double x, double z, double r, double dir = 0, double half = 9);
+	/** Skyver noen utenom det som står på gulvet. Svarer med det som var i veien. */
+	Pot* aside(double& x, double& z, double r);
 	void drawEffect(Effect& e, double dt);
 	void drawMotes(double dt);
 	// grensesnitt

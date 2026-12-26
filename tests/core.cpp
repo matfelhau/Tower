@@ -3,6 +3,8 @@
 //   core shot <mappe>   lagrer bilder (PPM) av meny, alle temaer og kamp
 //   core bot <klasse>   spiller åtte runder automatisk
 //   core film <mappe>   lagrer en kort kamp med hver klasse, bilde for bilde
+//   core audio          måler miksen: forvrengning, retning, overganger og styrke
+//   core listen <klasse> <dør> <fil.wav>  lagrer lyden av halvannet minutt med boten
 //   core input          går gjennom menyer, pause og død med tastetrykk
 #include "TowerCore.h"
 #include <chrono>
@@ -140,6 +142,7 @@ static void film(Game& g, const std::string& dir)
 	}
 }
 
+static std::vector<float>* tape = nullptr; // lyden av runden, når den skal lagres
 static void bot(Game& g, Cls cls, int door)
 {
 	Rng q(5);
@@ -189,12 +192,16 @@ static void bot(Game& g, Cls cls, int door)
 			for (const Shot& s : g.shots) threat |= !s.mine && hyp(s.x - p.x, s.z - p.z) < 1.1;
 			for (const Ring& r : g.rings) threat |= std::fabs(hyp(p.x - r.x, p.z - r.z) - r.r) < .6;
 			if (threat && q.next() < .35) g.dash();
+			// Rydder krukker som står i veien, slik en spiller ville gjort
+			if (!near_) for (const Pot& o : g.pots) if (hyp(o.x - p.x, o.z - p.z) < .62) { p.dir = std::atan2(o.x - p.x, o.z - p.z); g.attack(); break; }
 			g.step(1 / 30.);
+			if (tape) { const size_t k = tape->size(); if (k >= 48000 * 2 * 100) return; tape->resize(k + 3200); g.audio.render(&(*tape)[k], 1600, 2, 48000); }
 			if (t % 40 == 0) { const auto a = std::chrono::steady_clock::now(); g.draw(1 / 30.); worst = std::max(worst, static_cast<int>(std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - a).count())); }
 		}
 		if (g.mode != Mode::End)
 		{
 			std::printf("  fast: tema %d mål %d åpen %d helt %.1f,%.1f\n", static_cast<int>(g.F.spec.theme), static_cast<int>(g.F.spec.goal), g.open, g.p.x, g.p.z);
+			for (const Pot& o : g.pots) if (hyp(o.x - g.p.x, o.z - g.p.z) < 2) std::printf("  krukke %.2f,%.2f\n", o.x, o.z);
 			for (const Actor& f : g.foes) std::printf("  %s %.1f,%.1f st %d hp %d\n", f.D->name, f.x, f.z, static_cast<int>(f.st), f.hp);
 		}
 		int kills = 0;
@@ -215,6 +222,7 @@ static void input(Game& g, const std::string& dir)
 	key(&Input::down); key(&Input::accept); ppm(g, dir + "/rekorder.ppm");
 	expect(g.mode == Mode::Records, "ned fra start åpner rekordene");
 	key(&Input::back); expect(g.mode == Mode::Menu, "tilbake til menyen");
+	key(&Input::down); key(&Input::down); key(&Input::accept); expect(g.mode == Mode::News && std::string(releases()[0].version) == GameVersion, "What's New viser denne utgaven"); ppm(g, dir + "/nytt.ppm"); key(&Input::back);
 	key(&Input::right); expect(g.save.cls == Cls::Wizard, "velger klasse med pil");
 	key(&Input::accept); expect(g.mode == Mode::Play && g.F.spec.hub, "våkner i den trygge etasjen"); for (int i = 0; i < 60; i++) one(Input()); ppm(g, dir + "/hub.ppm");
 	auto to = [&](int n) { const Cell& e = g.F.cells[static_cast<size_t>(n)]; g.p.x = e.i; g.p.z = e.j + 1; for (int i = 0; i < 40; i++) one(Input()); };
@@ -228,6 +236,19 @@ static void input(Game& g, const std::string& dir)
 	key(&Input::right); key(&Input::right); key(&Input::accept); expect(g.save.has(Skill::Kule), "kjøper i en annen gren");
 	key(&Input::up); key(&Input::accept); expect(!g.save.has(Skill::Ild) && g.save.souls == 14, "kjøper ikke uten nok sjeler"); ppm(g, dir + "/skill.ppm");
 	key(&Input::back); expect(g.mode == Mode::Play && g.F.spec.hub, "tilbake fra alteret");
+	{
+		// Ved alteret står kameraet stille, uansett hvor musen er
+		to(g.F.altar); Input in; in.hasMouse = in.mouseMoved = true; in.mouseX = in.mouseY = .5; for (int i = 0; i < 60; i++) one(in);
+		in.use = true; one(in); in.use = false;
+		int X0, Y0, X1, Y1; g.R.project(40, 0, 40, X0, Y0);
+		in.mouseX = .02; in.mouseY = .95; for (int i = 0; i < 60; i++) one(in);
+		g.R.project(40, 0, 40, X1, Y1); expect(X0 == X1 && Y0 == Y1, "kameraet er låst ved alteret"); key(&Input::back);
+		// Steinen står inntil veggen
+		const Cell& c = g.F.cells[static_cast<size_t>(g.F.stone)]; bool flush = false;
+		for (const Wall& w : g.F.walls) flush |= w.fz && w.i == c.i && w.j == c.j - 1;
+		for (const Fixture& f : g.F.fixtures) if (f.cell == g.F.stone) flush &= f.z < -.1 && std::string(f.prop) != "krypt_s2";
+		expect(flush, "steinen står inntil veggen");
+	}
 	{ const Room& m = g.F.rooms[2]; to(at(m.cx + 1, m.cz + 2)); ppm(g, dir + "/oving.ppm"); }
 	{ const Room& m = g.F.rooms[1]; to(at(m.cx + 1, m.cz + 1)); ppm(g, dir + "/alter.ppm"); }
 	to(g.F.doors[0].front); ppm(g, dir + "/hubdor.ppm"); key(&Input::use); for (int i = 0; i < 12; i++) one(Input()); ppm(g, dir + "/inn.ppm"); through(); expect(g.mode == Mode::Play && g.run.door == 0 && g.run.plan.size() == 4, "går inn den første døren");
@@ -246,8 +267,8 @@ static void input(Game& g, const std::string& dir)
 	g.p.hp = 0; g.over = .05; g.cause = "Skeleton";
 	for (int i = 0; i < 60; i++) g.tick(1 / 60., Input());
 	expect(g.mode == Mode::End && g.save.hasGhost, "død lagrer skjelettet");
-	Save s; s.read(g.save.write());
-	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skeleton"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1 && s.stats.count["steps"] > 0 && s.stats.count == g.save.stats.count && s.skills == g.save.skills && s.souls == g.save.souls && std::fabs(s.volume - g.save.volume) < .006, "lagring tur og retur");
+	g.save.music = .4; Save s; s.read(g.save.write());
+	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skeleton"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1 && s.stats.count["steps"] > 0 && s.stats.count == g.save.stats.count && s.skills == g.save.skills && s.souls == g.save.souls && std::fabs(s.volume - g.save.volume) < .006 && std::fabs(s.music - .4) < .001, "lagring tur og retur");
 	key(&Input::accept); expect(g.mode == Mode::Play, "prøv igjen");
 	expect(std::any_of(g.foes.begin(), g.foes.end(), [](const Actor& f) { return f.type == Foe::Minne; }), "møter sitt eget skjelett");
 	g.startRun(0); for (int i = 0; i < 200; i++) one(Input()); ppm(g, dir + "/steg.ppm");
@@ -267,7 +288,39 @@ static void input(Game& g, const std::string& dir)
 	{ Input in; in.mouseMoved = in.click = true; in.mouseX = .1; in.mouseY = .5; g.tick(1 / 60., in); }
 	expect(g.mode == Mode::Play, "klikk på start");
 	for (const std::array<int, 2>& q : {std::array<int, 2>{800, 600}, {1280, 720}, {1366, 768}, {2560, 1440}, {3440, 1440}, {3840, 2160}, {200, 100}}) { g.resize(q[0], q[1]); g.showMenu(); g.tick(1 / 60., Input()); std::printf("     %dx%d: spill %dx%d x%d, tekst %dx%d x%d\n", q[0], q[1], g.R.VW, g.R.VH, g.scale(), g.U.W, g.U.H, g.uiScale()); if (q[0] == 1280) ppm(g, dir + "/liten.ppm"); }
-	g.audio.play(Sfx::Bell); g.audio.play(Sfx::Hit);
+	{
+		// Krukker knuses av slag og piler, og gir aldri framgang i målet
+		for (const double away : {.5, 1.1}) for (const Cls c : {Cls::Warrior, Cls::Hunter, Cls::Wizard})
+		{
+			g.begin(labRun(c, Theme::Krypt, Goal::Sjeler, -1, 12)); g.foes.clear(); g.pots.clear(); g.souls.clear(); g.p.inv = 1e9; g.p.dir = 0;
+			g.pots.push_back({g.p.x, g.p.z + away, 0}); const int got = g.got;
+			Input in; in.hasMouse = in.mouseMoved = true; int X, Y; g.R.project(g.pots[0].x, 0, g.pots[0].z, X, Y); in.mouseX = X / double(g.R.VW); in.mouseY = Y / double(g.R.VH); in.attack = true;
+			for (int i = 0; i < 90; i++) g.tick(1 / 60., in);
+			expect(g.pots.empty() && g.got == got, "krukken knuses");
+		}
+		int n = 0, bad = 0;
+		for (u32 seed = 1; seed <= 300; seed++) { Floor f = buildFloor(planRun(seed, 0)[seed % 4]); for (const Pot& q : f.pots) { n++; const Cell* c = f.cell(at(rnd(q.x), rnd(q.z))); bad += !c || !c->isFree() || c->keep; } }
+		expect(n > 1500 && !bad, "krukker står på gulvet og ikke i veien");
+	}
+	{
+		// En lagring fra v4 skal leses uten tap
+		Save old; old.read("class=2\nvolume=60\neffects=90\nambience=40\nsouls=87\nskill=1 heart\nskill=1 edge\ncleared=1 steps\nghostdoor=1\nghost=2 1\nruns=9\nwins=2\nbest=5\ntime=1234\nkill=77 skjelett\nslain=3 Skeleton\nplayed=9 hunter\ncount=55 arrows\nlog=hunter door 0 seed 1\n");
+		Save again; again.read(old.write());
+		for (const Save* q : {&old, &again}) expect(q->cls == Cls::Hunter && q->souls == 87 && q->has(Skill::Hjerte) && q->has(Skill::Egg) && q->done("steps") && !q->done("bell") && q->hasGhost && q->stats.runs == 9 && q->stats.wins == 2 && q->stats.kills.at("skjelett") == 77 && q->stats.count.at("arrows") == 55 && q->stats.log.size() == 1, "v4-lagring leses uten tap");
+		again.pending = 4; { Save q; q.read(again.write()); expect(q.souls == 91 && q.pending == 0, "sjeler fra en avbrutt runde telles én gang"); } again.pending = 0;
+		expect(again.write().find("version=5") == 0, "lagringen har versjonsnummer");
+	}
+	{
+		// Ingen røde streker på gulvet når en fiende er på vei til å slå
+		g.begin(labRun(Cls::Warrior, Theme::Krypt, Goal::Sjeler, -1, 12)); g.foes.clear();
+		int red = 0, wound = 0;
+		for (const Foe k : {Foe::Skjelett, Foe::Bueskytter, Foe::Gast, Foe::Vakt, Foe::Kaller})
+		{
+			g.foes.clear(); g.p.inv = 1e9; g.spawn(k, g.p.x + 1.2, g.p.z + .4, false);
+			for (int i = 0; i < 240; i++) { g.tick(1 / 60., Input()); if (g.foes[0].st != St::Wind) continue; wound++; for (const u32 c : g.R.FB) red += c == g.R.Red; }
+		}
+		expect(wound > 60 && red == 0, "angrep vises med kroppen, ikke med streker");
+	}
 	{
 		// Kameraet skal flytte seg like langt hvert bilde når helten går på skrå, målt i skjermpiksler
 		g.save.cls = Cls::Warrior; g.resize(1920, 1080); g.begin(labRun(Cls::Warrior, Theme::Krypt, Goal::Sjeler, -1, 12)); g.foes.clear();
@@ -285,21 +338,85 @@ static void input(Game& g, const std::string& dir)
 		std::printf("     kamera på skrå: %.1f til %.1f skjermpiksler per bilde\n", lo, hi);
 		expect(hi > 0 && hi - lo <= 1.6, "kameraet hakker ikke på skrå");
 	}
-	std::vector<float> a(96000);
-	g.audio.render(a.data(), 48000, 2, 48000);
-	float top = 0; bool fin = true;
-	for (const float v : a) { top = std::max(top, std::fabs(v)); fin &= std::isfinite(v); }
-	expect(fin && top > .1f && top <= 1, "lyden er gyldig");
+}
+
+// ---------------------------------------------------------------- lyd
+using Sound = std::vector<float>;
+static Sound play(Audio& a, double sec) { Sound o(static_cast<size_t>(sec * 48000) * 2); for (size_t i = 0; i < o.size(); i += 1024) a.render(&o[i], static_cast<int>(std::min<size_t>(1024, o.size() - i) / 2), 2, 48000); return o; }
+static double rms(const Sound& a, int ch = -1, size_t from = 0) { double s = 0, n = 0; for (size_t i = from; i < a.size(); i++) if (ch < 0 || static_cast<int>(i % 2) == ch) { s += a[i] * a[i]; n++; } return std::sqrt(s / std::max(1., n)); }
+static double top(const Sound& a) { double m = 0; for (const float v : a) m = std::max(m, static_cast<double>(std::fabs(v))); return m; }
+static double jump(const Sound& a) { double m = 0; for (size_t i = 2; i < a.size(); i++) m = std::max(m, static_cast<double>(std::fabs(a[i] - a[i - 2]))); return m; }
+/** En lydfil med ett klipp, så blandingen kan måles mot noe kjent. */
+static std::vector<u8> bank(const char* name, int ch, int frames, double hz, double amp)
+{
+	std::vector<u8> o = {'T', 'W', 'S', '1', 1, 0, static_cast<u8>(std::strlen(name))};
+	o.insert(o.end(), name, name + std::strlen(name)); o.push_back(static_cast<u8>(ch));
+	for (int i = 0; i < 4; i++) o.push_back(static_cast<u8>(frames >> (8 * i)));
+	for (int i = 0; i < frames * ch; i++) { const int v = rnd(std::sin(Tau * hz * (i / ch) / Audio::Rate) * amp * 32767); o.push_back(static_cast<u8>(v)); o.push_back(static_cast<u8>(v >> 8)); }
+	return o;
+}
+/** Andelen av lyden som ikke er tonen selv: det som er lagt til av forvrengning. */
+static double dirt(const Sound& a, double hz)
+{
+	double s = 0, c = 0, e = 0; const size_t from = a.size() / 2, n = (a.size() - from) / 2;
+	for (size_t i = 0; i < n; i++) { const double t = Tau * hz * static_cast<double>(i) / 48000, v = a[from + i * 2]; s += v * std::sin(t); c += v * std::cos(t); e += v * v; }
+	return std::sqrt(std::max(0., 1 - (s * s + c * c) * 2 / static_cast<double>(n) / std::max(e, 1e-12)));
+}
+static void wav(const Sound& a, const std::string& p)
+{
+	std::ofstream o(p, std::ios::binary); const u32 n = static_cast<u32>(a.size() * 2), h[] = {n + 36, 16, 48000, 192000, n}; const u16 f[] = {1, 2, 4, 16};
+	auto put = [&](const void* q, size_t k) { o.write(static_cast<const char*>(q), static_cast<std::streamsize>(k)); };
+	put("RIFF", 4); put(&h[0], 4); put("WAVEfmt ", 8); put(&h[1], 4); put(&f[0], 4); put(&h[2], 8); put(&f[2], 4); put("data", 4); put(&h[4], 4);
+	for (const float v : a) { const std::int16_t q = static_cast<std::int16_t>(rnd(v * 32767)); put(&q, 2); }
+}
+static void audio(const std::vector<u8>& file)
+{
+	{
+		Audio a; const std::vector<u8> b = bank("music_hub", 2, 32000, 500, .3);
+		expect(a.load(b.data(), b.size()), "leser en lydfil"); a.setVolume(1, 1, 1, 1); a.setMusic(Audio::Hearth);
+		play(a, 6); const Sound s = play(a, 2); const double d = dirt(s, 500);
+		std::printf("     forvrengning %.3f %%, topp %.2f\n", d * 100, top(s));
+		expect(d < .003 && top(s) > .4, "en ren tone kommer ut like ren, også over skjøten i ringen");
+		a.setVolume(1, 0, 1, 1); play(a, 1); expect(top(play(a, .5)) < .001, "musikk på null er helt stille");
+		const std::vector<u8> cut(b.begin(), b.end() - 9); expect(!a.load(cut.data(), cut.size()) && !a.load(nullptr, 0), "avviser en ødelagt fil"); play(a, .1);
+	}
+	{
+		Audio a; const std::vector<u8> b = bank("hit", 1, 8000, 300, .1); a.load(b.data(), b.size()); a.setVolume(1, 1, 1, 1);
+		a.play(Sfx::Hit, {1, .7}); const Sound s = play(a, .3); expect(rms(s, 1) > rms(s, 0) * 1.4, "det som skjer til høyre, høres til høyre"); play(a, 9);
+		a.play(Sfx::Hit); const double one = rms(play(a, .4));
+		double many = 0; for (int i = 0; i < 12; i++) { a.play(Sfx::Hit); const Sound q = play(a, .4); if (i > 8) many = std::max(many, rms(q)); }
+		std::printf("     samme lyd om igjen: %.1f dB\n", 20 * std::log10(many / one)); expect(many < one * .75, "en lyd som gjentas, trekker seg tilbake");
+		play(a, 12); a.play(Sfx::Hit); expect(rms(play(a, .4)) > one * .8, "og kommer tilbake etter en pause");
+	}
+	Audio a; expect(a.load(file.data(), file.size()), "leser sound.bin"); a.setVolume(1, 1, 1, 1);
+	bool all = true; for (const char* n : SfxNames) if (!a.variants(n)) { std::printf("     mangler %s\n", n); all = false; }
+	for (const char* n : {"music_hub", "music_floor", "music_tension", "music_boss", "ambience", "far", "drip"}) all &= a.variants(n) > 0;
+	expect(all && a.variants("music_phrase") >= 8, "alle lydene og låtene finnes");
+	double loudest = 0, quiet = 9;
+	for (size_t i = 0; i < SfxCount; i++) { play(a, 6); a.play(static_cast<Sfx>(i)); const double t = top(play(a, 1)); loudest = std::max(loudest, t); quiet = std::min(quiet, t); }
+	std::printf("     topp per effekt: %.2f til %.2f\n", quiet, loudest); expect(quiet > .01 && loudest < .8, "ingen effekt er borte eller for høy");
+	a.setMusic(Audio::Boss); play(a, 6); double most = 0, bang = 0;
+	for (int i = 0; i < 40; i++) { for (size_t k = 0; k < SfxCount; k++) a.play(static_cast<Sfx>(k)); const Sound s = play(a, .1); most = std::max(most, top(s)); bang = std::max(bang, rms(s)); }
+	std::printf("     alt på en gang: topp %.2f, styrke %.2f\n", most, bang); expect(most <= .9 && bang < .3, "alt på en gang klipper ikke og blir ikke voldsomt");
+	play(a, 8); double step = 0; for (const int t : {0, 1, 2, 1, 0, -1}) { a.setMusic(t); a.setTension(t == 1); step = std::max(step, jump(play(a, 5))); }
+	play(a, 6); std::printf("     største hopp ved bytte av musikk: %.3f\n", step); expect(step < .12, "musikken går mykt over i hverandre");
+	a.setMusic(Audio::Hearth); const auto t0 = std::chrono::steady_clock::now(); play(a, 10); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+	std::printf("     ti sekunder lyd tar %.0f ms\n", ms); expect(ms < 1000, "lyden er lett å regne ut");
 }
 
 int main(int c, char** v)
 {
 	const std::string mode = c > 1 ? v[1] : "input", arg = c > 2 ? v[2] : ".";
+	std::setvbuf(stdout, nullptr, _IOLBF, 1 << 12);
 	if (mode == "gen") return gen();
 	Game g;
 	const std::vector<u8> d = bytes("unreal/Content/Tower/tower.bin");
+	const std::vector<u8> snd = bytes("unreal/Content/Tower/sound.bin");
+	if (mode == "audio") { audio(snd); return failed; }
 	if (!g.init(d.data(), d.size(), 3)) { std::puts("Fikk ikke lest tower.bin"); return 1; }
-	if (mode == "shot") shots(g, arg);
+	if (!g.audio.load(snd.data(), snd.size())) { std::puts("Fikk ikke lest sound.bin"); return 1; }
+	if (mode == "listen" && c > 4) { Sound s; tape = &s; g.save.volume = 1; g.save.music = .85; g.audio.setVolume(1, .85, 1, 1); bot(g, arg == "wizard" ? Cls::Wizard : arg == "hunter" ? Cls::Hunter : Cls::Warrior, std::atoi(v[3])); wav(s, v[4]); }
+	else if (mode == "shot") shots(g, arg);
 	else if (mode == "film") film(g, arg);
 	else if (mode == "bot") bot(g, arg == "wizard" ? Cls::Wizard : arg == "hunter" ? Cls::Hunter : Cls::Warrior, c > 3 ? std::atoi(v[3]) : -1);
 	else input(g, arg);
