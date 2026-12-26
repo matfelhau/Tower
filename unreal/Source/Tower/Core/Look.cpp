@@ -155,10 +155,10 @@ bool GearLook::build(const std::string& before, const std::string& hero, size_t 
 	const auto body = layers.find(before + hero + "_body");
 	if (body == layers.end()) return false;
 	use.push_back(&body->second);
-	for (const char* s : Slots)
+	for (const char* slot : Slots)
 	{
-		std::string name = hero + s + "common";
-		for (const std::string& w : worn) if (w.compare(0, hero.size() + std::strlen(s), hero + s) == 0) name = w;
+		std::string name = hero + slot + "common";
+		for (const std::string& w : worn) if (w.compare(0, hero.size() + std::strlen(slot), hero + slot) == 0) name = w;
 		const auto it = layers.find(before + name);
 		if (it == layers.end()) return false;
 		use.push_back(&it->second);

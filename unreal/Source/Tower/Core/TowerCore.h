@@ -328,6 +328,7 @@ public:
 	void door(const Doorway& d, double t, double open, double chains);
 	void stair(const Doorway& d, double t);
 	/** Stillestående figur til en meny, ferdig farget i rammens egen størrelse. dark gir bare omrisset. */
+	/** Arket er tegnet om, så bildene fra det må lages på nytt. */ void forget(const Sheet& S) { for (auto i = pictures.begin(); i != pictures.end();) i = i->first.first == &S ? pictures.erase(i) : std::next(i); }
 	const std::vector<u32>& picture(const Sheet& s, int fi, bool dark);
 	void glow(double x, double y, double z, int r, u32 c);
 	void orb(double x, double y, double z, int r, const char* ramp);
@@ -748,7 +749,7 @@ private:
 	Cls guise(const Cage& c) const;
 	const Sheet& figure(const Player& h) const;
 	/** Arket til en helt med det hen har på. Det lages på nytt bare når noe er byttet. */ const Sheet& dressed(Cls c) const;
-	struct Outfit { std::vector<std::string> worn; bool plain = true; Sheet s; }; mutable std::array<Outfit, HeroCount> outfits; std::vector<u8> lookData; std::shared_ptr<class GearLook> look_;
+	struct Outfit { std::vector<std::string> worn; bool plain = true, fresh = false; Sheet s, big; }; mutable std::array<Outfit, HeroCount> outfits; std::vector<u8> lookData; std::shared_ptr<class GearLook> look_;
 	/** Noen står helt oppå helten. Da starter skudd i helten selv, ellers ville de begynt bak fienden. */
 	bool hugged(const Player& h) const { return std::any_of(foes.begin(), foes.end(), [&](const Actor& f) { return f.alive() && hyp(f.x - h.x, f.z - h.z) < .45; }); }
 	/** Et stengt gitter eller en port står mellom de to stedene. */

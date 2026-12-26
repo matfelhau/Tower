@@ -32,7 +32,7 @@ const Sheet& Game::dressed(Cls c) const
 	std::vector<std::string> worn;
 	for (const GearSpot g : {GearSpot::Weapon, GearSpot::Head, GearSpot::Chest, GearSpot::Feet}) if (const Item* i = save.gear.find(save.gear.on(c, g))) worn.push_back(i->icon());
 	Outfit& o = outfits[static_cast<size_t>(c)];
-	if (o.worn != worn) { o.worn = worn; o.plain = worn.empty() || !look_->dress(hero, base, worn, o.s); }
+	if (o.worn != worn) { o.worn = worn; o.fresh = true; o.plain = worn.empty() || !look_->dress(hero, base, worn, o.s) || !look_->portrait(hero, worn, o.big); }
 	return o.plain ? base : o.s;
 }
 
@@ -165,8 +165,10 @@ void Game::character()
 	// Helten og plassene
 	const int mid = X + lw / 2, feet = top_ + down * 6 - (s ? 22 : 40);
 	for (int b = -9; b <= 9; b++) { const int w = rnd((s ? 56 : 76) * std::sqrt(1 - b * b / 90.)); U.rect(mid - w, feet - 4 + b, w * 2, 1, hexColor("#251a28")); }
-	const Sheet& P = assets.sheets.at("portrett");
-	figure(P, static_cast<int>(c) * 6 + fl(uiT * 5) % 6, mid, feet, P.f[static_cast<size_t>(c) * 6].h * 2 <= down * 6 ? 2 : 1, false);
+	const bool plain = &dressed(c) == &assets.sheets.at(classDef(c).id); const int first = plain ? static_cast<int>(c) * 6 : 0;
+	if (Outfit& o = outfits[static_cast<size_t>(c)]; o.fresh) { o.fresh = false; R.forget(o.big); }
+	const Sheet& P = plain ? assets.sheets.at("portrett") : outfits[static_cast<size_t>(c)].big;
+	figure(P, first + fl(uiT * 5) % 6, mid, feet, assets.sheets.at("portrett").f[static_cast<size_t>(c) * 6].h * 2 <= down * 6 ? 2 : 1, false);
 	for (int i = 0; i < SpotCount; i++)
 	{
 		const GearSpot g = Order[i]; const SpotDef& D = spotDef(g);

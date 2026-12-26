@@ -1436,6 +1436,19 @@ static void gear()
 		Play b; expect(!b.g.loadLook(reinterpret_cast<const u8*>(look.data()), 5000) && &b.g.figure(b.g.p) == &b.g.assets.sheets.at("warrior"), "en ødelagt fil gir bare de vanlige klærne");
 	}
 	{
+		// Det store bildet i Character følger med når man bytter, uten rester av det forrige
+		static const std::string look = file("unreal/Content/Tower/gear.bin");
+		auto shot = [&](std::initializer_list<Rarity> l)
+		{
+			Play q; q.g.loadLook(reinterpret_cast<const u8*>(look.data()), look.size()); q.g.save = Save(); q.g.resize(1920, 1080); q.g.enterHub(); q.g.openWindow(Mode::Character); q.g.uiT = 0;
+			for (const Rarity r : l) { q.g.save.gear = Gear(); for (const char* b : {"sword", "helm", "plate", "greaves"}) { Item it = make(b, r, {}); const int id = q.g.save.gear.add(it); q.g.save.gear.wear(Cls::Warrior, q.g.save.gear.best(Cls::Warrior, it), id); } q.g.uiT = 0; q.g.tick(0, Input()); }
+			std::vector<u32> p; for (int y = q.g.pane.Y + 60; y < q.g.pane.Y + 330; y++) for (int x = q.g.pane.X + 60; x < q.g.pane.X + 290; x++) p.push_back(q.g.U.px[static_cast<size_t>(y * q.g.U.W + x)]);
+			return p;
+		};
+		const auto epic = shot({Rarity::Epic}), rare = shot({Rarity::Rare});
+		expect(epic != rare, "gear synes på det store bildet"); expect(shot({Rarity::Rare, Rarity::Epic}) == epic && shot({Rarity::Epic, Rarity::Rare}) == rare, "og det følger med når man bytter");
+	}
+	{
 		// The Endless Stair gir færre funn jo flere man har, ellers fylles sekken på én runde
 		Play q; q.g.save = Save(); q.g.begin(q.g.runFor(3, 5)); const double first = q.g.scarce(); q.g.run.found = 6; const double later = q.g.scarce(); q.g.run.endless = false;
 		expect(first == 1 && later < .1 && q.g.scarce() == 1, "færre funn etter hvert i The Endless Stair, men ikke bak vanlige dører");
