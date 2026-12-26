@@ -15,7 +15,7 @@ inline const u32 Ground = hexColor("#150f18"), Well = hexColor("#0f0a12"), Deep 
 enum Id
 {
 	Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, Back, Resume, ToMenu, Again, EnterDoor, Stay, TakeAll, Strike, Walk,
-	VolAll = 20, VolMusic, VolFx, VolAmb, ShakeBy, FullScreen, LargeText, Flashes, FadeBar, Numbers, Reset,
+	VolAll = 20, VolMusic, VolFx, VolAmb, ShakeBy, FullScreen, LargeText, Flashes, FadeBar, Numbers, Reset, SpreeCount,
 	LearnIt = 32, Zoom, Forget, Shut, OpenFoe, AllFoes, FoeBefore, FoeAfter,
 	FirstTab = 40, FirstSide = 50, FirstLeaf = 60, FirstEcho = 90, FirstSkill = 100
 };
