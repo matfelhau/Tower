@@ -86,7 +86,7 @@ void Game::score()
 	double n = 0;
 	if (mode == Mode::Play && !home) for (const Actor& f : foes) if (f.alive() && f.st != St::Idle && f.st != St::Pile && f.type != Foe::Dukke) n += near(f.x, f.z).volume;
 	const bool dead = p.hp <= 0 && (over > 0 || mode == Mode::End);
-	audio.setMusic(dead ? Audio::Silence : home ? Audio::Hearth : F.spec.goal == Goal::Boss && !open ? Audio::Boss : Audio::Floors);
+	audio.setMusic(dead ? Audio::Silence : home ? Audio::Hearth : F.spec.goal == Goal::Boss && !open ? Audio::Boss : F.spec.theme == Theme::Celler ? Audio::Cells : Audio::Floors);
 	audio.setTension(n / 2.5);
 	audio.setDoor(openDoor());
 }
@@ -126,7 +126,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	if (realRun) saveDirty = true; // sjelene fra etasjen før er trygge selv om spillet stopper
 	water = has(Rule::Tidevann) ? -1 : -9;
 	R.build(F);
-	latches.assign(F.bars.size(), Latch()); speech.clear();
+	latches.assign(F.bars.size(), Latch()); speech.clear(); alarmed = false;
 	pots = F.pots;
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
 	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; training = false; lastRoom = -9; roomT.fill(-99); close = hover = -1;
@@ -176,7 +176,7 @@ int Game::spawn(Foe type, double x, double z, bool rise)
 	f.cls = type == Foe::Minne ? static_cast<int>(save.hasGhost ? save.ghostCls : save.cls) : -1;
 	const bool ranged = f.cls >= 0 && !classDef(static_cast<Cls>(f.cls)).melee;
 	f.ai = f.move = ranged ? Move::Skudd : D.ai;
-	f.sheet = &assets.sheets.at(f.cls >= 0 ? std::string("m_") + classDef(static_cast<Cls>(f.cls)).id : D.id);
+	f.sheet = &assets.sheets.at(f.cls >= 0 ? std::string("m_") + classDef(static_cast<Cls>(f.cls)).id : type == Foe::Vokter && F.spec.theme == Theme::Celler ? "jailer" : D.id);
 	f.x = x; f.z = z; f.y = 0;
 	f.hp = f.max = D.hp + run.loop * (type == Foe::Minne || type == Foe::Klokkeren ? 8 : 1);
 	f.st = rise ? St::Rise : St::Idle; f.t = rise ? .7 : rand() * 2;
@@ -644,7 +644,7 @@ void Game::foe(Actor& f, double dt)
 	Player& h = prey(f, dt);
 	const std::vector<int>& dist_ = paths[static_cast<size_t>(f.prey)];
 	const double dx = h.x - f.x, dz = h.z - f.z, d = std::max(hyp(dx, dz), .01);
-	f.flash -= dt; f.jolt = std::max(0., f.jolt - dt * 5); f.walking = false; f.atk = std::max(0., f.atk - dt * 4);
+	f.flash -= dt; f.show -= dt; f.jolt = std::max(0., f.jolt - dt * 5); f.walking = false; f.atk = std::max(0., f.atk - dt * 4);
 	if (f.st == St::Dead) { f.t -= dt; return; }
 	if (f.type == Foe::Dukke) return;
 	if (f.burn > 0)
@@ -1197,6 +1197,7 @@ int Game::foeFrame(const Actor& f) const
 	if (f.st == St::Wind) return R.frame(s, "atk", f.dir, std::min(3, fl((1 - f.t / f.wl) * 4.6)));
 	if (f.st == St::Leap) return R.frame(s, "atk", f.dir, 5);
 	if (f.atk > 0) return R.frame(s, "atk", f.dir, 4 + fl((1 - f.atk) * 4));
+	if (f.show > 0) return R.frame(s, "show", f.dir, fl((1 - f.show / ShowTime) * 6));
 	if (f.walking) return R.frame(s, "walk", f.dir, fl(f.stride / (f.sz > 1.3 ? 1.9 : 1.3) * 8 + f.ph) % 8);
 	return R.frame(s, "idle", f.dir, fl(q * 3.2) % 4);
 }
@@ -1215,9 +1216,20 @@ ActorStyle Game::foeStyle(const Actor& f) const
 	return o;
 }
 
+/** Arket helten tegnes fra. En fange som er satt fri, har fillete klær og et sverd eller en bue. */
+const Sheet& Game::figure(const Player& h) const { return assets.sheets.at(!h.guest ? classDef(h.cls).id : classDef(h.cls).melee ? "prisoner" : "prisonerbow"); }
+
 int Game::heroFrame(const Player& h) const
 {
-	const Sheet& s = assets.sheets.at(classDef(h.cls).id);
+	const Sheet& s = figure(h);
+	if (h.guest)
+	{
+		// Fangene har færre bilder enn heltene: fire med sats og fire etter at slaget eller pilen er sluppet
+		const double at_ = h.cls == Cls::Hunter ? DrawBow : .78;
+		if (h.dash > 0) return R.frame(s, "walk", h.dir, 2);
+		if (h.hit > 0) return R.frame(s, "atk", h.dir, h.hit > at_ ? std::min(3, fl((1 - h.hit) / (1 - at_) * 4)) : std::min(7, 4 + fl((at_ - h.hit) / at_ * 4)));
+		return h.mv > .25 ? R.frame(s, "walk", h.face, fl(h.stride * 8) % 8) : R.frame(s, "idle", h.face, fl(t * 3) % 4);
+	}
 	if (h.dash > 0) return R.frame(s, "roll", h.dir, fl((1 - h.dash / DashTime) * 8));
 	if (h.hit > 0 && h.cls == Cls::Hunter)
 	{
@@ -1348,7 +1360,7 @@ void Game::draw(double dt)
 		{
 			const Player& h = party[static_cast<size_t>(n)];
 			if (h.down) continue;
-			const Sheet& s = assets.sheets.at(classDef(h.cls).id);
+			const Sheet& s = figure(h);
 			const u32 cc = classDef(h.cls).color;
 			const int fi = heroFrame(h);
 			ActorStyle o;

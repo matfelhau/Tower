@@ -179,9 +179,15 @@ static void doorlight(Game& g)
 /** The Endless Cells: spaken åpner cellen, og den som sitter der, kommer ut som venn, fiende eller skatt. */
 static void prison(Game& g)
 {
+	std::ifstream sf("unreal/Content/Tower/sound.bin", std::ios::binary);
+	const std::vector<u8> snd{std::istreambuf_iterator<char>(sf), {}};
+	expect(g.audio.load(snd.data(), snd.size()), "leser sound.bin");
+	auto hush = [&] { g.audio.since.fill(99); g.audio.voices.clear(); };
+	auto heard = [&](Sfx s) { return g.audio.since[static_cast<size_t>(s)] < 1; };
+	bool loud = true;
 	auto wait = [&](double s, bool use = false) { Input in; in.use = use; for (double t = 0; t < s; t += 1 / 60.) { g.tick(1 / 60., in); in.use = false; } };
 	auto stand = [&](int lever) { for (const int n : {lever + 1, lever - 1, lever + GridN, lever - GridN}) if (n >= 0 && g.F.cells[static_cast<size_t>(n)].isFree() && g.F.cells[static_cast<size_t>(n)].cage < 0) { g.p.x = n / GridN; g.p.z = n % GridN; return; } };
-	bool shut = true, opened = true, once = true, friends = true, foes = true, warned = true, hidden = true, stays = true, leaves = true, honest = true; int seen[3] = {};
+	bool shut = true, opened = true, once = true, friends = true, foes = true, warned = true, hidden = true, stays = true, leaves = true, honest = true, dressed = true, tense = true, turns = true; int seen[3] = {};
 	for (u32 seed = 1; seed <= 6; seed++)
 	{
 		room(g, Theme::Celler, Goal::Sjeler, seed); g.useBot = false; g.F.need = 1 << 20;
@@ -198,17 +204,23 @@ static void prison(Game& g)
 			for (const Pot& q : g.pots) { const Cell* e = g.cellAt(q.x, q.z); hidden &= e != nullptr; }
 			if (c.who == Inmate::Treasure) { size_t in = 0; for (const Pot& q : g.pots) { const Cell* e = g.cellAt(q.x, q.z); in += e && e->cage == b.cage; } hidden &= in == 2 && pots >= in; }
 			honest &= c.who != Inmate::Treasure ? !g.whisper(c).empty() : g.whisper(c).empty();
-			wait(.02, true);
+			g.speech.clear(); hush(); wait(.02, true); loud &= heard(Sfx::Lever) && !heard(Sfx::Bars);
 			once &= g.latches[k].pulled && !g.F.cells[static_cast<size_t>(n)].isFree();
-			wait(.8, true);
+			wait(.7, true);
 			opened &= g.F.cells[static_cast<size_t>(n)].isFree();
+			// En fange går ut av cellen før man får vite hvem det er
+			if (c.who != Inmate::Treasure && b.kind == Bars::Cell) tense &= !g.latches[k].freed && g.heroes == heroes && g.foes.empty() && g.speech.empty() && !heard(Sfx::Friend) && !heard(Sfx::Fiend);
+			wait(.8); loud &= heard(Sfx::Bars) && heard(Sfx::Friend) == (c.who == Inmate::Friend) && heard(Sfx::Fiend) == (c.who == Inmate::Enemy);
 			seen[static_cast<int>(c.who)]++;
-			if (c.who == Inmate::Friend) friends &= g.heroes == heroes + 1 && g.party[static_cast<size_t>(heroes)].guest && g.foes.empty() && g.party[static_cast<size_t>(heroes)].cls != g.p.cls;
+			if (c.who == Inmate::Friend) friends &= g.heroes == heroes + 1 && g.party[static_cast<size_t>(heroes)].guest && g.foes.empty();
+			if (c.who == Inmate::Friend) dressed &= &g.figure(g.party[static_cast<size_t>(heroes)]) != &g.figure(g.p) && g.figure(g.party[static_cast<size_t>(heroes)]).a.count("die");
 			if (c.who == Inmate::Enemy)
 			{
 				foes &= g.foes.size() == 1;
+				dressed &= g.foes[0].type == (b.kind == Bars::Iron ? Foe::Vakt : Foe::Falsk);
+				if (b.kind != Bars::Iron) { const Actor& f = g.foes[0]; const Anim& a = f.sheet->a.at("show"); const int i = g.foeFrame(f) - a.first; turns &= i >= 0 && i < a.len * a.dirs && i % a.len < a.len - 1; }
 				// Man får se hvem det er i minst ett sekund før den gjør noe
-				g.p.inv = 0; g.p.x = c.spot / GridN; g.p.z = c.spot % GridN; const int hp = g.p.hp = g.p.max; wait(.75); warned &= g.p.hp == hp;
+				g.p.inv = 0; g.p.x = c.spot / GridN; g.p.z = c.spot % GridN; const int hp = g.p.hp = g.p.max; wait(.6); warned &= g.p.hp == hp;
 			}
 		}
 		// Vennen går utenom vegger og holder følge
@@ -224,9 +236,29 @@ static void prison(Game& g)
 	expect(hidden, "kister i en stengt celle kan ikke knuses utenfra");
 	expect(honest, "alle fanger svarer, og en skatt sier ingenting");
 	expect(seen[0] && seen[1] && seen[2] && friends && foes, "venner slutter seg til deg, og fiender kommer ut alene");
+	expect(tense, "man får ikke vite hvem fangen er før den har gått ut av cellen");
+	expect(dressed, "fangene har sine egne figurer, også den falske");
+	expect(turns, "den falske fangen forvandler seg foran deg");
 	expect(warned, "en fiende gjør ingenting det første sekundet");
 	expect(stays, "vennen finner veien tilbake til deg");
 	expect(leaves, "vennen blir igjen når du går videre");
+	room(g, Theme::Celler, Goal::Nokkel, 1);
+	const Sheet* jailer = g.foes[static_cast<size_t>(g.spawn(Foe::Vokter, 0, 0))].sheet; room(g, Theme::Krypt, Goal::Nokkel, 1);
+	expect(jailer == &g.assets.sheets.at("jailer") && g.foes[static_cast<size_t>(g.spawn(Foe::Vokter, 0, 0))].sheet == &g.assets.sheets.at("vokter"), "vakten med nøkkelen er fangevokter bare i fengselet");
+	// Alarmen går én gang, når man kommer inn i et vaktrom der noen er på vakt
+	int rang = 0, rooms = 0;
+	for (u32 seed = 1; seed < 40 && rooms < 3; seed++)
+	{
+		room(g, Theme::Celler, Goal::Sjeler, seed); g.useBot = false; g.p.inv = 1e9; hush();
+		for (const Room& q : g.F.rooms) if (roomDefs()[static_cast<size_t>(q.def)].kin == KinGuard)
+		{
+			wait(.1); loud &= !heard(Sfx::Alarm); g.p.x = q.cx; g.p.z = q.cz; g.foes.clear(); g.spawn(Foe::Skjelett, q.cx + 1, q.cz);
+			wait(.1); rang += heard(Sfx::Alarm); hush(); wait(.3); rooms++; loud &= !heard(Sfx::Alarm); break;
+		}
+	}
+	expect(rooms == 3 && rang == 3, "alarmen går én gang når man går inn i vaktrommet");
+	expect(loud, "spaken, gitteret og fangene har egne lyder");
+	expect(g.audio.want == Audio::Cells, "fengselet har egen musikk");
 	// Vennen slåss, men runden er tapt når du faller
 	room(g, Theme::Celler, Goal::Sjeler, 1); g.useBot = false;
 	{ Player& h = g.join(Cls::Warrior); h.guest = true; h.hp = h.max = 4; }
