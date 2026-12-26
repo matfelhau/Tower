@@ -254,6 +254,7 @@ public:
 	}
 	void shadow(double x, double z, double h, double r);
 	int frame(const Sheet& s, const char* anim, double dir, int i) const;
+	double covered(const Sheet& s, int fi, double x, double y, double z) const;
 	void actor(const Sheet& s, int fi, double x, double y, double z, const ActorStyle& o);
 	/** Pynt som beveger seg, som en dør. Den tegnes i hvert bilde, før figurene. */
 	void moving(const char* name, double x, double y, double z);

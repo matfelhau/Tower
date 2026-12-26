@@ -47,28 +47,33 @@ void Game::resize(int screenW, int screenH)
 /** Kampen går i faste trinn, uansett bildetid. Bildet vises mellom de to siste trinnene, så bevegelsen er like myk som før. */
 void Game::tick(double dt, const Input& in)
 {
-	dt = std::min(dt, .033);
+	// En treg PC skal ikke gi tregere kamp. Lengre hakk enn dette tas ikke igjen, for da kunne helten blitt truffet mens bildet sto stille.
+	dt = std::min(dt, .1);
 	in_ = in;
 	if (in.mouseMoved || in.click || in.attackByMouse) mouseUsed = true;
 	if (in.usesPad || (in.attack && !in.attackByMouse)) mouseUsed = false;
 	if (in.usesPad) padUsed = true; else if (in.mouseMoved || in.click || in.attack || in.use || hyp(in.moveX, in.moveY) > 0) padUsed = false;
 	mouseX = in.mouseX; mouseY = in.mouseY; hasMouse = in.hasMouse;
 	pointerX = mouseX * viewW + R.subX; pointerY = mouseY * viewH + R.subY;
-	if ((in.pause || in.map) && (mode == Mode::Play || mode == Mode::Pause)) { pause(mode == Mode::Play); in_.back = false; }
+	if ((in.pause || in.map) && (mode == Mode::Play || mode == Mode::Pause)) 
+	{
+		// Andre knapper i samme bilde skal ikke trykke på menyen som nettopp kom fram
+		pause(mode == Mode::Play); in_.back = in_.accept = in_.click = in_.attack = in_.attackByMouse = false;
+	}
 	else if (mode == Mode::Play && in.dash) dash();
 	if (mode == Mode::Play) for (int i = 0; i < SlotCount; i++) if (in.cast[static_cast<size_t>(i)]) cast(p, i);
 	score();
 	// Et trykk gjelder i ett trinn, og venter hvis dette bildet er for kort til et trinn
 	const Mode before = mode;
-	pressed.click |= in_.click; pressed.use |= in_.use;
-	const bool click = in_.click, use = in_.use;
+	pressed.click |= in_.click; pressed.use |= in_.use; pressed.attack |= in_.attack;
+	const bool click = in_.click, use = in_.use, attack = in_.attack;
 	for (slack += dt; slack >= Beat - 1e-9; slack -= Beat)
 	{
-		in_.click = pressed.click; in_.use = pressed.use; pressed = Input();
+		in_.click = pressed.click; in_.use = pressed.use; in_.attack = attack || pressed.attack; pressed = Input();
 		for (Player& h : party) { h.ox = h.x; h.oy = h.y; h.oz = h.z; }
 		step(Beat);
 	}
-	in_.click = click && mode == before; in_.use = use && mode == before; in_.accept &= mode == before;
+	in_.attack = attack; in_.click = click && mode == before; in_.use = use && mode == before; in_.accept &= mode == before;
 	if (mode != Mode::Play) pressed = Input();
 	save.pending = run.lab || run.paid ? 0 : run.souls;
 
@@ -1024,11 +1029,12 @@ void Game::world(double dt)
 		audio.play(Sfx::Soul);
 		tally(s.key ? "keys" : "souls");
 		if (s.key) { got++; continue; }
-		const int worth = 1 + chance(stat(h, Stat::Greed));
+		Player& to = h.guest ? p : h; // sjelene vennen plukker opp, er dine
+		const int worth = 1 + chance(stat(to, Stat::Greed));
 		if (worth > 1) tally("souls");
 		if (!run.lab) run.souls += worth;
 		if (F.spec.goal == Goal::Sjeler && !s.loose) got++;
-		if (++h.soul >= (skill(h, Stat::Feast) ? 6 : 9) && h.hp < h.max) { h.soul = 0; h.hp++; }
+		if (++to.soul >= (skill(to, Stat::Feast) ? 6 : 9) && to.hp < to.max) { to.soul = 0; to.hp++; }
 	}
 	for (Shot& s : shots)
 	{
