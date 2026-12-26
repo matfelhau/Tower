@@ -14,7 +14,7 @@ inline const u32 Ground = hexColor("#150f18"), Well = hexColor("#0f0a12"), Deep 
 
 enum Id
 {
-	Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, Back, Resume, ToMenu, Again, EnterDoor, Stay,
+	Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, Back, Resume, ToMenu, Again, EnterDoor, Stay, TakeAll, Strike, Walk,
 	VolAll = 20, VolMusic, VolFx, VolAmb, ShakeBy, FullScreen, LargeText, Flashes, FadeBar, Numbers, Reset,
 	LearnIt = 32, Zoom, Forget, Shut,
 	FirstTab = 40, FirstSide = 50, FirstFoe = 60, FirstEcho = 90, FirstSkill = 100
@@ -44,6 +44,7 @@ inline std::string mmss(double t)
 	std::snprintf(b, sizeof(b), "%d:%02d", static_cast<int>(t) / 60, static_cast<int>(t) % 60);
 	return b;
 }
+inline std::string big(int n) { std::string s = std::to_string(n); for (int i = static_cast<int>(s.size()) - 3; i > 0; i -= 3) s.insert(static_cast<size_t>(i), " "); return s; }
 inline int total(const std::map<std::string, int>& m) { int n = 0; for (const auto& q : m) n += q.second; return n; }
 inline std::string top(const std::map<std::string, int>& m)
 {

@@ -298,15 +298,17 @@ bool Game::useful(Echo e) const
 	return true;
 }
 
-void Game::offer()
+void Game::offer(Gift g)
 {
 	// Frøet til etasjen avgjør, så samme runde gir samme valg
-	Rng r(run.plan[static_cast<size_t>(run.i)].seed * 31u + static_cast<u32>(run.i) + 7u);
+	const u32 seed = run.plan[static_cast<size_t>(run.i)].seed * 31u + static_cast<u32>(run.i) + 7u + static_cast<u32>(g) * 977u;
+	Rng r(seed);
 	std::vector<Echo> l;
 	for (int i = 0; i < EchoCount; i++) if (useful(static_cast<Echo>(i))) l.push_back(static_cast<Echo>(i));
 	l = r.shuffle(l);
 	std::copy_n(l.begin(), offers.size(), offers.begin());
-	mode = Mode::Echoes; focus = 1; chooseT = uiT; saveDirty = true;
+	gift = g; if (g == Gift::Bargain) curse_ = nextCurse(seed);
+	mode = Mode::Echoes; focus = g == Gift::Three ? 0 : 1; chooseT = uiT; saveDirty = true;
 }
 
 void Game::gain(Echo e)
@@ -325,12 +327,13 @@ void Game::gain(Echo e)
 Game::Cards Game::cards() const
 {
 	const int W = shownW(), H = shownH(); const bool s = tight();
-	const int w = s ? 184 : 208, h = s ? 212 : 286, gap = s ? 16 : 30;
+	const int w = s ? 184 : 208, h = s ? 212 : gift == Gift::One ? 286 : 274, gap = s ? 16 : 30;
 	return {w, h, gap, (W - w * 3 - gap * 2) / 2, s ? std::max(62, H / 2 - 118) : H / 2 - 154};
 }
 
 void Game::choosing()
 {
+	if (gift != Gift::One) { giftButtons(); return; }
 	const Cards c = cards();
 	buttons.clear();
 	for (int i = 0; i < 3; i++) buttons.push_back({FirstEcho + i, c.x + i * (c.w + c.gap), c.y, c.w, c.h, echoDef(offers[static_cast<size_t>(i)]).name, 1});
@@ -358,10 +361,12 @@ void Game::echoIcon(Echo e, int x, int y)
 void Game::echoRow(int cx, int y)
 {
 	int n = 0; for (int i = 0; i < EchoCount; i++) n += run.echo[static_cast<size_t>(i)] > 0;
+	for (const int q : run.curse) n += q > 0;
 	if (!n) return;
-	middle(cx, y, "You carry", Dim);
+	if (y + 50 < shownH()) middle(cx, y, "You carry", Dim); else y -= 14; // på en liten skjerm er ikonene nok
 	int x = cx - (n * 34 - 6) / 2;
 	for (int i = 0; i < EchoCount; i++) if (run.echo[static_cast<size_t>(i)]) { echoIcon(static_cast<Echo>(i), x, y + 20); x += 34; }
+	for (int i = 0; i < CurseCount; i++) if (run.curse[static_cast<size_t>(i)]) { curseIcon(static_cast<Curse>(i), x, y + 20); x += 34; }
 }
 
 /** Det man har, under spill: en rad per familie. Svarer med hvor neste rad kan stå. */
@@ -374,7 +379,29 @@ int Game::echoStrip(int x, int y)
 		for (int i = k * 3; i < k * 3 + 3; i++) if (run.echo[static_cast<size_t>(i)]) { echoIcon(static_cast<Echo>(i), X, y + (whole_ ? 3 : 0)); X += 33; any = true; }
 		if (any) y += whole_ ? 40 : 34;
 	}
+	bool any = false;
+	for (int i = 0; i < CurseCount; i++) if (run.curse[static_cast<size_t>(i)]) { curseIcon(static_cast<Curse>(i), x, y); x += 33; any = true; }
+	if (any) y += 34;
 	return y;
+}
+
+int Game::cardTop(const char* icon, const char* name, u32 c, u32 mid, u32 deep, int x, int y, int w, int h, bool on)
+{
+	const bool s = tight();
+	if (on) for (int i = 4; i > 0; i--) { const int g = 4 + i * 2; U.rect(x - g, y - g, w + g * 2, h + g * 2, blend(c, Line, .62 + i * .08)); }
+	U.rect(x - 4, y - 4, w + 8, h + 8, Line); U.rect(x - 3, y - 3, w + 6, h + 6, on ? Gold : Rust); U.rect(x - 1, y - 1, w + 2, h + 2, Line); U.rect(x, y, w, h, Ground);
+	const int ah = s ? 72 : 128, aw = w - 16;
+	U.rect(x + 8, y + 8, aw, ah, deep);
+	for (int b = 0; b < ah; b += 2) for (int a = 0; a < aw; a += 2) { const double d = 1 - hyp((a - aw / 2.) / (aw * .62), (b - ah * .52) / (ah * .7)); if (d > .05 + R.dither(a / 2, b / 2)) U.rect(x + 8 + a, y + 8 + b, 2, 2, mid); }
+	const u32 edge = on ? c : blend(c, Line, .45);
+	U.rect(x + 8, y + 8, aw, 1, edge); U.rect(x + 8, y + 7 + ah, aw, 1, edge); U.rect(x + 8, y + 8, 1, ah, edge); U.rect(x + 7 + aw, y + 8, 1, ah, edge);
+	for (const int a : {x - 6, x + w - 3}) for (const int b : {y - 6, y + h - 3}) { U.rect(a - 1, b - 1, 11, 11, Line); U.rect(a, b, 9, 9, on ? Gold : Edge); U.rect(a + 2, b + 2, 5, 5, Line); U.rect(a + 3, b + 3, 3, 3, c); }
+	const int big = s ? 48 : 96; pic(std::string(icon) + "48", x + (w - big) / 2, y + 8 + (ah - big) / 2, big / 48);
+	int ty = y + ah + (s ? 14 : 20);
+	const int fits = U.textWidth(name, 2) <= w - 12 ? 2 : 1;
+	U.text(x + (w - U.textWidth(name, fits)) / 2, ty + (fits > 1 ? 0 : 6), name, on ? Bright : Text, fits, true, on && fits > 1);
+	ty += s ? 24 : 30;
+	return ty;
 }
 
 void Game::echoCard(Echo e, int x, int y, int w, int h, bool on, int key)
@@ -382,18 +409,8 @@ void Game::echoCard(Echo e, int x, int y, int w, int h, bool on, int key)
 	const bool s = tight();
 	const EchoDef& D = echoDef(e); const Family k = familyOf(e); const FamilyDef& K = familyDef(k);
 	const int own = level(e), first = static_cast<int>(k) * 3;
-	if (on) { y -= s ? 6 : 10; for (int i = 4; i > 0; i--) { const int g = 4 + i * 2; U.rect(x - g, y - g, w + g * 2, h + g * 2, blend(K.color, Line, .62 + i * .08)); } }
-	U.rect(x - 4, y - 4, w + 8, h + 8, Line); U.rect(x - 3, y - 3, w + 6, h + 6, on ? Gold : Rust); U.rect(x - 1, y - 1, w + 2, h + 2, Line); U.rect(x, y, w, h, Ground);
-	const int ah = s ? 72 : 128, aw = w - 16;
-	U.rect(x + 8, y + 8, aw, ah, K.deep);
-	for (int b = 0; b < ah; b += 2) for (int a = 0; a < aw; a += 2) { const double d = 1 - hyp((a - aw / 2.) / (aw * .62), (b - ah * .52) / (ah * .7)); if (d > .05 + R.dither(a / 2, b / 2)) U.rect(x + 8 + a, y + 8 + b, 2, 2, K.mid); }
-	const u32 edge = on ? K.color : blend(K.color, Line, .45);
-	U.rect(x + 8, y + 8, aw, 1, edge); U.rect(x + 8, y + 7 + ah, aw, 1, edge); U.rect(x + 8, y + 8, 1, ah, edge); U.rect(x + 7 + aw, y + 8, 1, ah, edge);
-	for (const int a : {x - 6, x + w - 3}) for (const int b : {y - 6, y + h - 3}) { U.rect(a - 1, b - 1, 11, 11, Line); U.rect(a, b, 9, 9, on ? Gold : Edge); U.rect(a + 2, b + 2, 5, 5, Line); U.rect(a + 3, b + 3, 3, 3, K.color); }
-	const int big = s ? 48 : 96; pic(std::string(D.icon) + "48", x + (w - big) / 2, y + 8 + (ah - big) / 2, big / 48);
-	int ty = y + ah + (s ? 14 : 20);
-	U.text(x + (w - U.textWidth(D.name, 2)) / 2, ty, D.name, on ? Bright : Text, 2, true, on);
-	ty += s ? 24 : 30;
+	if (on) y -= s ? 6 : 10;
+	int ty = cardTop(D.icon, D.name, K.color, K.mid, K.deep, x, y, w, h, on);
 	middle(x + w / 2, ty, std::string(K.name) + (own ? "  " + roman(own) + " > " + roman(own + 1) : ""), K.color);
 	ty += s ? 17 : 22;
 	for (const std::string& l : U.wrap(own ? D.again : D.first, w - 24)) { middle(x + w / 2, ty, l, Text); ty += s ? 14 : 17; }
@@ -410,11 +427,12 @@ void Game::echoCard(Echo e, int x, int y, int w, int h, bool on, int key)
 		U.rect(a, by, 16, 16, Line); U.rect(a + 1, by + 1, 14, 14, has_ ? K.color : me ? Gold : hexColor("#3a2c40")); U.rect(a + 3, by + 3, 10, 10, has_ ? blend(K.color, Ground, .55) : hexColor("#130d17"));
 		if (has_ || me) pic(std::string(echoDef(q).icon) + "14", a + 1, by + 1);
 	}
-	keycap(x + w / 2 - 6, y + h + (s ? 9 : 13), std::to_string(key));
+	if (key) keycap(x + w / 2 - 6, y + h + (s ? 9 : 13), std::to_string(key));
 }
 
 void Game::echoScreen()
 {
+	if (gift != Gift::One) { giftScreen(); return; }
 	const bool s = tight(); const Cards c = cards(); const int cx = shownW() / 2;
 	R.dim(2);
 	const int scale_ = s ? 2 : 3, ty = s ? 8 : c.y - 82;

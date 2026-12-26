@@ -654,7 +654,7 @@ Floor buildHub()
 	F.posts = {cell(4, 1), cell(1, 4)};
 	F.lights = {cell(1, 1)};
 	F.cells[static_cast<size_t>(F.lights[0])].solid = F.cells[static_cast<size_t>(F.lights[0])].bare = true;
-	F.stone = fix("steinZ", 2, -5, true, 0, -.27);
+	F.stone = fix("steinX", -5, 0, true, -.27, 0);
 	fix("krypt_d2", -4, 4, false); fix("kapell_d1", 5, -2, false); fix("kapell_d1", -2, 5, false);
 	F.altar = fix("alter", 14, 0);
 	fix("hylle", 12, -4, true, 0, -.15); fix("hylle", 14, -4, true, 0, -.15); fix("hylle", 16, -4, true, 0, -.15);
@@ -665,6 +665,7 @@ Floor buildHub()
 	Rng r(11);
 	raiseWalls(F, r);
 	for (const auto& q : std::vector<std::array<int, 3>>{{-6, 2, 1}, {-6, -2, 1}, {-2, -6, 0}}) { Doorway d; if (doorAt(F, H + q[0], H + q[1], q[2] != 0, d)) F.doors.push_back(d); }
+	{ Doorway d; if (doorAt(F, H + 2, H - 6, false, d)) { d.stair = true; F.doors.push_back(d); } }
 	return F;
 }
 
@@ -716,10 +717,33 @@ std::vector<FloorSpec> planRun(u32 seed, int loop)
 	return plan;
 }
 
+FloorSpec stairFloor(u32 seed, int i)
+{
+	// Fem og fem etasjer hører sammen: fire ulike temaer og så en sjef
+	const int part = i / 5, n = i % 5;
+	Rng r(seed + static_cast<u32>(part) * 7919u);
+	const std::vector<Theme> t = r.shuffle(std::vector<Theme>{Theme::Krypt, Theme::Druknet, Theme::Kapell, Theme::Galleri, Theme::Celler});
+	const std::vector<Rule> mixed = r.shuffle(std::vector<Rule>{Rule::Gjenreis, Rule::Tidevann, Rule::Morke, Rule::Speil});
+	Rng q(seed * 31u + static_cast<u32>(i) * 104729u + 11u);
+	FloorSpec s;
+	s.theme = n == 4 ? Theme::Klokke : t[static_cast<size_t>(n)];
+	const ThemeDef& T = themeDef(s.theme);
+	if (T.rule >= 0) s.rules = {part && s.theme != Theme::Celler ? mixed[static_cast<size_t>(n % 4)] : static_cast<Rule>(T.rule)};
+	else if (part > 1) s.rules = {q.pick(std::vector<Rule>{Rule::Gjenreis, Rule::Morke})};
+	// Fra etasje 11 gjelder to lover på en gang
+	if (part > 1 && !T.boss) if (const Rule more = mixed[static_cast<size_t>((n + 1) % 4)]; !s.has(more)) s.rules.push_back(more);
+	s.goal = T.boss ? Goal::Boss : s.has(Rule::Morke) ? Goal::Lys : q.pick(T.goals);
+	s.boss = part % 2 ? Foe::Klokkeren : Foe::Vokter;
+	s.grade = part ? 2 : 1; s.depth = i; s.crowd = std::min(2.2, .9 + .06 * i);
+	s.seed = static_cast<u32>(q.range(1, 1000000000));
+	return s;
+}
+
 /** Etasjene bak en dør. Faste etasjer får nye rom for hvert frø, men temaet, målet og rekkefølgen er lik. */
 std::vector<FloorSpec> planDoor(const DoorDef& d, u32 seed)
 {
 	std::vector<FloorSpec> plan;
+	if (d.endless) { for (int i = 0; i < 10; i++) plan.push_back(stairFloor(seed, i)); return plan; } // resten kommer mens man klatrer
 	if (d.floors.empty()) plan = planRun(seed, d.loop);
 	Rng r(seed);
 	for (const DoorFloor& f : d.floors)

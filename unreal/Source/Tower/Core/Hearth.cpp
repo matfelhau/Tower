@@ -25,7 +25,7 @@ std::vector<Game::Thing> Game::things() const
 	for (size_t i = 0; i < F.doors.size(); i++)
 	{
 		const Doorway& w = F.doors[i]; const DoorDef& d = doorDefs()[i];
-		Thing a{Thing::Door, static_cast<int>(i), &props, props.names.at(w.fx ? "porX" : "porZ"), w.x(), 0, w.z(), w.front, 1.7, d.name, "Enter", ""};
+		Thing a{Thing::Door, static_cast<int>(i), &props, props.names.at(w.stair ? "porS" : w.fx ? "porX" : "porZ"), w.x(), 0, w.z(), w.front, 1.7, d.name, d.endless ? "Climb" : "Enter", ""};
 		if (!unlocked(a.i)) for (const DoorDef& e : doorDefs()) if (std::string(e.id) == d.needs) a.lock = std::string("Locked. Finish ") + e.name + " first.";
 		l.push_back(a);
 	}
@@ -120,7 +120,7 @@ void Game::sign(const Thing& a, bool near_)
 	// Plassen til helten, litt romslig og uten å følge hvert skritt, så skiltet står i ro
 	int px, py; R.project(p.x, p.y, p.z, px, py);
 	const int hx0 = ux(px - 20) - 4, hx1 = ux(px + 20) + 4, hy0 = uy(py - 60), hy1 = uy(py + 4);
-	auto fits = [&](int a_, int b) { return b >= (cardT > 0 ? 110 : 8) && b + h + 8 <= H && a_ >= 6 && a_ + w + 6 <= W && (a_ - 3 >= hx1 || a_ + w + 3 <= hx0 || b - 9 >= hy1 || b + h + 9 <= hy0); };
+	auto fits = [&](int a_, int b) { return !(F.spec.hub && a_ + w + 8 > W - 150 && b < 66) && b >= (cardT > 0 ? 110 : 8) && b + h + 8 <= H && a_ >= 6 && a_ + w + 6 <= W && (a_ - 3 >= hx1 || a_ + w + 3 <= hx0 || b - 9 >= hy1 || b + h + 9 <= hy0); };
 	const int mid = clampi(tip - w / 2, 6, W - w - 6);
 	// Helst midt over tingen, ellers til siden for helten, og til slutt under eller over begge to
 	int x = mid, y = over_;
