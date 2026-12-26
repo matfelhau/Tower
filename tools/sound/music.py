@@ -4,7 +4,8 @@ music_hub      The Hearth: klaver, harpe, stryk og en cello som synger. Går i r
 music_floor    Etasjene: et dypt teppe som skifter langsomt. Går i ring.
 music_tension  Legges oppå teppet når fiender er våkne: dempede slag og korte celloer. Samme ring, delt i to.
 music_phrase   Korte, ensomme fraser som spillet spiller i tilfeldig rekkefølge med stillhet imellom, så to etasjer aldri høres like ut.
-music_boss     Sjefen: jagende celloer, pauker og mørkt messing. Går i ring."""
+music_boss     Sjefen: jagende celloer, pauker og mørkt messing. Går i ring.
+music_stair    The Endless Stair: fire lag som går i takt. Det første ligger alltid der, og de andre kommer inn når man klatrer."""
 import functools, glob, json, re
 from dsp import *
 I = f'{HERE}/instruments'; ORC = f'{I}/orchestra/package/samples'
@@ -132,8 +133,33 @@ def boss():
     for t, s in ((16, 'D4:3 F4:1 Bb4:4 G4:3 E4:1 C5:4 A4:6 F4:2 E4:4 C#4:4'), (24, 'D4:4 G4:4 F4:4 D4:4 Bb4:4 G4:4 A4:4 C#5:3 -:1')):
         T.line('violin', s, t * bar, b, -14, -.35, bright=2600, up=.07, down=.3); T.line('cellof', re.sub(r'(\D)(\d):', lambda m: f'{m[1]}{int(m[2]) - 1}:', s), t * bar, b, -15, .2, bright=2000, up=.06, down=.3); T.line('hornf', re.sub(r'(\D)(\d):', lambda m: f'{m[1]}{int(m[2]) - 1}:', s), t * bar, b, -17, -.4, bright=1500, up=.06, down=.3)
     return T.ring(2., .35, -25)
-def make(name): return globals()[name]()
+def stair(part):
+    """24 takter i 90 slag. Alle lagene følger de samme akkordene, så de kan legges oppå hverandre når som helst."""
+    b = 60 / 90; bar = 4 * b; T = Track(24 * bar); r = np.random.default_rng(20 + part)
+    chords = (['D2 A2 F3'] * 2 + ['Bb1 F2 D3'] * 2 + ['G1 D2 Bb2'] * 2 + ['A1 E2 C#3'] * 2) * 2 + ['F2 C3 A3', 'F2 C3 A3', 'C2 G2 E3', 'C2 G2 E3', 'Bb1 F2 D3', 'G1 D2 Bb2', 'A1 E2 A2', 'A1 E2 C#3']
+    for i, c in enumerate(chords):
+        t = i * bar; n = [midi(q) for q in c.split()]; low = n[0] + 12 if n[0] < 36 else n[0]
+        if part == 0:  # trappen: et trinn om gangen, oppover
+            for q, k in enumerate((0, 1, 2, 3, 4, 3, 2, 1)): T.add('harp', (n + [n[0] + 24, n[1] + 24 if n[1] < 50 else n[1] + 12])[k] + 12, t + q * b / 2 + r.uniform(0, .015), 1.6, -13 - (q > 0) * 2 + r.uniform(-1, 1), .3, bright=1900, down=.8)
+            if i % 2 == 0: T.pad('basses', c.split()[0], t - .5, 2 * bar + 1, -13, .1, bright=480); T.pad('cello', ' '.join(c.split()[1:]), t - .5, 2 * bar + 1, -17, -.3, bright=1100)
+        if part == 1:  # puls
+            for q in range(8): T.add('spic', low + (12 if q in (3, 6) else 0), t + q * b / 2 + r.uniform(0, .01), .45, -12 + (4 if q in (0, 3, 6) else 0) + r.uniform(-1.2, 1), .25, bright=1600, down=.18)
+            for at, g in ((0, 0), (2.5, -4)): T.add('bassdrum', 60, t + at * b, 1.4, -10 + g, 0, bright=420)
+        if part == 2:  # pauker og bratsj
+            for at, g in ((0, 0), (1.5, -4), (3, -3)) if i % 2 == 0 else ((0, -1), (2, -4), (3, -3), (3.5, -1)): T.add('timpani', 38 if n[0] % 12 in (2, 10, 5) else 45, t + at * b, 1, -11 + g, -.4, bright=800)
+            for q in range(8): T.add('spicf' if q % 4 == 0 else 'spic', low + (12, 19 if n[1] - n[0] == 7 else 12, 24, 12)[q % 4], t + (q + .5) * b / 2, .3, -16 + r.uniform(-1, 1), -.35, bright=2100, down=.12)
+            if i % 2 == 0: T.pad('tuba', 'D2' if low == 38 else c.split()[0], t, 1.7 * bar, -17, .1, bright=650, up=.08, down=.5)
+        if part == 3 and i % 8 == 0 and i: T.add('cymbal', 60, t, 3, -26, .2, bright=4200, down=1.5)
+        if part == 3: T.add('bassdrum', 60, t + 1.5 * b, 1., -11, .1, bright=460); T.add('bassdrum', 60, t + 3.5 * b, 1., -12, -.1, bright=460)
+    if part == 1: T.line('cello', 'D3:6 F3:2 D3:6 Bb2:2 G3:5 F3:1 D3:2 E3:4 C#3:4', 8 * bar, b, -12, .15, bright=1700, up=.12, down=.4)
+    if part == 2: T.line('hornf', 'D3:4 A3:4 Bb3:6 A3:2 G3:4 Bb3:4 A3:8 F3:4 A3:4 D4:6 C4:2 Bb3:4 G3:4 E3:4 C#4:4 C4:4 A3:4 G3:4 E3:4 F3:4 G3:4 A3:8', 0, b, -11, -.4, bright=1400, up=.07, down=.4)
+    if part == 3:
+        song = 'F4:4 A4:3 G4:1 F4:4 D4:4 G4:4 Bb4:4 A4:6 E4:2 F4:3 E4:1 D4:4 Bb4:5 A4:1 F4:2 G4:4 D4:4 C#4:4 E4:4 A4:6 C5:2 G4:4 E4:4 F4:4 D4:2 G4:2 A4:4 C#5:4'
+        T.line('violin', song, 0, b, -13, -.35, bright=2400, up=.08, down=.35); T.line('cellof', re.sub(r'(\D)(\d):', lambda m: f'{m[1]}{int(m[2]) - 1}:', song), 0, b, -14, .25, bright=1900, up=.07, down=.35)
+        T.line('bone', 'D3:8 D3:8 Bb2:8 C#3:8 D3:8 D3:8 Bb2:8 C#3:8 F3:8 E3:8 D3:4 Bb2:4 A2:4 C#3:4', 0, b, -15, .4, bright=1300, up=.06, down=.4)
+    return T.ring(2.6, .5, (-31, -31, -31, -30)[part])
+def make(name, *a): return globals()[name](*a)
 def tracks():
     from concurrent.futures import ProcessPoolExecutor
-    with ProcessPoolExecutor(3) as pool: a = list(pool.map(make, ('hub', 'boss', 'phrases', 'floor', 'tension')))
-    return dict(music_hub=[a[0]], music_floor=[a[3]], music_tension=[a[4]], music_phrase=a[2], music_boss=[a[1]])
+    with ProcessPoolExecutor(3) as pool: s = [pool.submit(make, 'stair', i) for i in range(4)]; a = list(pool.map(make, ('hub', 'boss', 'phrases', 'floor', 'tension'))); s = [q.result() for q in s]
+    return dict(music_hub=[a[0]], music_floor=[a[3]], music_tension=[a[4]], music_phrase=a[2], music_boss=[a[1]], **{f'music_stair{i + 1}': [q] for i, q in enumerate(s)})
