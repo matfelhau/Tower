@@ -36,7 +36,7 @@ std::vector<int> Game::pieces() const
 		for (size_t i = save.gear.items.size(); i-- > 0;)
 		{
 			const Item& it = save.gear.items[i]; Cls c; GearSpot s; const bool on = save.gear.wearer(it.id, c, s);
-			if (forgeTab == 0 && (on || it.rarity == Rarity::Legendary || it.id == save.gear.turn.id)) continue;
+			if (forgeTab == 0 && (on || save.gear.spared(it.id) || it.rarity == Rarity::Legendary || it.id == save.gear.turn.id)) continue;
 			if ((!on ? 2 : c == save.cls ? 0 : 1) == part) l.push_back(it.id);
 		}
 	return l;

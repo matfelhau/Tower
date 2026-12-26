@@ -174,10 +174,10 @@ void keys(const std::vector<u8>& data)
 	expect(g.mode == Mode::Pause, "P + Space må pause");
 	home(g);
 	g.save.souls = 500;
-	std::array<int, 14> visited{};
-	for (trial = 0; trial < 70; ++trial)
+	std::array<int, 15> visited{};
+	for (trial = 0; trial < 75; ++trial)
 	{
-		const int scene = trial % 14;
+		const int scene = trial % 15;
 		if (scene < 5)
 		{
 			g.showMenu();
@@ -208,6 +208,7 @@ void keys(const std::vector<u8>& data)
 				if (scene == 7) { tap(&Input::accept); check(g.leaving == 0, "dash og dør"); }
 			}
 		}
+		else if (scene == 14) { g.enterHub(); g.openWindow(Mode::Builds); check(g.mode == Mode::Builds, "oppsettene"); }
 		else if (scene == 13)
 		{
 			g.enterHub();
@@ -215,7 +216,7 @@ void keys(const std::vector<u8>& data)
 			for (int i = 0; i < 12; ++i) g.save.gear.add(rollItem(g.luck, static_cast<Cls>(i % 3), i));
 			for (int i : {1, -1, GridN, -GridN})
 			{
-				const Cell& c = g.F.cells.at((trial / 14 % 2 ? g.F.runes : g.F.anvil) + i);
+				const Cell& c = g.F.cells.at((trial / 15 % 2 ? g.F.runes : g.F.anvil) + i);
 				if (c.isFree()) { place(g, c); break; }
 			}
 			tap(&Input::use);
@@ -226,7 +227,7 @@ void keys(const std::vector<u8>& data)
 			g.startRun(0);
 			if (scene == 8) tap(&Input::pause);
 			if (scene == 9) { Input in; in.open[3] = true; g.tick(1./60, in); check(g.mode == Mode::Map, "kartet"); }
-			if (scene == 12) { g.run.echoes = true; g.offer(static_cast<Gift>(trial / 14 % 3)); check(g.mode == Mode::Echoes, "valg av Echo"); }
+			if (scene == 12) { g.run.echoes = true; g.offer(static_cast<Gift>(trial / 15 % 3)); check(g.mode == Mode::Echoes, "valg av Echo"); }
 			else if (scene >= 10)
 			{
 				g.p.inv = 0;
@@ -248,7 +249,7 @@ void keys(const std::vector<u8>& data)
 		home(g);
 	}
 	for (int n : visited) check(n > 0, "manglende meny");
-	std::puts("ok   4480 tilfeldige bilder, alle 14 tilstander og 70 returer til The Hearth");
+	std::puts("ok   4800 tilfeldige bilder, alle 15 tilstander og 75 returer til The Hearth");
 }
 }
 

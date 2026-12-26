@@ -44,7 +44,7 @@ std::vector<Game::Thing> Game::things() const
 		if (f.cell == F.desk) { l.push_back({Thing::Vault, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, 2.1, "The Vault", "Dress your heroes", ""}); continue; }
 		if (f.cell == F.anvil) { l.push_back({Thing::Forge, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, 2.1, "The Forge", "Sell and upgrade", ""}); continue; }
 		if (f.cell == F.runes) { l.push_back({Thing::Runes, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, 1.9, "The Rune Table", save.gear.turn.id ? "Choose your enchantment" : "Enchant your gear", ""}); continue; }
-		l.push_back({altar ? Thing::Altar : Thing::Stone, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, altar ? 2.1 : 1.9, altar ? "The Altar of Souls" : "The Stone of Deeds", altar ? "Open talents" : "Read your deeds", ""});
+		l.push_back({altar ? Thing::Altar : Thing::Stone, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, altar ? 2.1 : 1.9, altar ? "The Altar of Souls" : "The Stone of Deeds", altar ? "Open talents" : "Choose your build", ""});
 	}
 	return l;
 }
@@ -81,7 +81,7 @@ void Game::hub()
 		else if (a.kind == Thing::Altar) openWindow(Mode::Skills);
 		else if (a.kind == Thing::Vault) { openWindow(Mode::Character); vault = true; looked = save.cls; }
 		else if (a.kind == Thing::Forge || a.kind == Thing::Runes) { openWindow(Mode::Forge); openForge(a.kind == Thing::Runes ? 2 : 0); }
-		else openWindow(Mode::Records);
+		else openWindow(Mode::Builds);
 	}
 	const Cell* here = cellAt(p.x, p.z);
 	const int room = here ? here->room : -1;
