@@ -203,6 +203,7 @@ void Game::press(int id)
 {
 	auto go = [&](Mode m) { mode = m; focus = 0; };
 	if (id >= FirstSkill) { if (mayLearn()) learn(id - FirstSkill); else audio.play(Sfx::Locked, .7); return; }
+	if (id >= FirstEcho) { gain(offers[static_cast<size_t>(id - FirstEcho)]); mode = Mode::Play; buttons.clear(); climb(); return; }
 	audio.play(Sfx::Click);
 	switch (id)
 	{
@@ -257,6 +258,7 @@ void Game::slide(int id, double v)
 void Game::navigate()
 {
 	if (windowed()) { steer(); return; }
+	if (mode == Mode::Echoes) { choosing(); return; }
 	if (buttons.empty() || (mode == Mode::End && endT < .5)) return; // så et siste slag ikke velger noe på dødsskjermen
 	const int mx = mouseAtX(), my = mouseAtY();
 	int over_ = -1;
@@ -347,6 +349,7 @@ void Game::hud()
 	U.rect(M, y + 25, w, 4, hexColor("#33262e"));
 	U.rect(M, y + 25, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
 	abilities();
+	echoStrip(M, M);
 
 	const int mw = small ? 124 : 176, mh = small ? 78 : 108, mx = W - M - mw;
 	U.rect(mx - 3, M - 3, mw + 6, mh + 6, Line); U.rect(mx - 2, M - 2, mw + 4, mh + 4, Rust); U.rect(mx, M, mw, mh, Deep);
@@ -433,12 +436,12 @@ void Game::ui(double dt)
 {
 	endT = mode == Mode::End ? endT + dt : 0;
 	U.clear();
-	if (!windowed()) layout();
+	if (!windowed() && mode != Mode::Echoes) layout(); // valget av Echo lager knappene sine selv
 	const Mode before = mode;
 	navigate();
 	if (mode == Mode::Play) buttons.clear();
 	else if (windowed()) { window(); pointer(); return; }
-	else if (mode != before || in_.click || in_.accept) layout();
+	else if (mode != Mode::Echoes && (mode != before || in_.click || in_.accept)) layout();
 	const int L = U.W / 14, cy = U.H / 2, cx = U.W / 2;
 	auto center = [&](int x, int y, const std::string& s, u32 c, int scale = 1, bool title = false) { U.text(x - U.textWidth(s, scale) / 2, y, s, c, scale, true, title); };
 
@@ -481,6 +484,7 @@ void Game::ui(double dt)
 		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time) + (run.souls ? ",  " + std::to_string(run.souls) + " souls gathered" : ""), run.souls ? Teal : Dim);
 	}
 	if (mode == Mode::Ask) ask();
+	else if (mode == Mode::Echoes) echoScreen();
 	else if (mode != Mode::Pause) for (size_t i = 0; i < buttons.size(); i++) drawButton(buttons[i], static_cast<int>(i) == focus);
 	if (cardT > 0 && mode == Mode::Play)
 	{

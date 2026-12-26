@@ -104,6 +104,16 @@ bool Dev::one(Game& g, const std::string& line)
 		g.p.hp = g.p.max = classDef(g.p.cls).hp + g.save.tree(g.p.cls).stat(Stat::Hearts);
 		return true;
 	}
+	if (word == "echo")
+	{
+		// echo <id> <antall>, og echo on gir valget etter hver etasje
+		int n = 1;
+		in >> name;
+		if (name == "on") { g.run.echoes = true; return true; }
+		if (!(in >> n)) n = 1;
+		for (int i = 0; i < EchoCount; i++) if (name == echoDef(static_cast<Echo>(i)).id) { if (n < 0 || n > 999) return false; g.run.dev = true; g.run.echo[static_cast<size_t>(i)] = n; return true; }
+		return false;
+	}
 	if (word == "god") { immortal = !immortal; if (!immortal) g.p.inv = 0; return true; }
 	if (word == "heal") { g.p.hp = g.p.max; return true; }
 	if (word == "exit") { if (g.mode != Mode::Play || g.F.spec.hub || g.F.theme().boss) return false; g.F.need = 0; return true; }
