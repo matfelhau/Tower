@@ -19,6 +19,7 @@ public:
 	 *   hearth                      den trygge etasjen
 	 *   hero <warrior|wizard|hunter>
 	 *   foe <id fra Data.cpp> <antall>
+	 *   echo <id> [antall]          og echo on: velg en etter hver etasje
 	 *   souls <antall>    skills <all|none>    god    heal    exit
 	 */
 	bool command(Game& g, const std::string& line);
