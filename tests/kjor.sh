@@ -7,7 +7,8 @@ out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 src=(unreal/Source/Tower/Core/*.cpp)
 flags=(-std=c++17 -O2 -Iunreal/Source/Tower/Core -pthread)
 [ "$(stat -c %s unreal/Content/Tower/tower.bin)" -gt 100000 ] || { echo "tower.bin er ikke hentet. Kjør: git lfs pull"; exit 1; }
-# Har en tegning eller lyd blitt endret uten å bli pakket, vises den gamle i spillet
+[ "$(stat -c %s unreal/Content/Tower/sound.bin)" -gt 100000 ] || { echo "sound.bin er ikke hentet. Kjør: git lfs pull"; exit 1; }
+# Har en tegning blitt endret uten å bli pakket, vises den gamle i spillet
 if python3 -c "import numpy, PIL" 2>/dev/null; then python3 tools/unreal/pack.py --check || exit 1; fi
 
 "${CXX:-g++}" "${flags[@]}" tests/core.cpp "${src[@]}" -o "$out/core" & a=$!
@@ -15,7 +16,7 @@ if python3 -c "import numpy, PIL" 2>/dev/null; then python3 tools/unreal/pack.py
 wait $a && wait $b || { echo "Bygget feilet"; exit 1; }
 
 mkdir "$out/bilder"
-jobs=("core gen" "core input $out/bilder")
+jobs=("core gen" "core audio" "core input $out/bilder")
 for g in fiender utgang sjefer dorer kontroll skjerm lagring; do jobs+=("play $g"); done
 for d in 0 1 2; do for h in warrior wizard hunter; do jobs+=("core bot $h $d"); done; done
 
