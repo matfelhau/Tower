@@ -392,6 +392,17 @@ static const int Screens[][2] = {{1280, 720}, {1280, 800}, {1366, 768}, {1440, 9
 
 static void skjerm()
 {
+	{
+		// Linjene i What's New må få plass på den smaleste skjermen
+		std::string bad;
+		for (const auto& z : Screens)
+		{
+			Play q; q.g.save = Save(); q.g.resize(z[0], z[1]); q.g.showMenu(); q.g.mode = Mode::News; q.wait(.05);
+			std::vector<std::array<int, 4>> notes; q.g.U.notes = &notes; q.g.tick(1 / 60., Input()); q.g.U.notes = nullptr;
+			for (const auto& a : notes) if (a[0] < 0 || a[0] + a[2] > q.g.shownW() - 4 || a[1] + a[3] > q.g.shownH()) bad += " " + std::to_string(z[0]) + "x" + std::to_string(z[1]) + " y " + std::to_string(a[1]);
+		}
+		expect(bad.empty(), "What's New får plass på alle skjermer" + bad);
+	}
 	for (const auto& s : Screens)
 	{
 		const std::string size = std::to_string(s[0]) + "x" + std::to_string(s[1]);
