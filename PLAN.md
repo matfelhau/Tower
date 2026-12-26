@@ -21,12 +21,13 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | **0.0.5** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
 | **0.0.6** Grunnmur | Tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.0.5 |
 | **0.0.7** Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.5. Kan lages samtidig med 0.0.6 |
+| **0.0.8** The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner | 0.0.7. Kan lages samtidig med 0.1.0 |
 | **0.1.0** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | 0.0.6 |
 | **0.2.0** Gear | Inventory, karakterpanel, felles lager og smie | 0.1.0 |
 | **0.3.0** Quests | Tracker, journal, legendary gear | 0.2.0 |
-| **0.4.0** Nye steder | The Frozen War: ny dør og nytt biom, med The Twin Widows | 0.0.7 og 0.1.0. Bør komme etter 0.3.0 |
+| **0.4.0** Nye steder | The Frozen War: ny dør og nytt biom, med The Twin Widows. The Endless Ball | 0.0.7 og 0.1.0. Bør komme etter 0.3.0 |
 | **0.5.0** Party | Helter spillet styrer, med gear fra basen | 0.0.6 og 0.2.0 |
-| **0.6.0 til 0.8.0** Hele spillet | Fusions, flere dører og biomer, slutt, historie, balanse | 0.3.0, 0.4.0 og 0.5.0 |
+| **0.6.0 til 0.8.0** Hele spillet | Fusions, The Singing Mine, The Bone Foundry, flere dører og biomer, slutt, historie, balanse | 0.3.0, 0.4.0 og 0.5.0 |
 | **0.9.0** Demo | En avgrenset utgave for fremmede spillere | Navn, Steam-side, ytelse |
 | **1.0.0** Lansering | Hollow Spire på Steam | Det demoen lærte oss |
 
@@ -50,7 +51,8 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 ## 0.0.7: Modulære etasjer
 - [Bestemt] Hver etasje genereres av moduler med varianter, som slås sammen så det ser bra ut og gir mening.
 - [Forslag] Grunnarbeidet kommer før 0.1.0 og prøves på de fire etasjetypene som finnes. The Endless Stair trenger variasjonen mest.
-- [Bestemt] Nye etasjetyper bygges først når Mathias har godkjent dem i idépanelet.
+- [Bestemt] Nye etasjetyper bygges først når Mathias har godkjent dem i idépanelet. Den første kommer i 0.0.8.
+- Tallene til oppslagsverket i 0.1.0 samles inn fra denne utgaven, så historikken finnes når sidene bygges ([sak 70](https://github.com/matfelhau/Tower/issues/70)).
 
 **Hva dagens system har** (lest i koden 26. desember 2026): tema, fire planløsninger, åtte romformer, mål og en regel per etasje. Testene sjekker at alt kan nås.
 
@@ -68,10 +70,20 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 
 **Ferdig når** ti runder på samme etasjetype ser ulike ut, hvert rom ser ut som det hører hjemme der, og en ny etasjetype kan legges til som data.
 
+## 0.0.8: The Endless Cells
+- [Bestemt] Et fengsel uten slutt. Spakene åpner celler, og den som sitter der, kan være venn, skatt eller fiende.
+- [Forslag] Den kommer først av de fire nye etasjetypene, fordi den bruker fiendene som finnes og viser om modulene fra 0.0.7 holder. Da får Mathias et nytt sted å prøve før de store systemene i 0.1.0.
+- Godkjente etasjetyper bygges én om gangen: The Endless Cells (0.0.8), The Endless Ball (0.4.0), The Singing Mine og The Bone Foundry (0.6.0). Hver får en regel, egne rom og et bindeledd. Detaljene står i sakene.
+
+**Ferdig når** ti runder på rad ser ulike ut, og Mathias forstår regelen uten forklaring.
+
 ## 0.1.0: Din egen klasse
 - [Bestemt] Talenter som gir aktive evner på egne taster.
 - [Bestemt] Et mye større talenttre som forgrener seg, betalt med sjeler. Det skal synes hva som er låst og hva det koster.
 - [Bestemt] Ny UI for statistikk, settings, kart og talenttre, etter skisser Mathias har godkjent. Microbar som kan utvides.
+- [Bestemt] Living Light: magi og eksplosjoner lyser opp rommet, og hver evne har sin farge. Lyset må først bli mye raskere, så spillet ikke hakker midt i kampen.
+- [Bestemt] Et oppslagsverk i spillet med statistikk: Bestiary (hver fiende og sjef, hvor mange du har drept, og hvor ofte de har drept deg), Tower notes (sidene med historie du finner) og Records (tall på tvers av alt). Det du ikke har møtt, er skjult.
+- [Forslag] Steder du har vært og Echoes du har funnet, får egne sider i Journal. Gear kommer til i 0.2.0 og oppskriftene til Fusions i 0.6.0.
 - [Bestemt] Echoes: krefter du velger underveis, som varer ut runden og kan kombineres.
 - [Bestemt] En egen, evig modus for moro skyld, der du blir så sterk som mulig.
 - [Bestemt] Echoes bygges én gang og prøves i den evige modusen først. Etter spilling avgjør Mathias om en mildere utgave også skal være i de vanlige dørene.
@@ -124,7 +136,8 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] The Twin Widows: to sjefer samtidig. Når den ene dør, arver den andre angrepene hennes. [Forslag] De er sjefene i The Frozen War.
 - [Bestemt] The Frozen War er den nye døren og det nye biomet: et slag frosset i tid. Det du går nær, våkner og fortsetter der det slapp, også pilene i luften. Lok en fiende foran en pil, så treffer den ham. Du velger selv hvor mye av slaget du vekker.
 - [Forslag] Rommene lages med de modulære etasjene fra 0.0.7, og «frosset» er en egenskap ved fiender og prosjektiler, ikke en egen utgave av hver.
-- Må prøves tidlig: hvor nær du må gå før noe våkner, og at det alltid synes hva som er i ferd med å våkne.
+- [Bestemt] The Endless Ball: de døde danser videre og bryr seg ikke om deg før du slår først. [Forslag] Den kommer rett etter The Frozen War, som egen liten utgave.
+- Må prøves tidlig i The Frozen War: hvor nær du må gå før noe våkner, og at det alltid synes hva som er i ferd med å våkne.
 - [Bestemt] Flere og vanskeligere dører, og biomer. Første nye dør får ett helt nytt biom, egne fiender og egen sjef.
 - [Bestemt, senere] Necromancer med ljå som fjerde klasse. [Forslag] Den kommer her.
 
@@ -155,6 +168,7 @@ Derfor kommer 0.0.6 før evner og gear.
 ## 0.6.0 til 0.8.0: Hele spillet
 - [Bestemt] Flere biomer og dører, og historien om tårnet.
 - [Bestemt] Fusions: smelt to evner sammen til én ny ved alteret. Du oppdager oppskriftene selv, og en bok i The Hearth husker dem. De åtte evnene gir 28 par, og vi starter med de seks villeste.
+- [Bestemt] To nye etasjetyper: The Singing Mine (skudd spretter fra krystaller som kan sprenge) og The Bone Foundry (glødende metall renner i pulser).
 - [Forslag] Fusions kommer som 0.6.0. Derfor bør evnene i 0.1.0 lages slik at en ny evne kan legges til som data.
 - [Forslag] Fem dører med hvert sitt preg og en siste sjef som gir spillet en slutt. Den evige modusen er målet for den som vil komme lengst mulig.
 - [Forslag] Statistikken på tvers av runder brukes til Steam-prestasjoner.
@@ -183,7 +197,7 @@ Sjekket 26. desember 2026.
 | Next Fest | Med 0.9.0 | [14. til 21. juni 2027](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027): påmelding innen 25. april, demo til godkjenning innen 17. mai for å være med i pressevisningen. Neste er i oktober 2027. [Februar er avlyst](https://www.keengamer.com/articles/news/valve-cancels-the-february-2027-steam-next-fest/). |
 | Opplysning om AI | Med Steam-siden | Steam ber om at [grafikk, kode og lyd laget med AI-hjelp oppgis](https://partner.steamgames.com/doc/gettingstarted/contentsurvey). Det gjelder dette spillet. |
 | Unreal | Etter lansering | [5 % av omsetningen over 1 million dollar](https://www.gamingonlinux.com/2026/12/epic-games-get-more-generous-with-the-new-unreal-engine-5-9-eula/page=1/). |
-| Lisenser | Før 0.9.0 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene er CC0, og forfatter og kilde står i `tools/sound/src/CREDITS.md`. Alle kildesidene er ikke åpnet én for én ennå. |
+| Lisenser | Før 0.9.0 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene er CC0, og forfatter og kilde står i `tools/sound/src/CREDITS.md`. 13 kildesider lot seg ikke lese automatisk og må åpnes i en nettleser. Listen kommer i CREDITS.md med #63. |
 
 [Forslag] Velg juni eller oktober når 0.3.0 er spilt, og senest i midten av april. Er ikke 0.4.0 god da, tar vi oktober.
 
