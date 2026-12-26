@@ -52,7 +52,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.0.9";
+constexpr const char* GameVersion = "0.1.0";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
@@ -347,10 +347,12 @@ struct Canvas
 // The Horde: Wave når en bølge kommer, Cleared når rommet er ryddet. Seal passer når dørene smeller igjen.
 // The Drowned Queen: Queen når hun kommer, Rise når vannet stiger ett trinn, Ripple der noe er på vei opp, Dive og Surface når hun synker og stiger, Drowned når en druknet stiger, Lash når ankeret slår i vannet.
 // The Choirmaster: Maestro når han kommer, Toll når et angrep slår ut, Hush når en sanger blir borte.
+// Gear: Rare, Epic og Legend når noe sjeldent faller, Take når det plukkes opp, Equip når det tas på, Sell, Upgrade (tredje slag etter 0,84 s), Enchant og Gem i The Forge.
+// The Named Dead: Named når den dukker opp, Unnamed når den faller. The Grave Robber: Jingle hvert halve sekund mens den er nær, Sack når sekken sprekker, Portal når portalen åpner seg.
 // Evnene: Shield, Harvest, Reap, Slam, Lance, Freeze (Winter Grave), Vanish (Shadow Step) og Fan.
 // Echoes: Flame, Bones og Souls når en i familien velges, og ...All når alle tre er samlet. Curse er The Bargain.
-enum class Sfx { Swing, Heavy, Lunge, Hit, Crush, Stick, Block, Draw, Shot, Magic, Hex, Boom, Dash, Hurt, Bone, Collapse, Slump, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Smash, Freeze, Slam, Vanish, Shield, Harvest, Reap, Lance, Fan, Flame, Bones, Souls, FlameAll, BonesAll, SoulsAll, Curse, Crate, Chest, Lever, Bars, Cage, Friend, Fiend, Alarm, Seal, Ringer, Warden, Herald, Fallen, Spree, Blaze, Rampage, Cooled, Wave, Cleared, Queen, Rise, Ripple, Dive, Surface, Drowned, Lash, Maestro, Toll, Hush };
-constexpr const char* SfxNames[] = {"swing", "heavy", "lunge", "hit", "crush", "stick", "block", "draw", "shot", "magic", "hex", "boom", "dash", "hurt", "bone", "collapse", "slump", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "smash", "freeze", "slam", "vanish", "shield", "harvest", "reap", "lance", "fan", "flame", "bones", "souls", "flameall", "bonesall", "soulsall", "curse", "crate", "chest", "lever", "bars", "cage", "friend", "fiend", "alarm", "seal", "ringer", "warden", "herald", "fallen", "spree", "blaze", "rampage", "cooled", "wave", "cleared", "queen", "rise", "ripple", "dive", "surface", "drowned", "lash", "maestro", "toll", "hush"};
+enum class Sfx { Swing, Heavy, Lunge, Hit, Crush, Stick, Block, Draw, Shot, Magic, Hex, Boom, Dash, Hurt, Bone, Collapse, Slump, Fade, Groan, Rattle, Whisper, Soul, Bell, Candle, Gate, Locked, Unlock, Learn, Death, Roar, Click, Smash, Freeze, Slam, Vanish, Shield, Harvest, Reap, Lance, Fan, Flame, Bones, Souls, FlameAll, BonesAll, SoulsAll, Curse, Crate, Chest, Lever, Bars, Cage, Friend, Fiend, Alarm, Seal, Ringer, Warden, Herald, Fallen, Spree, Blaze, Rampage, Cooled, Wave, Cleared, Queen, Rise, Ripple, Dive, Surface, Drowned, Lash, Maestro, Toll, Hush, Take, Equip, Sell, Upgrade, Enchant, Gem, Rare, Epic, Legend, Named, Unnamed, Jingle, Sack, Portal };
+constexpr const char* SfxNames[] = {"swing", "heavy", "lunge", "hit", "crush", "stick", "block", "draw", "shot", "magic", "hex", "boom", "dash", "hurt", "bone", "collapse", "slump", "fade", "groan", "rattle", "whisper", "soul", "bell", "candle", "gate", "locked", "unlock", "learn", "death", "roar", "click", "smash", "freeze", "slam", "vanish", "shield", "harvest", "reap", "lance", "fan", "flame", "bones", "souls", "flameall", "bonesall", "soulsall", "curse", "crate", "chest", "lever", "bars", "cage", "friend", "fiend", "alarm", "seal", "ringer", "warden", "herald", "fallen", "spree", "blaze", "rampage", "cooled", "wave", "cleared", "queen", "rise", "ripple", "dive", "surface", "drowned", "lash", "maestro", "toll", "hush", "take", "equip", "sell", "upgrade", "enchant", "gem", "rare", "epic", "legend", "named", "unnamed", "jingle", "sack", "portal"};
 constexpr size_t SfxCount = std::size(SfxNames);
 /** Hvor sterkt en lyd høres, og fra hvilken side: -1 er venstre, 1 er høyre. */
 struct Spot { double volume = 1, pan = 0; Spot() = default; Spot(double v, double p = 0) : volume(v), pan(p) {} Spot operator*(double k) const { return {volume * k, pan}; } };

@@ -24,12 +24,12 @@ Manner manner(Sfx s)
 	case Sfx::Draw: case Sfx::Swing: case Sfx::Dash: case Sfx::Lunge: return {.14, .06};
 	case Sfx::Magic: case Sfx::Hex: case Sfx::Soul: case Sfx::Freeze: case Sfx::Vanish: case Sfx::Lance: case Sfx::Harvest: case Sfx::Flame: case Sfx::Bones: case Sfx::Souls: return {.4, .06};
 	case Sfx::Groan: case Sfx::Rattle: case Sfx::Whisper: case Sfx::Fade: case Sfx::Hush: return {.5, .35};
-	case Sfx::Bell: case Sfx::Gate: case Sfx::Unlock: case Sfx::Learn: case Sfx::Death: case Sfx::Roar: case Sfx::FlameAll: case Sfx::BonesAll: case Sfx::SoulsAll: case Sfx::Curse: case Sfx::Bars: case Sfx::Cage: case Sfx::Friend: case Sfx::Fiend: case Sfx::Alarm: case Sfx::Seal: case Sfx::Ringer: case Sfx::Warden: case Sfx::Herald: case Sfx::Fallen: case Sfx::Spree: case Sfx::Blaze: case Sfx::Rampage: case Sfx::Cooled: case Sfx::Wave: case Sfx::Cleared: case Sfx::Queen: case Sfx::Rise: case Sfx::Maestro: return {.45, .3};
+	case Sfx::Bell: case Sfx::Gate: case Sfx::Unlock: case Sfx::Learn: case Sfx::Death: case Sfx::Roar: case Sfx::FlameAll: case Sfx::BonesAll: case Sfx::SoulsAll: case Sfx::Curse: case Sfx::Bars: case Sfx::Cage: case Sfx::Friend: case Sfx::Fiend: case Sfx::Alarm: case Sfx::Seal: case Sfx::Ringer: case Sfx::Warden: case Sfx::Herald: case Sfx::Fallen: case Sfx::Spree: case Sfx::Blaze: case Sfx::Rampage: case Sfx::Cooled: case Sfx::Wave: case Sfx::Cleared: case Sfx::Queen: case Sfx::Rise: case Sfx::Maestro: case Sfx::Upgrade: case Sfx::Enchant: case Sfx::Legend: case Sfx::Named: case Sfx::Unnamed: case Sfx::Portal: return {.45, .3};
 	default: return {};
 	}
 }
 /** Lyder med tone holder tonen, så de passer til musikken. */
-bool steady(Sfx s) { return s == Sfx::Bell || s == Sfx::Death || s == Sfx::Gate || s == Sfx::Unlock || s == Sfx::Learn || s == Sfx::Magic || s == Sfx::Hex || s == Sfx::Soul || s == Sfx::Freeze || s == Sfx::Candle || s == Sfx::Lance || s == Sfx::Harvest || (s >= Sfx::Flame && s <= Sfx::Curse) || s == Sfx::Friend || s == Sfx::Fiend || (s >= Sfx::Alarm && s <= Sfx::Rise) || s >= Sfx::Maestro; }
+bool steady(Sfx s) { return s == Sfx::Bell || s == Sfx::Death || s == Sfx::Gate || s == Sfx::Unlock || s == Sfx::Learn || s == Sfx::Magic || s == Sfx::Hex || s == Sfx::Soul || s == Sfx::Freeze || s == Sfx::Candle || s == Sfx::Lance || s == Sfx::Harvest || (s >= Sfx::Flame && s <= Sfx::Curse) || s == Sfx::Friend || s == Sfx::Fiend || (s >= Sfx::Alarm && s <= Sfx::Rise) || (s >= Sfx::Maestro && s <= Sfx::Hush) || (s >= Sfx::Upgrade && s <= Sfx::Unnamed) || s == Sfx::Portal; }
 /** Leser mellom prøvene langs en myk kurve. Rette streker ville lagt til en skarp sus. */
 double sample(const Clip& c, double at, int ch, bool loop)
 {

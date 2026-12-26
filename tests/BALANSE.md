@@ -30,6 +30,29 @@ Alle tjue ferdighetene koster 668 sjeler til sammen. Det er omtrent fem til sju 
 
 Kistene i The Drowned Hall gjør lite i 0.0.6 (b5464fc): Knuser man alt bak dør 2 eller 3, gir de i snitt 3 sjeler per runde, og krukkene gir 1 færre enn før. Det er regnet ut fra 300 frø per dør. Tabellen for 0.0.6 er målt før kistene ble færre og fikk én sjel i stedet for to, og boten knuser få av dem.
 
+## The Endless Cells i 0.0.9 (98734b2) mot 0.0.8 (436def1)
+Målt med 100 runder per rad, uten ferdigheter, med samme bot. Boten åpner porter, men slipper ikke ut fanger.
+
+- Omtrent like vanskelig som før. Forskjellene i seire kan være tilfeldige.
+- Dør 1, og alle dørene med alle ferdighetene, vinnes alltid.
+- Bare The Endless Cells, som første etasje på den vanskeligste graden, 100 runder per helt: boten mister 0,4 til 1 hjerte. Slipper den ut alle fangene, mister den omtrent like mange, bruker 11 til 15 sekunder mer og får rundt en tredel flere sjeler.
+- En venn plukker opp omtrent hver fjerde sjel (sak 144).
+
+| Dør | Helt | Utgave | Seire | Etasje nådd | Hjerter mistet | Sjeler | Tid | Døde oftest av |
+|---|---|---|---|---|---|---|---|---|
+| 2 | hunter | 0.0.8 | 43 % | 5.0 av 5 | 9.2 | 104.3 | 3:53 | The Bell Ringer 50, Bone Archer 7 |
+| 2 | hunter | 0.0.9 | 36 % | 4.9 av 5 | 9.4 | 99.2 | 3:55 | The Bell Ringer 53, Bone Archer 8, Ghoul 2 |
+| 2 | warrior | 0.0.8 | 81 % | 5.0 av 5 | 8.9 | 87.5 | 2:56 | The Bell Ringer 16, Burning Skull 2, Ghoul 1 |
+| 2 | warrior | 0.0.9 | 82 % | 5.0 av 5 | 8.8 | 89.7 | 3:00 | The Bell Ringer 16, Bone Archer 2 |
+| 2 | wizard | 0.0.8 | 81 % | 5.0 av 5 | 5.9 | 111.7 | 3:50 | The Bell Ringer 17, Bone Archer 2 |
+| 2 | wizard | 0.0.9 | 91 % | 5.0 av 5 | 5.8 | 113.2 | 3:53 | The Bell Ringer 9 |
+| 3 | hunter | 0.0.8 | 3 % | 4.4 av 5 | 12.7 | 94.5 | 4:23 | The Bell Ringer 61, Bone Archer 18, Burning Skull 6 |
+| 3 | hunter | 0.0.9 | 2 % | 4.3 av 5 | 12.7 | 90.7 | 4:13 | The Bell Ringer 68, Bone Archer 9, Grave Caller 8 |
+| 3 | warrior | 0.0.8 | 34 % | 4.9 av 5 | 13.6 | 86.2 | 3:24 | The Bell Ringer 56, Bone Archer 5, Grave Caller 3 |
+| 3 | warrior | 0.0.9 | 49 % | 5.0 av 5 | 12.5 | 91.9 | 3:25 | The Bell Ringer 44, Bone Archer 5, Grave Caller 1 |
+| 3 | wizard | 0.0.8 | 37 % | 5.0 av 5 | 10.1 | 117.5 | 4:36 | The Bell Ringer 57, Bone Archer 6 |
+| 3 | wizard | 0.0.9 | 43 % | 5.0 av 5 | 9.6 | 119.8 | 4:41 | The Bell Ringer 50, Bone Archer 7 |
+
 ## Etasjer bygget av rom i 0.0.8 (436def1) mot 0.0.7 (5ceed96)
 Målt med 100 runder per rad, uten ferdigheter, med samme bot.
 

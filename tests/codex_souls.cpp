@@ -47,13 +47,13 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 		verify();
 	};
 	auto button = [&](const char* label) {
-		g.whole = true; g.window();
+		if (g.mode == Mode::Skills) g.window(); else g.layout();
 		for (const auto& b : g.buttons) if (b.label == label) return b.id;
 		check(false, label);
 		return -1;
 	};
 	auto buy = [&](int i) {
-		g.mode = Mode::Skills;
+		g.openWindow(Mode::Skills);
 		const int price = D[i].cost;
 		if (!owned[i] && (D[i].need[0] < 0 || owned[D[i].need[0]] || (D[i].need[1] >= 0 && owned[D[i].need[1]])) && earned - spent >= price)
 		{
@@ -64,7 +64,7 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 		verify();
 	};
 	auto forget = [&] {
-		g.mode = Mode::Skills;
+		g.openWindow(Mode::Skills);
 		const int id = button("Forget all");
 		owned.fill(false);
 		spent = 0;
