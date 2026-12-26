@@ -351,11 +351,13 @@ static void prison(Game& g)
 static void arrivals(Game& g)
 {
 	const Input none; Input use; use.use = true;
+	const Foe Boss[] = {Foe::Vokter, Foe::Klokkeren, Foe::Kormester}; const Sfx Own[] = {Sfx::Warden, Sfx::Ringer, Sfx::Maestro};
 	auto heard = [&](Sfx s) { return g.audio.since[static_cast<size_t>(s)] < 50; };
 	auto enter = [&](int door)
 	{
 		if (!g.run.plan.empty()) g.enterHub();
-		g.startRun(door); g.run.i = static_cast<int>(g.run.plan.size()) - 1; g.enter(); g.useBot = false; g.p.inv = 0;
+		do g.startRun(std::min(door, 1)); while (g.run.plan.back().boss != Boss[door]);
+		g.run.i = static_cast<int>(g.run.plan.size()) - 1; g.enter(); g.useBot = false; g.p.inv = 0;
 		g.audio.since.fill(99); g.audio.voices.clear();
 		for (int i = 0; i < 600 && !g.arriving(); i++)
 		{
@@ -366,10 +368,10 @@ static void arrivals(Game& g)
 	};
 	auto last = [&] { double s = 0; while (g.arriving() && s < 9) { g.tick(1 / 60., none); s += 1 / 60.; } return s; };
 	g.save = Save();
-	const double Name[] = {1.15, 1.0}; // når navnet kommer
-	for (const int door : {0, 1})
+	const double Name[] = {1.15, 1.0, 1.0}; // når navnet kommer
+	for (const int door : {0, 1, 2})
 	{
-		const std::string who = foeDef(doorDefs()[static_cast<size_t>(door)].boss).name;
+		const std::string who = foeDef(Boss[door]).name;
 		expect(enter(door), (who + " har en entré").c_str());
 		Actor& b = *g.boss(); const double x = b.x, z = b.z, px = g.p.x, clock = g.run.time; const int hp = g.p.hp;
 		Shot q{}; q.dmg = 1; q.life = 9; g.shoot(g.p.x, g.p.z, 0, .1, q);
@@ -379,7 +381,7 @@ static void arrivals(Game& g)
 		expect(g.arriving() && g.p.x == px && b.x == x && b.z == z && g.run.time == clock, "alt annet står stille, og klokken går ikke");
 		const double rest = last();
 		expect(rest + 40 / 60. > 1.8 && rest + 40 / 60. < 2.2, "første gang tar det to sekunder");
-		expect(g.p.hp == hp && heard(Sfx::Seal) && heard(Sfx::Herald) && heard(door ? Sfx::Ringer : Sfx::Warden) && !heard(door ? Sfx::Warden : Sfx::Ringer), "hver sjef har sin egen lyd");
+		expect(g.p.hp == hp && heard(Sfx::Seal) && heard(Sfx::Herald) && heard(Own[door]) && !heard(Own[(door + 1) % 3]) && !heard(Own[(door + 2) % 3]), "hver sjef har sin egen lyd");
 		expect(hyp(g.lookX - x, g.lookZ - z) < 2.5, "kameraet har glidd bort til sjefen");
 		expect(enter(door) && last() < 1.1, "andre gang er entréen kortere");
 		// Bildet: først lange svarte felt, så navnet i gull, og ingen hjerter
@@ -422,7 +424,7 @@ static void whole(Game& g)
 	for (const Cell& c : g.F.cells) if (bool bare = c.isFree()) { for (int k = 0; k < 49; k++) { const Cell* q = g.F.cell(at(c.i + k / 7 - 2, c.j + k % 7 - 2)); bare &= q && q->isFree(); } if (const double d = hyp(c.i - m.cx, c.j - m.cz); bare && d < best) { best = d; x = c.i; z = c.j; } }
 	g.p.x = x - 4; g.p.z = z - 4; g.lookX = x; g.lookZ = z; g.fade = 0; g.over = 9; g.draw(0);
 	std::string cut;
-	for (const char* id : {"warrior", "wizard", "hunter", "prisoner", "prisonerbow", "skjelett", "vokter", "druknet", "bueskytter", "gjenferd", "klokkeren", "gast", "kaller", "gravvakt", "skalle", "false", "jailer"})
+	for (const char* id : {"warrior", "wizard", "hunter", "prisoner", "prisonerbow", "skjelett", "vokter", "druknet", "bueskytter", "gjenferd", "klokkeren", "gast", "kaller", "gravvakt", "skalle", "false", "jailer", "choirmaster", "singergold", "singerred", "singergreen"})
 	{
 		const Sheet& S = g.assets.sheets.at(id); double most = 0;
 		for (size_t f = 0; f < S.f.size(); f++) most = std::max(most, g.R.covered(S, static_cast<int>(f), x, 0, z));

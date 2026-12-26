@@ -198,6 +198,7 @@ const char* propName(Theme t, const std::string& item)
 	const auto it = own.find(item);
 	if (it != own.end()) return it->second;
 	if (t == Theme::Celler) t = Theme::Krypt; // låner den løse pynten derfra
+	if (t == Theme::Koret) t = Theme::Kapell;
 	return themed[static_cast<int>(t)][(item[0] == 's' ? 0 : 3) + item[1] - '0'];
 }
 
@@ -592,8 +593,13 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		used[static_cast<size_t>(spot)] = 1; F.cells[static_cast<size_t>(spot)].keep = true;
 		F.prize = {spot / GridN - (side ? .2 : 0), spot % GridN - (side ? 0 : .2), side ? 4 : 3};
 	}
+	// Sangerne og lysene i salen til The Choirmaster. Hver sanger har et lys i nærheten
+	constexpr int Singers[][2] = {{-5, 1}, {5, -3}, {0, -6}}, Lamps[][2] = {{-7, 3}, {7, -1}, {-3, -7}, {4, 5}};
+	const bool choir = spec.theme == Theme::Koret;
+	if (choir) for (const auto& q : Lamps) F.lights.push_back(mid(0, q[0], q[1]));
 	for (const Room& m : F.rooms) F.blocked += !furnish(F, r, m, used);
 	if (T.boss) F.foes.push_back({spec.boss, mid(0, -1, -1)});
+	if (choir) for (const auto& q : Singers) F.foes.push_back({Foe::Sanger, mid(0, q[0], q[1])});
 	else
 	{
 		if (spec.goal == Goal::Lys)
@@ -809,6 +815,8 @@ std::vector<FloorSpec> planDoor(const DoorDef& d, u32 seed)
 		plan.push_back(s);
 	}
 	for (FloorSpec& s : plan) { s.grade = d.grade; s.boss = d.boss; }
+	// The Choirmaster venter øverst i halvparten av rundene. Egen trekning, så resten av runden er den samme
+	if (d.boss == Foe::Klokkeren && Rng(seed * 131u + 7u).next() < .5) { FloorSpec& s = plan.back(); s.theme = Theme::Koret; s.boss = Foe::Kormester; s.rules = {Rule::Morke}; }
 	// The Horde kommer i to av tre runder. Egen trekning, så resten av runden er den samme
 	Rng h(seed * 97u + 13u); std::vector<size_t> fit;
 	for (size_t i = 1; i < plan.size(); i++) if (d.grade && plan[i].theme != Theme::Celler && plan[i].goal != Goal::Boss) fit.push_back(i);
