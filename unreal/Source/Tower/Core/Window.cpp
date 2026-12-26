@@ -14,7 +14,6 @@ constexpr double StepX = 100, StepY = 70;
 
 std::string percent(int n) { return "+" + std::to_string(n) + "%"; }
 /** 21450 blir 21 450. */
-std::string big(int n) { std::string s = std::to_string(n); for (int i = static_cast<int>(s.size()) - 3; i > 0; i -= 3) s.insert(static_cast<size_t>(i), " "); return s; }
 std::string hours(double t) { const int m = static_cast<int>(t) / 60; return m < 60 ? std::to_string(m) + "m" : std::to_string(m / 60) + "h " + std::to_string(m % 60) + "m"; }
 
 /** En linje i Stats::log. */
@@ -527,7 +526,7 @@ void Game::mapTab()
 	const bool hub_ = F.spec.hub;
 	int y = pane.Y;
 	for (const std::string& l : U.wrap(hub_ ? "The Hearth" : F.name(), s ? lw : lw / 2)) { U.text(rx, y, l, s ? Gold : Bright, s ? 1 : 2, true); y += s ? 16 : 24; }
-	U.text(rx, y, hub_ ? "Safe" : run.lab ? "Practice" : "Floor " + std::to_string(run.i + 1) + " of " + std::to_string(run.plan.size()), Dim, 1, true); y += s ? 20 : 26;
+	U.text(rx, y, hub_ ? "Safe" : run.lab ? "Practice" : "Floor " + std::to_string(run.i + 1) + (run.endless ? std::string() : " of " + std::to_string(run.plan.size())), Dim, 1, true); y += s ? 20 : 26;
 	if (!hub_)
 	{
 		for (const std::string& l : U.wrap(goalLine(), lw)) { U.text(rx, y, l, open ? Teal : Gold, 1, true); y += 16; }
@@ -539,13 +538,13 @@ void Game::mapTab()
 	for (int i = 0; i < (hub_ ? 3 : 4); i++) { const auto& q = hub_ ? Home[i] : Floors_[i]; pin(rx + 6, y + 5, s ? 3 : 4, q.second); U.text(rx + 22, y, q.first, Text, 1, true); y += s ? 17 : 22; }
 	if (hub_ || run.lab) return;
 	// Tårnet, nederste etasje først
-	const int n = static_cast<int>(run.plan.size()), bh = s ? 15 : 24, cx = rx + lw / 2, by = pane.Y + pane.H - bh;
+	const int low = run.endless ? run.i / 5 * 5 : 0, n = run.endless ? 5 : static_cast<int>(run.plan.size()), bh = s ? 15 : 24, cx = rx + lw / 2, by = pane.Y + pane.H - bh;
 	const int step = std::min(bh + 3, std::max(6, (by - y) / std::max(1, n)));
 	for (int i = n - 1; i >= 0; i--)
 	{
-		const bool now = i == run.i, done = i < run.i; const int bw = std::max(20, (s ? 54 : 66) - i * 7), yy = by - i * step;
+		const bool now = low + i == run.i, done = low + i < run.i; const int bw = std::max(20, (s ? 54 : 66) - i * 7), yy = by - i * step;
 		box(cx - bw / 2, yy, bw, bh, now ? Gold : hexColor(done ? "#8a7396" : "#3a2f45"), hexColor(now ? "#7c4c26" : done ? "#5a4866" : "#1d1522"));
-		if (now) middle(cx, yy + (bh - 10) / 2, std::to_string(i + 1), Bright); else U.rect(cx - 2, yy + bh / 3, 5, bh * 2 / 5, done ? hexColor("#ffb14d") : Line);
+		if (now) middle(cx, yy + (bh - 10) / 2, std::to_string(low + i + 1), Bright); else U.rect(cx - 2, yy + bh / 3, 5, bh * 2 / 5, done ? hexColor("#ffb14d") : Line);
 	}
 }
 
@@ -574,15 +573,17 @@ void Game::records()
 			for (int i = 0; i < 6; i++) { const int y = row0 + i * step; if (i % 2 == 0) U.rect(a - 5, y - (step - 10) / 2, cw + 10, step, Row); U.text(a, y, list[k][i].first, Text, 1, true); right(a + cw, y, big(list[k][i].second), Bright); }
 		}
 		const Climb *high = nullptr, *fast = nullptr;
-		for (const Climb& q : climbs) { if (!high || q.floor > high->floor || (q.floor == high->floor && q.kills > high->kills)) high = &q; if (q.won && q.time > 0 && (!fast || q.time < fast->time)) fast = &q; }
+		for (const Climb& q : climbs) { if (q.door >= 0 && q.door < static_cast<int>(doorDefs().size()) && doorDefs()[static_cast<size_t>(q.door)].endless) continue; if (!high || q.floor > high->floor || (q.floor == high->floor && q.kills > high->kills)) high = &q; if (q.won && q.time > 0 && (!fast || q.time < fast->time)) fast = &q; }
 		const std::string worst = top(S.deaths);
-		const std::pair<const char*, std::string> foot[] = {{"Best climb", high ? "Floor " + std::to_string(high->floor) + ", " + big(high->kills) + " slain" : "-"}, {"Fastest victory", fast ? mmss(fast->time) + (fast->hero < 0 ? std::string() : std::string(" as ") + classDef(static_cast<Cls>(fast->hero)).name) : "-"}, {"Slain most often by", worst.empty() ? "-" : worst}};
+		std::vector<std::pair<const char*, std::string>> foot = {{"Best climb", high ? "Floor " + std::to_string(high->floor) + ", " + big(high->kills) + " slain" : "-"}, {"Fastest victory", fast ? mmss(fast->time) + (fast->hero < 0 ? std::string() : std::string(" as ") + classDef(static_cast<Cls>(fast->hero)).name) : "-"}, {"Slain most often by", worst.empty() ? "-" : worst}};
+		const int feet_ = 3 + (n("top.door.stair") > 0);
+		if (feet_ > 3) foot.push_back({"The Endless Stair", "Floor " + std::to_string(n("top.door.stair"))});
 		int y = row0 + 6 * step + (s ? 0 : 10); U.rect(x, y - (s ? 4 : 0), w, 1, Rule_); y += s ? 5 : 16;
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < feet_; i++)
 		{
-			const u32 col = i == 2 && !worst.empty() ? Red : Text;
-			if (s) { U.text(x, y + i * 17, foot[i].first, Dim, 1, true); right(x + w, y + i * 17, foot[i].second, col); }
-			else { U.text(x + i * w / 3, y, foot[i].first, Dim, 1, true); U.text(x + i * w / 3, y + 18, foot[i].second, col, 1, true); }
+			const auto& q = foot[static_cast<size_t>(i)]; const u32 col = i == 2 && !worst.empty() ? Red : i == 3 ? Gold : Text;
+			if (s) { U.text(x, y + i * 17, q.first, Dim, 1, true); right(x + w, y + i * 17, q.second, col); }
+			else { U.text(x + i * w / feet_, y, q.first, Dim, 1, true); U.text(x + i * w / feet_, y + 18, q.second, col, 1, true); }
 		}
 	}
 	else if (c == 1)

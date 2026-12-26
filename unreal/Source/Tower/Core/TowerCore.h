@@ -52,7 +52,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.1.0";
+constexpr const char* GameVersion = "0.1.1";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
@@ -90,7 +90,7 @@ const RuleDef& ruleDef(Rule r);
 /** En bestemt etasje bak en dør. rooms 0 = vanlig planløsning. crowd ganges med antall fiender per rom. */
 struct DoorFloor { const char* title; Theme theme; int rule; Goal goal; int rooms; double crowd; };
 /** En dør i den trygge etasjen. Ny dør: legg til en linje i Data.cpp. Uten egne etasjer trekkes en tilfeldig runde med planRun(loop). */
-struct DoorDef { const char* id; const char* name; const char* text; int grade; const char* needs; Foe boss; int loop; std::vector<DoorFloor> floors; };
+struct DoorDef { const char* id; const char* name; const char* text; int grade; const char* needs; Foe boss; int loop; std::vector<DoorFloor> floors; /** Tårnet uten topp (Stair.cpp). Etasjene lages mens man klatrer. */ bool endless = false; };
 const std::vector<DoorDef>& doorDefs();
 
 /** Det talentene gir. Mengdene legges sammen. Ability låser opp en evne i stedet. Nye settes inn før Count. */
@@ -155,13 +155,13 @@ struct Wall { int i = 0, j = 0; bool fx = false, fz = false; double h = 0; int d
 struct FoeSpawn { Foe type; int cell; };
 struct Decor { int cell; double v, a, x, z; };
 struct FloorSpec { Theme theme = Theme::Krypt; std::vector<Rule> rules; Goal goal = Goal::Sjeler; int layout = -1; u32 seed = 1; int depth = 0, loop = 0;
-	int grade = 1, rooms = 0; double crowd = 1; Foe boss = Foe::Klokkeren; const char* title = nullptr; bool hub = false;
+	int grade = 1, rooms = 0; double crowd = 1; Foe boss = Foe::Klokkeren; const char* title = nullptr; bool hub = false; /** Forbannelsen Dead Candles: ingen fakler på veggene. */ bool unlit = false;
 	bool has(Rule r) const;
 };
 /** Fast pynt. x og z flytter den fra midten av ruten. */
 struct Fixture { const char* prop; int cell; double x = 0, z = 0; };
 /** Dør i en vegg. i, j er veggruten, fx sier at veggen vender mot +x (ellers +z), og front er gulvruten foran. */
-struct Doorway { int i = 0, j = 0; bool fx = false; int front = -1; double x() const { return fx ? i + .5 : i; } double z() const { return fx ? j : j + .5; } };
+struct Doorway { int i = 0, j = 0; bool fx = false; int front = -1; /** Buen til The Endless Stair, uten fløyer. */ bool stair = false; double x() const { return fx ? i + .5 : i; } double z() const { return fx ? j : j + .5; } };
 /** En dør med gitter, eller en port over en gang. Den åpnes med spaken i ruten lever og stenger rutene i tiles. fx sier at den vender mot +x (ellers +z). */
 struct Bars { enum Kind { Cell, Iron, Port } kind = Cell; bool fx = false; double x = 0, z = 0; std::vector<int> tiles; int lever = -1; /** Cellen bak, eller -1. */ int cage = -1; };
 /** Den som sitter i cellen. */
@@ -186,6 +186,8 @@ std::vector<int> flood(const std::vector<Cell>& cells, int from);
 std::vector<Cell> unbarred(const Floor& F, bool cells);
 std::vector<FloorSpec> planRun(u32 seed, int loop);
 std::vector<FloorSpec> planDoor(const DoorDef& d, u32 seed);
+/** Etasje i (fra 0) i tårnet uten topp. Samme frø gir samme etasje, uansett hvor man begynner. */
+FloorSpec stairFloor(u32 seed, int i);
 
 // ---------------------------------------------------------------- grafikkdata og pikselmotor (Render.cpp)
 struct Frame { int x, y, w, h, ox, oy; };
@@ -269,6 +271,7 @@ public:
 	void flame(double x, double y, double z, double s, double t, double i, const char* ramp = nullptr);
 	/** Døråpningen med fløyer. open 0..1, chains 0..1 er lenkene som faller av. */
 	void door(const Doorway& d, double t, double open, double chains);
+	void stair(const Doorway& d, double t);
 	/** Stillestående figur til en meny, ferdig farget i rammens egen størrelse. dark gir bare omrisset. */
 	const std::vector<u32>& picture(const Sheet& s, int fi, bool dark);
 	void glow(double x, double y, double z, int r, u32 c);
@@ -480,10 +483,11 @@ struct Player
 	/** second er ventetiden på det andre av to dash, dance tiden etter et dash, og resten teller treff mot neste hjerte. */
 	double second = 0, dance = 0; int crits = 0, strikes = 0;
 };
+enum class Trick { None, Shield, Burst, Pack };
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; /** Hvor mange ganger til ilden biter. */ int embers = 0; /** Har brent siden helten sist traff den. Da kan ikke ilden hoppe hit igjen, ellers ville to fiender tent hverandre for alltid. */ bool charred = false; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false; /** Hvor lenge en falsk fange fortsatt forvandler seg. */ double show = 0;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; /** Hvor mange ganger til ilden biter. */ int embers = 0; /** Har brent siden helten sist traff den. Da kan ikke ilden hoppe hit igjen, ellers ville to fiender tent hverandre for alltid. */ bool charred = false; /** Trikset den har lært i The Endless Stair, og hvor mange slag beinskjoldet tåler. */ Trick trick = Trick::None; int ward = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false; /** Hvor lenge en falsk fange fortsatt forvandler seg. */ double show = 0;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; /** Sendt av en Echo og ikke av helten selv. */ bool echo = false; }; // kind 0 bein, 1 kule, 2 pil
@@ -508,9 +512,19 @@ struct Claw { double x, z, dir, t = 0; };
 struct Double { Cls cls; int by; double x, z, dir, left, next = .15, hit = 0; };
 struct Thrall { double x, z, dir, left, ph = 0, cd = 0, hit = 0; bool walking = false; };
 struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
+enum class Curse { Swift, Heart, Dark };
+constexpr int CurseCount = 3;
+struct CurseDef { const char* id; const char* icon; const char* name; const char* text; };
+const CurseDef& curseDef(Curse c);
+/** Det man får mellom to etasjer: én av tre Echoes, alle tre etter en sjef, eller en forbannelse med to Echoes. */
+enum class Gift { One, Three, Bargain };
+/** En fiende som eksploderer litt etter at den falt. */
+struct Fuse { double x, z, t; };
 struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; /** Rørt av utviklerpanelet. */ bool dev = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan;
 	/** Runden gir en Echo etter hver etasje. */ bool echoes = false; /** Hvor mange ganger hver er valgt. Resten teller mot neste gang de virker. */ std::array<int, EchoCount> echo{}; int marrow = 0, grown = 0, tolls = 0, raised = 0;
+	/** The Endless Stair: rekorden da runden startet, det hardeste treffet, og forbannelsene man har tatt. */ bool endless = false; int best = 0, top = 0; std::array<int, CurseCount> curse{};
 	int level(Echo e) const { return echo[static_cast<size_t>(e)]; }
+	int cursed(Curse c) const { return curse[static_cast<size_t>(c)]; }
 	bool hel(Family k) const { const size_t n = static_cast<size_t>(k) * 3; return echo[n] && echo[n + 1] && echo[n + 2]; } };
 
 struct Button { int id, x, y, w, h; std::string label; int scale; double value = -1; };
@@ -536,6 +550,8 @@ public:
 	void draw(double dt);
 
 	void startRun(int door);
+	/** En ny runde bak en dør, før den begynner. */
+	Run runFor(int door, u32 seed) const;
 	void enterHub();
 	/** Utviklerpanelet gjør helten udødelig. */
 	bool cheat = false;
@@ -681,10 +697,32 @@ private:
 	void echoDamage(Actor& f, Player& h, int dmg, double x, double z, double knock);
 	void drawEchoFloor();
 	void drawEchoes();
-	void clearEchoes() { blasts.clear(); peals.clear(); scorched.clear(); claws.clear(); doubles.clear(); thralls.clear(); risen.clear(); quiet = 0; jumpT = 0; }
+	void clearEchoes() { blasts.clear(); peals.clear(); scorched.clear(); claws.clear(); doubles.clear(); thralls.clear(); risen.clear(); fuses.clear(); quiet = 0; jumpT = 0; }
 	/** Om en Echo gjør noe med det helten har fra før. */
 	bool useful(Echo e) const;
-	void offer();
+	void offer(Gift g = Gift::One);
+	// The Endless Stair (Stair.cpp)
+	Gift gift = Gift::One; Curse curse_ = Curse::Swift; std::vector<Fuse> fuses;
+	/** Etter en etasje i tårnet uten topp. */ void reward();
+	/** Når man har tatt imot gaven, eller gått fra handelen. */ void taken(bool struck);
+	void suffer(Curse c);
+	Curse nextCurse(u32 seed) const;
+	/** Gir fienden et triks. Hvilke som finnes, avhenger av hvor høyt man er. */ void teach(Actor& f, Rng& r);
+	void pack(const Actor& f);
+	void burnFuses(double dt);
+	void drawFuses();
+	void drawWard(const Actor& f);
+	int stairLife(Foe type) const;
+	std::string ahead(int& bossIn) const;
+	void giftScreen();
+	void curseCard(int x, int y, int w, int h);
+	void curseIcon(Curse c, int x, int y);
+	void tower(int x, int y, int h);
+	void stairEnd();
+	/** Knappene på gaveskjermene. */ void giftButtons();
+	void frameButton(const Button& b, bool hot);
+	/** Rammen, bildet og navnet på et kort. Svarer med hvor teksten under kan stå. */
+	int cardTop(const char* icon, const char* name, u32 c, u32 mid, u32 deep, int x, int y, int w, int h, bool on);
 	void gain(Echo e);
 	void climb();
 	void choosing();
@@ -706,7 +744,7 @@ private:
 	void learn(int i);
 	void volumes() { audio.setVolume(save.volume, save.music, save.effects, save.ambience); }
 	void enter();
-	void finish(bool boss);
+	void finish(bool boss); void beaten();
 	void bank(); void record(bool w);
 	void die();
 	void endScreen(bool w);

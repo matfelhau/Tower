@@ -14,7 +14,7 @@ constexpr size_t Window = 240;
 constexpr double ReportEvery = 5;
 
 int doors() { return static_cast<int>(doorDefs().size()); }
-int floors(int door) { return static_cast<int>(planDoor(doorDefs()[static_cast<size_t>(door)], 1).size()); }
+int floors(int door) { return doorDefs()[static_cast<size_t>(door)].endless ? 200 : static_cast<int>(planDoor(doorDefs()[static_cast<size_t>(door)], 1).size()); }
 int around(int v, int n) { return (v % n + n) % n; }
 }
 
@@ -28,9 +28,8 @@ void Dev::note(const std::string& s)
 bool Dev::jump(Game& g, int d, int f, u32 seed)
 {
 	if (d < 0 || d >= doors() || f < 0 || f >= floors(d)) return false;
-	const DoorDef& D = doorDefs()[static_cast<size_t>(d)];
-	Run r;
-	r.dev = true; r.cls = g.save.cls; r.door = d; r.loop = D.loop; r.seed = seed; r.plan = planDoor(D, seed); r.i = f;
+	Run r = g.runFor(d, seed);
+	r.dev = true; r.i = f;
 	g.begin(r);
 	lastFloor = -1;
 	return true;
@@ -64,7 +63,7 @@ bool Dev::one(Game& g, const std::string& line)
 	{
 		int d = 0, f = 0;
 		if (!(in >> d) || d < 1 || d > doors()) return false;
-		if (word == "boss") f = floors(d - 1); else if (!(in >> f)) return false;
+		if (word == "boss") f = doorDefs()[static_cast<size_t>(d - 1)].endless ? 5 : floors(d - 1); else if (!(in >> f)) return false;
 		u32 seed = 0;
 		if (!(in >> seed)) seed = static_cast<u32>(std::chrono::steady_clock::now().time_since_epoch().count()) % 1000000000u;
 		return jump(g, d - 1, f - 1, seed);
