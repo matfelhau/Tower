@@ -27,8 +27,8 @@ std::vector<Game::Thing> Game::things() const
 	{
 		const Cell& c = F.cells[static_cast<size_t>(F.posts[i])]; const Cell& fire = F.cells[static_cast<size_t>(F.lights[0])];
 		const Cls k = static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3);
-		const Sheet& s = body(k, true);
-		l.push_back({Thing::Hero, static_cast<int>(k), &s, R.frame(s, "idle", std::atan2(fire.i - c.i, fire.j - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), static_cast<double>(c.i), c.h, static_cast<double>(c.j), F.posts[i], 1.6, classDef(k).name, std::string("Play as ") + classDef(k).name, ""});
+		const Sheet& s = assets.sheets.at(classDef(k).id);
+		l.push_back({Thing::Hero, static_cast<int>(k), &s, R.frame(s, "rest", std::atan2(fire.i - c.i, fire.j - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), static_cast<double>(c.i), c.h, static_cast<double>(c.j), F.posts[i], 1.6, classDef(k).name, std::string("Play as ") + classDef(k).name, ""});
 	}
 	for (const Fixture& f : F.fixtures)
 	{
@@ -37,14 +37,6 @@ std::vector<Game::Thing> Game::things() const
 		l.push_back({altar ? Thing::Altar : Thing::Stone, 0, &props, props.names.at(f.prop), c.i + f.x, c.h, c.j + f.z, f.cell, altar ? 2.1 : 1.9, altar ? "The Altar of Souls" : "The Stone of Deeds", altar ? "Open talents" : "Read your deeds", ""});
 	}
 	return l;
-}
-
-/** Krigeren, magikeren eller jegeren. I The Hearth er våpenet hylstret, for dem som er tegnet slik. */
-const Sheet& Game::body(Cls c, bool rest) const
-{
-	const std::string id = classDef(c).id;
-	const auto calm = assets.sheets.find("h_" + id);
-	return rest && calm != assets.sheets.end() ? calm->second : assets.sheets.at(id);
 }
 
 /** Finner det helten står ved, bruker det når knappen trykkes, og sier fra når hen går inn i et nytt rom. */
