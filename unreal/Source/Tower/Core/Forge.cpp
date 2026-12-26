@@ -8,8 +8,8 @@ using namespace ink;
 namespace
 {
 constexpr int Cells = 24, SoldRows = 9;
-/** Ikonene på kortene i Enchant, lånt fra talentene. I samme rekkefølge som powerDefs(). */
-constexpr const char* Sign[] = {"heart", "rest", "haste1", "foot", "keen", "stone", "reach", "step", "focus1", "greed1", "leech", "power"};
+/** Runen til hver egenskap i Enchant. I samme rekkefølge som powerDefs(). */
+constexpr const char* Sign[] = {"rune_hearts", "rune_mend", "rune_haste", "rune_speed", "rune_crit", "rune_armor", "rune_reach", "rune_dash", "rune_ready", "rune_greed", "rune_life", "rune_might"};
 const u32 Good = hexColor("#a8e060"), Well2 = hexColor("#120c15"), Silver = hexColor("#c8ccd8");
 u32 tint(const Item& i) { return rarityDef(i.rarity).color; }
 const PowerDef& power(const std::pair<int, int>& q) { return powerDefs()[static_cast<size_t>(q.first)]; }
@@ -18,16 +18,13 @@ std::string count(int n, const char* one, const char* more) { return big(n) + " 
 
 void Game::ingot(int x, int y, bool on)
 {
-	const u32 a = on ? hexColor("#e4e8f0") : hexColor("#7a7480"), b = on ? hexColor("#9aa2b4") : hexColor("#544e5a"), c = on ? hexColor("#666e84") : hexColor("#3c3842");
-	U.rect(x + 1, y + 3, 13, 9, Line);
-	for (int i = 0; i < 3; i++) U.rect(x + 4 - i, y + 4 + i, 7 + i * 2, 1, a);
-	U.rect(x + 2, y + 7, 11, 3, b); U.rect(x + 2, y + 10, 11, 1, c);
+	pic("iron", x, y, 1, on ? 0 : 1);
 }
 
 /** Bytter fane. Vinduet må være åpent. */
 void Game::openForge(int tab)
 {
-	forgeTab = tab; forgePage = 0; forgeLine = 0; pick = 0; basket.clear(); buttons.clear(); buying = false;
+	forgeTab = tab; forgePage = -1; forgeLine = 0; pick = 0; basket.clear(); buttons.clear(); buying = false;
 	audio.play(Sfx::Click);
 }
 
@@ -138,6 +135,8 @@ void Game::forgeHead(int x, int y, int w, int h)
 void Game::forge()
 {
 	const std::vector<int> l = pieces(); const int per = forgeTab ? pane.small ? 7 : 8 : Cells;
+	// Rett etter at fanen er byttet: siden der den valgte tingen ligger
+	if (forgePage < 0) { const auto q = std::find(l.begin(), l.end(), forgeId); forgePage = q == l.end() ? 0 : static_cast<int>(q - l.begin()) / per; }
 	forgePage = clampi(forgePage, 0, std::max(0, (static_cast<int>(l.size()) - 1) / per));
 	if (forgeTab == 0) { selling(); return; }
 	if (forgeTab == 2 && save.gear.turn.id) { turnCards(); return; } // går foran alt annet i fanen
@@ -235,7 +234,7 @@ void Game::turning()
 		const bool on = static_cast<int>(i) == forgeLine, hot = hit(ForgeLine + static_cast<int>(i), x, y, w, s ? 22 : 28, powerText(power(l[i]), l[i].second));
 		box(x, y, w, s ? 22 : 28, on ? Teal : hot ? Bright : Rule_, on ? hexColor("#123038") : Well2);
 		U.rect(x + 11, y + (s ? 7 : 10), 8, 8, on ? Teal : hexColor("#5a4550")); if (!on) U.rect(x + 13, y + (s ? 9 : 12), 4, 4, Well2);
-		U.text(x + 30, y + (s ? 7 : 10), powerText(power(l[i]), l[i].second), on ? Bright : Text, 1, true); y += s ? 26 : 34;
+		U.text(x + 30, y + (s ? 7 : 10), powerText(power(l[i]), l[i].second), on ? Bright : Text, 1, true); if (!s) pic(Sign[static_cast<size_t>(l[i].first)], x + w - 28, y + 2); y += s ? 26 : 34;
 	}
 	if (l.empty()) return;
 	const int foot = pane.Y + pane.H - 26, n = it.soulsToTurn(), cy = foot - (s ? 44 : 62); const bool rich = save.souls >= n;
