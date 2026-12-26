@@ -524,7 +524,7 @@ public:
 	Run run; std::deque<Actor> foes;
 	bool quit = false, saveDirty = false; /** Settes av laget rundt: om spillet dekker skjermen. flipFull ber om et bytte. */ bool full = false, flipFull = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
 	/** Dørene og portene i F.bars. */ std::vector<Latch> latches; /** Robotspilleren drar bare i spakene til portene, med mindre denne er sann. */ bool botOpens = false;
-	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
+	/** Et skudd kan sende nye mens listen gås gjennom, så plassene må stå fast. */ std::deque<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
 	void resize(int screenW, int screenH);
@@ -666,7 +666,7 @@ private:
 	bool cast(Player& h, int slot);
 	void rain(Player& h, double dt);
 	// Echoes (Echoes.cpp)
-	std::vector<Blast> blasts; std::vector<Peal> peals; std::vector<Scorch> scorched; std::vector<Claw> claws; std::vector<Double> doubles; std::vector<Thrall> thralls;
+	std::vector<Blast> blasts; std::vector<Peal> peals; std::vector<Scorch> scorched; std::vector<Claw> claws; std::vector<Double> doubles; std::vector<Thrall> thralls, risen;
 	/** Over 0 mens en Echo gjør skade. Da stopper ikke bildet, og treffet teller ikke mot nye. */ int quiet = 0; double jumpT = 0, chooseT = 0;
 	/** De tre man velger mellom nå. */ std::array<Echo, 3> offers{};
 	int level(Echo e) const { return run.level(e); }
@@ -681,7 +681,7 @@ private:
 	void echoDamage(Actor& f, Player& h, int dmg, double x, double z, double knock);
 	void drawEchoFloor();
 	void drawEchoes();
-	void clearEchoes() { blasts.clear(); peals.clear(); scorched.clear(); claws.clear(); doubles.clear(); thralls.clear(); quiet = 0; jumpT = 0; }
+	void clearEchoes() { blasts.clear(); peals.clear(); scorched.clear(); claws.clear(); doubles.clear(); thralls.clear(); risen.clear(); quiet = 0; jumpT = 0; }
 	/** Om en Echo gjør noe med det helten har fra før. */
 	bool useful(Echo e) const;
 	void offer();

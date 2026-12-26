@@ -1065,8 +1065,9 @@ void Game::world(double dt)
 		if (F.spec.goal == Goal::Sjeler && !s.loose) got++;
 		if (++to.soul >= (skill(to, Stat::Feast) ? 6 : 9) && to.hp < to.max) { to.soul = 0; to.hp++; }
 	}
-	for (Shot& s : shots)
+	for (size_t k = 0, all = shots.size(); k < all; k++) // de nye venter til neste trinn
 	{
+		Shot& s = shots[k];
 		if (s.kind == 5)
 		{
 			// Sjelen svinger mot den nærmeste fienden
