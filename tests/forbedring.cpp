@@ -77,7 +77,7 @@ static void hits(Game& g)
 				return Shape{c.size(), sum / std::max(n, 1)};
 			};
 			const Shape before = shape();
-			g.hitFoe(f, 1, side, -side, 0);
+			g.hitFoe(f, g.p, 1, side, -side, 0);
 			const Shape struck = shape();
 			flat += struck.colors < 8;
 			still += (struck.head - before.head) * side < 3;

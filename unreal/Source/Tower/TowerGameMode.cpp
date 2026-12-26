@@ -1,6 +1,7 @@
 #include "TowerGameMode.h"
 
 #include "CanvasItem.h"
+#include "Core/Dev.h"
 #include "Core/TowerCore.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
@@ -143,7 +144,7 @@ void ATowerController::BeginPlay()
 			const FString Before = FPaths::GetBaseFilename(SavePath(), false) + FString::Printf(TEXT(".v%d.txt"), NewGame->save.version);
 			if (!IFileManager::Get().FileExists(*Before))
 			{
-				IFileManager::Get().Copy(*Before, *SavePath(), false);
+				bKeepSave = IFileManager::Get().Copy(*Before, *SavePath(), false) != COPY_OK;
 			}
 		}
 	}
@@ -169,6 +170,15 @@ void ATowerController::BeginPlay()
 	Game = NewGame;
 	Synth->Game = NewGame;
 	Synth->Start();
+	if (IsTestRun())
+	{
+		DevPanel = std::make_shared<tower::Dev>();
+		FString Do;
+		if (FParse::Value(FCommandLine::Get(), TEXT("TowerDo="), Do, false))
+		{
+			DevPanel->command(*Game, TCHAR_TO_UTF8(*Do));
+		}
+	}
 	UE_LOG(LogTower, Display, TEXT("Tårnet er klart"));
 }
 
@@ -266,7 +276,20 @@ void ATowerController::PlayerTick(float DeltaTime)
 	}
 	bHadFocus = bFocus;
 
-	Game->tick(DeltaTime, In);
+	if (DevPanel)
+	{
+		// Bare i testkjøringer: F1 åpner panelet
+		DevPanel->tick(*Game, DeltaTime, In, WasInputKeyJustPressed(EKeys::F1));
+		const std::string Log = DevPanel->takeLog();
+		if (!Log.empty())
+		{
+			FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Log.c_str())), *(FPaths::ProjectSavedDir() / TEXT("tower-dev.log")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
+		}
+	}
+	else
+	{
+		Game->tick(DeltaTime, In);
+	}
 	if (StoreAgain > 0 && FPlatformTime::Seconds() > StoreAgain)
 	{
 		StoreAgain = 0;

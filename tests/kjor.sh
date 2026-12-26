@@ -14,11 +14,12 @@ if python3 -c "import numpy, PIL" 2>/dev/null; then python3 tools/unreal/pack.py
 "${CXX:-g++}" "${flags[@]}" tests/core.cpp "${src[@]}" -o "$out/core" & a=$!
 "${CXX:-g++}" "${flags[@]}" -fno-access-control tests/play.cpp "${src[@]}" -o "$out/play" & b=$!
 "${CXX:-g++}" "${flags[@]}" tests/dev.cpp "${src[@]}" -o "$out/dev" & c=$!
-wait $a && wait $b && wait $c || { echo "Bygget feilet"; exit 1; }
+"${CXX:-g++}" "${flags[@]}" -fno-access-control tests/forbedring.cpp "${src[@]}" -o "$out/forbedring" & d=$!
+wait $a && wait $b && wait $c && wait $d || { echo "Bygget feilet"; exit 1; }
 
 mkdir "$out/bilder"
-jobs=("core gen" "core audio" "core input $out/bilder" "dev")
-for g in fiender utgang sjefer dorer kontroll skjerm lagring; do jobs+=("play $g"); done
+jobs=("core gen" "core audio" "core input $out/bilder" "dev" "forbedring")
+for g in fiender utgang sjefer dorer kontroll skjerm lagring helter likt; do jobs+=("play $g"); done
 for d in 0 1 2; do for h in warrior wizard hunter; do jobs+=("core bot $h $d"); done; done
 
 one() {

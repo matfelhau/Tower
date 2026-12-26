@@ -403,12 +403,12 @@ void Game::hud()
 	}
 }
 
-/** Musepekeren: trådkors i spillet, pil i menyene. */
+/** Musepekeren: trådkors der man kan slåss, ellers pil. */
 void Game::pointer()
 {
 	if (!hasMouse || (mode == Mode::Play && !mouseUsed)) return;
 	const int x = fl(mouseX * viewW * pixelScale / textScale), y = fl(mouseY * viewH * pixelScale / textScale);
-	if (mode == Mode::Play)
+	if (mode == Mode::Play && !peaceful())
 	{
 		const int gap = p.hit > .5 ? 7 : 5;
 		for (int pass = 0; pass < 2; pass++)
