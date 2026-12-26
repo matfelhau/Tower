@@ -53,7 +53,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.1.1";
+constexpr const char* GameVersion = "0.1.2";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
@@ -334,6 +334,10 @@ public:
 	void orb(double x, double y, double z, int r, const char* ramp);
 	void water(double wy, double t);
 	void dark();
+	/** Et lys i bevegelse, med radius r i ruter og styrke k. Alle lysene tennes samlet av shine(). (Light.cpp) */
+	void lamp(double x, double y, double z, double r, u32 c, double k);
+	void shine();
+	static constexpr size_t MostLamps = 20; bool living = true;
 	void dim(int k);
 	void eyes();
 	void portrait(int cls, int i, int X, int Y, double t);
@@ -377,6 +381,9 @@ private:
 	static u32 scaled(u32 c, int k) { const u32 e = static_cast<u32>(k); return 0xff000000u | ((((c & 0xff00ff) * e) >> 3) & 0xff00ff) | ((((c >> 8 & 255) * e) >> 3) << 8); }
 	void scaleAt(size_t p, int k) { FB[p] = scaled(FB[p], k); }
 	int gloom(int X, int Y) const;
+	/** Lyset i hver piksel, med rødt, grønt og blått i hver sine 16 biter, og hvor på skjermen det er regnet ut. */
+	struct Lamp { double x, y, z, r; u32 c; double k; }; std::vector<Lamp> lamps; std::vector<std::uint64_t> field; std::vector<float> across; int stride = 0; std::array<int, 4> shone{};
+	int relief(int X, int Y) const;
 };
 
 /** Laget med tekst og knapper. Det har finere piksler enn spillet, så skriften blir lett å lese. Alfa 0 er gjennomsiktig. */
@@ -843,6 +850,7 @@ private:
 	void smashAll(double x, double z, double r, double dir = 0, double half = 9);
 	/** Skyver noen utenom det som står på gulvet. Svarer med det som var i veien. */
 	Pot* aside(double& x, double& z, double r);
+	void lightUp();
 	void drawEffect(Effect& e, double dt);
 	void drawMotes(double dt);
 	// grensesnitt
