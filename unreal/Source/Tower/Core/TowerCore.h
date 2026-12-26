@@ -378,7 +378,7 @@ struct Player
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, stride = 0, voice = 0; int safe, blocks = 0; bool walking = false, clear = true, elite = false, met = false;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; }; // kind 0 bein, 1 kule, 2 pil
@@ -387,7 +387,7 @@ struct Candle { double x, z, h, v; bool on; };
 struct Ring { double x, z, r; bool gone; };
 struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
 struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
-struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
+struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; /** Rørt av utviklerpanelet. */ bool dev = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
 
 struct Button { int id, x, y, w, h; std::string label; int scale; double value = -1; };
 
@@ -412,6 +412,10 @@ public:
 
 	void startRun(int door);
 	void enterHub();
+	/** Utviklerpanelet gjør helten udødelig. */
+	bool cheat = false;
+	/** Når kampen mot sjefen begynte, og hvor lenge den varte når den er over. */
+	double fight = 0;
 	bool unlocked(int door) const { const char* n = doorDefs()[static_cast<size_t>(door)].needs; return !n || save.done(n); }
 	void begin(const Run& r);
 	void showMenu();
@@ -449,6 +453,7 @@ private:
 	static constexpr int AskW = 372, AskH = 150;
 	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
 	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
+	/** Der skiltet og helten står i grensesnittet: x, y, bredde og høyde. */ std::array<int, 4> signBox{}, heroBox{};
 	std::vector<Thing> things() const;
 	void outlines();
 	void hearth();
@@ -475,7 +480,16 @@ private:
 	bool hurt(Player& h, int n, const std::string& why);
 	double aim(const Player& h);
 	void release(Player& h);
-	void tally(const char* what, int n = 1) { if (!run.lab) save.stats.count[what] += n; }
+	/** Øvingsrommet, The Hearth og runder utviklerpanelet har rørt, telles ikke. */
+	bool counts() const { return !run.lab && !run.dev && !cheat; }
+	void tally(const std::string& what, int n = 1) { if (counts()) save.stats.count[what] += n; }
+	/** Tallene til oppslagsverket heter «hva.slag.id», med de faste id-ene fra Data.cpp. */
+	void tallyFirst(const std::string& what);
+	void tallyTop(const std::string& what, int n);
+	void meet(Actor& f);
+	void wound(Actor& f, int n);
+	/** Det runden etterlater seg, enten den vinnes, tapes eller forlates. */
+	void keep();
 	/** Hvordan noe på etasjen høres fra der helten står. Høyre på skjermen er +x og -z. */
 	Spot openDoor() const;
 	Spot near(double x, double z) const { return {clampd(1.15 - hyp(x - p.x, z - p.z) / 11, 0, 1), clampd((x - p.x - z + p.z) / 14, -.75, .75)}; }
