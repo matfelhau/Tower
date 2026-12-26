@@ -18,8 +18,9 @@ src=(unreal/Source/Tower/Core/*.cpp)
 if python3 -c "import numpy, PIL" 2>/dev/null; then python3 tools/unreal/pack.py --check || exit 1; fi
 
 # Kjernen bygges én gang og deles av testene. Bare core og dev ser ikke inn i det private.
+# Bygget i Unreal kan stoppe når et navn skjuler et annet, så det stopper her også.
 compile() {
-	private=""; case "$2" in tests/play.cpp|tests/forbedring.cpp|tests/horde.cpp|tests/codex_*.cpp|tests/trapp.cpp) private=-fno-access-control;; esac
+	private=""; case "$2" in unreal/*) private=-Werror=shadow;; tests/play.cpp|tests/forbedring.cpp|tests/horde.cpp|tests/codex_*.cpp|tests/trapp.cpp) private=-fno-access-control;; esac
 	# shellcheck disable=SC2086
 	"${CXX:-g++}" -std=c++17 -O2 $kontroll -Iunreal/Source/Tower/Core -pthread $private -c "$2" -o "$1/$(dirname "$2" | tr '/' '_')_$(basename "$2" .cpp).o"
 }
