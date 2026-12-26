@@ -504,7 +504,7 @@ static void audio(const std::vector<u8>& file)
 	}
 	Audio a; expect(a.load(file.data(), file.size()), "leser sound.bin"); a.setVolume(1, 1, 1, 1);
 	bool all = true; for (const char* n : SfxNames) if (!a.variants(n)) { std::printf("     mangler %s\n", n); all = false; }
-	for (const char* n : {"music_hub", "music_floor", "music_tension", "music_boss", "music_stair1", "music_stair2", "music_stair3", "music_stair4", "ambience", "door", "far", "drip"}) all &= a.variants(n) > 0;
+	for (const char* n : {"music_hub", "music_floor", "music_tension", "music_boss", "music_stair1", "music_stair2", "music_stair3", "music_stair4", "music_cells", "ambience", "door", "far", "far_cells", "drip"}) all &= a.variants(n) > 0;
 	expect(all && a.variants("music_phrase") >= 8, "alle lydene og låtene finnes");
 	const double still = rms(play(a, 4)); a.setDoor({1, 0}); play(a, 3); const Sound glow = play(a, 8); a.setDoor({0, 0}); play(a, 6);
 	std::printf("     åpen dør rett ved siden av: %.1f dB, bare vinden: %.1f dB\n", 20 * std::log10(rms(glow)), 20 * std::log10(still));
@@ -515,8 +515,11 @@ static void audio(const std::vector<u8>& file)
 	a.setMusic(Audio::Boss); play(a, 6); double most = 0, bang = 0;
 	for (int i = 0; i < 40; i++) { for (size_t k = 0; k < SfxCount; k++) a.play(static_cast<Sfx>(k)); const Sound s = play(a, .1); most = std::max(most, top(s)); bang = std::max(bang, rms(s)); }
 	std::printf("     alt på en gang: topp %.2f, styrke %.2f\n", most, bang); expect(most <= .9 && bang < .3, "alt på en gang klipper ikke og blir ikke voldsomt");
-	play(a, 8); double step = 0; for (const int t : {0, 1, 2, 1, 3, 2, 3, 0, -1}) { a.setMusic(t); a.setTension(t == 1 || t == 3); a.setClimb(t == 3); step = std::max(step, jump(play(a, 5))); }
+	play(a, 8); double step = 0; for (const int t : {0, 1, 2, 1, 4, 1, 4, 2, 3, 2, 3, 0, -1}) { a.setMusic(t); a.setTension(t == 1 || t >= 3); a.setClimb(t == 3); step = std::max(step, jump(play(a, 5))); }
 	play(a, 6); std::printf("     største hopp ved bytte av musikk: %.3f\n", step); expect(step < .12, "musikken går mykt over i hverandre");
+	a.setMusic(Audio::Floors); a.setTension(0); play(a, 12); const double calmFloor = rms(play(a, 60)); a.setMusic(Audio::Cells); play(a, 12); const double cells = rms(play(a, 60)); a.setTension(1); play(a, 12); const double fight = rms(play(a, 60));
+	std::printf("     The Endless Cells: %.1f dB mot etasjene, %.1f dB mer i kamp\n", 20 * std::log10(cells / calmFloor), 20 * std::log10(fight / cells));
+	expect(cells > calmFloor * .6 && cells < calmFloor * 1.6 && fight > cells * 1.1, "fengselet er like rolig som de andre etasjene, og musikken følger kampen");
 	double before = 0, floor = 0; bool grows = true; a.setMusic(Audio::Boss); play(a, 12); const double boss = rms(play(a, 60)); a.setMusic(Audio::Stair); a.setTension(1);
 	for (int i = 0; i < 4; i++) { a.setClimb(i / 3.); play(a, 12); const double v = rms(play(a, 64)); if (!i) floor = v; grows &= v > before; before = v; }
 	a.setTension(0); play(a, 12); const double calm = rms(play(a, 64));

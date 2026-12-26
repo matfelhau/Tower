@@ -105,12 +105,30 @@ def sfx():
     S['flameall'] = [mix(-23, *whole((.5, .668, .794, 1)), *FLAME(1, -2), top=3400)]; S['bonesall'] = [mix(-23, *whole((.334, .5, .595, .668)), *BONES(1, -1), top=3000)]; S['soulsall'] = [mix(-23, *whole((.668, 1, 1.189, 1.335)), *SOULS(1, -2), top=3000)]
     # The Bargain: en tone som gnisser mot naboen sin, og noe som lukker seg
     S['curse'] = [mix(-24, glow(.668, 0, 0, 2., .12, 4), glow(.708, -3, .15, 1.9, .2, 5), glow(.334, -4, 0, 2., .12, 6), rec(I + 'impactBell_heavy_000', -5, .3, 0, hi=900, down=.8), rec(O + 'breath-3', -9, .5, .3, 1.1, .1, hi=1100, up=.3, down=.5), rec(O + 'chain-1', -13, .45, .25, 1., hi=1600), thump(49, .5, -9), top=2200)]
+    # The Endless Cells. En venn puster ut i dur, en fiende knurrer i moll, så de aldri kan forveksles
+    S['lever'] = [mix(-26, rec(R + 'creak3', -3, p, 0, .5, hi=1500, up=.02), rec(O + 'lever-1', -2, .6, .30, hi=1900), rec(I + 'impactWood_heavy_000', 0, .75, .32, hi=1100), rec(O + 'chain-3', -13, .55, .36, .6, hi=2200), top=3000) for p in (.75, .66)]
+    S['bars'] = [mix(-23, *[rec(O + 'chain-3', -9 - q % 2 * 2, .5 + .02 * q, .09 * q, .16, .02, hi=2000) for q in range(8)], rec(R + c, -3, .55, 0, .9, hi=1000, up=.05, down=.3), rec(f'{I}impactMetal_heavy_00{i}', -5, .5, .78, hi=1300, down=.3), rec(HARD[i], -2, .6, .78, hi=700), top=2600) for i, c in enumerate(('creak1', 'creak2'))]
+    S['cage'] = [mix(-25, rec(O + 'chain-1', -2, .5, 0, 1.6, hi=1700, up=.05, down=.4), rec(R + 'creak2', -3, .5, .2, hi=900, up=.05), rec(I + 'impactMetal_heavy_001', -4, .42, 1.35, hi=1000, down=.4), thump(60, .3, -4, 1.35), top=2400)]
+    S['friend'] = [mix(-26, rec(f'{F}gasp-{g}', -9, .85, 0, .6, hi=1500, up=.05, down=.2), rec(O + 'chain-3', -14, .6, .1, .5, hi=2000), glow(.668, -3, .25, 1.4, .06, i), glow(.842, -2, .37, 1.4, .06, i + 1), glow(1, -3, .49, 1.6, .06, i + 2), top=3000) for i, g in enumerate((1, 2))]
+    S['fiend'] = [mix(-23, rec(f'{O}roar-{q}', 0, p, 0, 1.3, hi=1100, up=.05, down=.5), rec(f'{O}zombie-{z}', -5, .5, .1, hi=900, up=.05, down=.3), rec(O + 'chain-1', -10, .55, 0, .9, hi=1800), glow(.5, -7, .05, 1.3, .1, 3), glow(.53, -9, .1, 1.3, .1, 4), top=2400) for q, p, z in ((3, .75, 2), (1, .66, 4))]
+    S['alarm'] = [mix(-25, *[y for q in range(3) for y in (rec(I + 'impactBell_heavy_001', -q, .72, .42 * q, .7, hi=1500, down=.3), rec(O + 'clang-3', -12 - q, .6, .42 * q, .4, hi=1100))], top=2400)]
+    # Sjefene: dørene låses, sjefen kommer, navnet fyller skjermen, og til slutt faller den
+    S['seal'] = [mix(-22, rec(HARD[1], 0, .55, 0, hi=800), rec(I + 'impactWood_heavy_001', -1, .55, .005, hi=1000), rec(I + 'impactMetal_heavy_000', -6, .45, .16, hi=1200, down=.3), rec(R + 'metalLatch', -9, .7, .34, hi=2000), thump(55, .35, -1), top=2400)]
+    S['ringer'] = [mix(-19, rec(O + 'ground_slam-4', 0, .62, 0, hi=900), rec(K + 'impact-deep-hard', -2, .75, 0, hi=600), rec(I + 'impactBell_heavy_001', -2, .36, .06, hi=1300, down=.8), rec(I + 'impactBell_heavy_000', -7, .27, .06, hi=900, down=.8), grain(110, [I + 'impactMining_000', I + 'impactMining_001'], 9, .8, -11, (.5, .75), 1400), tone(2.8, [(73.4, 1, .3), (110, .5, .5), (146.8, .4, .7)], -5, .06, 1, .01, 4), top=2400)]
+    S['warden'] = [mix(-20, *[y for q in range(3) for y in (rec(HARD[q], -2 + q, .62, .5 * q, hi=900), thump(62, .25, -9 + q, .5 * q))], rec(R + 'handleCoins2', -9, .62, .12, hi=2200, up=.03), rec(R + 'handleCoins2', -10, .55, .66, hi=2000, up=.03), rec(I + 'impactMetal_heavy_001', -5, .4, 1.02, hi=1100, down=.5), tone(2., [(73.4, 1, .4), (87.3, .5, .6)], -7, 1., 1, .05, 3), top=2500)]
+    S['herald'] = [mix(-23, rec(K + 'cinematic-drum-big', 0, .72, 0, hi=800), *[glow(p, -3 - q, .02 * q, 1.8, .03, q + 7) for q, p in enumerate((.334, .5, .595, .668))], air(.9, [260, 700, 240], -8, 0, 1., .1, 111), top=2600)]
+    S['fallen'] = [mix(-20, rec(K + 'impact-deep-soft', 0, .6, 0, hi=600), air(2.4, [900, 300, 110], -4, 0, 1.1, .12, 112), rec(F + 'wolf_howl-2', -8, .42, .1, 1.6, hi=700, up=.2, down=1.), *[glow(p, -4 - q, .9 + .16 * q, 2.4, .1, q + 11) for q, p in enumerate((.5, .668, .842, 1))], thump(46, .6, -4), top=2400)]
     return S
 
 def far():
     """Fjerne lyder i tårnet. Spillet trekker en tilfeldig av dem nå og da."""
     x = [rec(O + 'chain-1', 0, .45, hi=1500), rec(R + 'creak2', 0, .45, hi=900), rec(O + 'clang-3', 0, .5, hi=700), rec(O + 'zombie-2', 0, .5, hi=650, up=.2, down=.6), rec(O + 'thunder-1', 0, .8, hi=300, up=.3, down=1.), rec(F + 'gate-2', 0, .5, 0, 2.2, .1, hi=600, up=.1, down=.6), rec(I + 'impactBell_heavy_001', 0, .3, hi=700, down=.8), rec(F + 'owl-2', 0, .5, 0, 1., .2, hi=500, up=.1, down=.4)]
     return [mix(-30, q, top=1600) for q in x]
+def cells():
+    """Fjerne lyder i The Endless Cells: lenker, gitter, noen som banker i veggen, noen som stønner."""
+    x = [[rec(O + 'chain-1', 0, .48, hi=1400)], [rec(I + 'impactMetal_heavy_000', 0, .42, hi=800, down=.4), rec(R + 'creak1', -4, .5, 0, hi=800, up=.1)], [rec(I + 'impactWood_heavy_000', -q % 2 * 2, .7, t, hi=600) for q, t in enumerate((0, .34, .62, 1.3, 1.62))],
+         [rec(O + 'zombie-3', 0, .55, hi=600, up=.2, down=.6)], [rec(F + 'gasp-2', 0, .6, 0, .9, hi=700, up=.1, down=.4)], [rec(R + 'handleCoins2', 0, .6, hi=1300, up=.05), rec(HARD[0], -3, .5, .3, hi=500), rec(HARD[1], -4, .5, .9, hi=500)]]
+    return [mix(-30, *q, top=1600) for q in x]
 def drip(): return [mix(-34, rec(f'{F}drip-{i}', 0, p, cut=.4, hi=2400), top=3000) for i, p in ((1, .8), (2, .75), (3, .8), (2, .95), (4, .7))]
 def ring(x, n):
     """Gjør x (stereo) til en ring på n prøver: slutten tones over i starten."""
@@ -158,5 +176,5 @@ def write(path, groups):
 
 if __name__ == '__main__':
     import music
-    G = {**sfx(), 'far': far(), 'drip': drip(), 'ambience': ambience(), 'door': [door()], **music.tracks()}
+    G = {**sfx(), 'far': far(), 'far_cells': cells(), 'drip': drip(), 'ambience': ambience(), 'door': [door()], **music.tracks()}
     write(os.path.join(HERE, '..', '..', 'unreal', 'Content', 'Tower', 'sound.bin'), G)
