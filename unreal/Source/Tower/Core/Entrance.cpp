@@ -17,6 +17,7 @@ const Entrance& entrance(Foe f)
 {
 	static const Entrance D[] = {
 		{Foe::Klokkeren, "He never stopped ringing for the dead", Sfx::Ringer, .9, 1.0, {.9}, false},
+		{Foe::Kormester, "The dead still sing for him", Sfx::Maestro, .1, 1.0, {.9}, false},
 		{Foe::Vokter, "No key has ever left this hall", Sfx::Warden, .1, 1.15, {.1, .6, 1.1}, true}};
 	for (const Entrance& e : D) if (e.who == f) return e;
 	static const Entrance Plain{Foe::Dukke, "", Sfx::Roar, .3, .6, {}, false};
