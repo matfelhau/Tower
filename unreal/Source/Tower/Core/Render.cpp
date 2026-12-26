@@ -82,6 +82,16 @@ bool Assets::load(const u8* data, size_t size)
 		g.w = r.get<u8>(); g.adv = r.get<u8>(); g.left = r.get<std::int8_t>();
 		for (u16& v : g.rows) v = r.get<u16>();
 	}
+	for (int n = r.get<u16>(); n > 0 && r.ok; n--)
+	{
+		Icon& e = icons[r.name()];
+		e = Icon(); e.side = r.get<u8>();
+		const size_t area = static_cast<size_t>(e.side * e.side);
+		std::vector<u8> plane[4];
+		for (std::vector<u8>& q : plane) r.plane(q, area);
+		if (!r.ok) break;
+		for (size_t i = 0; i < area; i++) e.px.push_back(plane[3][i] < 128 ? 0u : 0xff000000u | static_cast<u32>(plane[2][i]) << 16 | static_cast<u32>(plane[1][i]) << 8 | plane[0][i]);
+	}
 	return r.ok;
 }
 
@@ -706,9 +716,12 @@ void Renderer::door(const Doorway& d, double t, double open, double chains)
 			}
 }
 
-void Renderer::still(const Sheet& S, int fi, int X, int Y, bool dark_)
+const std::vector<u32>& Renderer::picture(const Sheet& S, int fi, bool dark_)
 {
+	std::vector<u32>& out = pictures[{&S, fi * 2 + dark_}];
+	if (!out.empty()) return out;
 	const Frame& f = S.f[static_cast<size_t>(fi)];
+	out.assign(static_cast<size_t>(std::max(1, f.w * f.h)), 0u);
 	const int keepRemap = REMAP;
 	const double keepAmb = AMB;
 	std::vector<Light> L = {{1.5, 2.4, 1.2, .62, 7, false}};
@@ -722,9 +735,10 @@ void Renderer::still(const Sheet& S, int fi, int X, int Y, bool dark_)
 		{
 			const size_t q = static_cast<size_t>((f.y + b) * S.W + f.x + a);
 			const int m = S.r[q];
-			if (m != 255) px(X + f.ox + a, Y + f.oy + b, m == 250 ? Ink0 : dark_ ? 0xff241a24u : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]));
+			if (m != 255) out[static_cast<size_t>(b * f.w + a)] = m == 250 ? Ink0 : dark_ ? 0xff30202bu : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]);
 		}
 	REMAP = keepRemap;
+	return out;
 }
 
 void Renderer::glow(double x, double y, double z, int r, u32 c)
@@ -840,8 +854,21 @@ void Renderer::portrait(int cls, int i, int X, int Y, double t)
 // ---------------------------------------------------------------- flater og skrift
 void Canvas::rect(int x, int y, int w, int h, u32 c)
 {
-	for (int b = std::max(0, y); b < std::min(H, y + h); b++)
-		for (int a = std::max(0, x); a < std::min(W, x + w); a++) px[static_cast<size_t>(b * W + a)] = c;
+	for (int b = std::max(box[1], y); b < std::min(box[3], y + h); b++)
+		for (int a = std::max(box[0], x); a < std::min(box[2], x + w); a++) px[static_cast<size_t>(b * W + a)] = c;
+}
+
+void Canvas::image(int x, int y, const std::vector<u32>& a, int w, int h, int scale)
+{
+	for (int Y = std::max(box[1], y); Y < std::min(box[3], y + h * scale); Y++)
+		for (int X = std::max(box[0], x); X < std::min(box[2], x + w * scale); X++)
+			if (const u32 c = a[static_cast<size_t>((Y - y) / scale * w + (X - x) / scale)]) px[static_cast<size_t>(Y * W + X)] = c;
+}
+
+void Canvas::shade(int x, int y, int w, int h)
+{
+	for (int b = std::max(box[1], y); b < std::min(box[3], y + h); b++)
+		for (int a = std::max(box[0], x); a < std::min(box[2], x + w); a++) { u32& c = px[static_cast<size_t>(b * W + a)]; c = 0xff000000u | (c >> 2 & 0x3f3f3f); }
 }
 
 namespace
@@ -867,6 +894,7 @@ int Canvas::textWidth(const std::string& s, int scale) const
 /** Store bokstaver er 10 piksler høye og begynner i y. Linjehøyden er 14. Begge ganges med scale. */
 void Canvas::text(int x, int y, const std::string& s, u32 c, int scale, bool outline, bool title)
 {
+	if (notes) notes->push_back({x, y, textWidth(s, scale), 10 * scale});
 	static const u32 T[4] = {hexColor("#fff6dc"), hexColor("#e8cf9a"), hexColor("#c08a5a"), hexColor("#7c4438")};
 	for (int pass = outline ? 0 : 1; pass < 2; pass++)
 	{

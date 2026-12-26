@@ -44,6 +44,15 @@ for code in list(range(32, 127)) + list(range(0xa1, 0x100)) + [0x2013]:
     xs = np.flatnonzero(a.any(0)); x0, x1 = (xs[0], xs[-1] + 1) if xs.size else (4, 4)
     G.append((code, x1 - x0, round(ft.getlength(chr(code)) / 20), x0 - 4, [sum(1 << i for i in range(x1 - x0) if a[y, x0 + i]) for y in range(20)]))
 w('H', len(G)); [(w('HBBb', c, wd, ad, l), w('20H', *r)) for c, wd, ad, l, r in G]
+# Ikonene til menyene, i ferdige farger: navn, side, og fire plan (rød, grønn, blå, dekning).
+icons = []
+for n in ('ikoner', 'helteikoner'):
+    im = np.asarray(Image.open(f'{ROOT}/assets/ui/{n}.png').convert('RGBA'))
+    icons += [(k, s, im[y:y + s, x:x + s]) for k, (x, y, s) in json.load(open(f'{ROOT}/assets/ui/{n}.json')).items()]
+w('H', len(icons))
+for k, s, im in icons:
+    name(k); w('B', s)
+    for c in range(4): b = rle(im[..., c]); w('I', len(b)); out.write(b)
 p = f'{ROOT}/unreal/Content/Tower/tower.bin'
 if '--check' in sys.argv: sys.exit(0 if open(p, 'rb').read() == out.getvalue() else 'tower.bin er eldre enn assets/. Kjør: python3 tools/unreal/pack.py')
 os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(out.getvalue()); print(len(out.getvalue()) // 1024, 'kB', len(G), 'tegn')

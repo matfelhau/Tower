@@ -1,6 +1,7 @@
 // SPILLET: kamp, fiender, lover, runder og tegningen av hvert bilde. Menyer og HUD ligger i Ui.cpp.
 #include "TowerCore.h"
 #include "AbilityFx.h"
+#include "Ui.h"
 #include <ctime>
 
 namespace tower
@@ -40,6 +41,8 @@ void Game::resize(int screenW, int screenH)
 	const int w = std::max(320, cei(viewW)) + 1, h = std::max(200, cei(viewH)) + 1;
 	if (w != R.VW || h != R.VH) R.size(w, h);
 	textScale = std::max(1, rnd(std::min(screenW / 800., screenH / 480.)));
+	roomForLarge = screenW / (textScale + 1) >= 640 && screenH / (textScale + 1) >= 360;
+	if (save.large && roomForLarge) textScale++;
 	const int uw = std::max(560, (screenW + textScale - 1) / textScale), uh = std::max(340, (screenH + textScale - 1) / textScale);
 	if (uw != U.W || uh != U.H) U.size(uw, uh);
 }
@@ -54,7 +57,13 @@ void Game::tick(double dt, const Input& in)
 	if (in.usesPad) padUsed = true; else if (in.mouseMoved || in.click || in.attack || in.use || hyp(in.moveX, in.moveY) > 0) padUsed = false;
 	mouseX = in.mouseX; mouseY = in.mouseY; hasMouse = in.hasMouse;
 	pointerX = mouseX * viewW + R.subX; pointerY = mouseY * viewH + R.subY;
-	if ((in.pause || in.map) && (mode == Mode::Play || mode == Mode::Pause)) { pause(mode == Mode::Play); in_.back = false; }
+	if (in.pause && (mode == Mode::Play || mode == Mode::Pause)) { pause(mode == Mode::Play); in_.back = false; }
+	else if (const int tab = mode == Mode::Play ? barOver() : -1; tab >= 0 && in.click) { openWindow(tabs()[static_cast<size_t>(tab)].mode); in_ = Input(); }
+	else if (std::find(in.open.begin(), in.open.end(), true) != in.open.end() && (mode == Mode::Play || mode == Mode::Pause))
+	{
+		for (size_t i = 0; i < in.open.size(); i++) if (in.open[i]) { openWindow(tabs()[i].mode); break; }
+		in_ = Input();
+	}
 	else if (mode == Mode::Play && in.dash) dash();
 	if (mode == Mode::Play) for (int i = 0; i < SlotCount; i++) if (in.cast[static_cast<size_t>(i)]) cast(p, i);
 	score();
@@ -76,7 +85,7 @@ void Game::tick(double dt, const Input& in)
 	const double k = slack / Beat;
 	for (Player& h : party) if (hyp(h.x - h.ox, h.z - h.oz) < .5) { h.x = lerp(h.ox, h.x, k); h.y = lerp(h.oy, h.y, k); h.z = lerp(h.oz, h.z, k); }
 	const std::array<Player, 5> shown = party;
-	draw(mode == Mode::Pause || fromPause ? 0 : dt);
+	draw(held() && mode != Mode::Ask ? 0 : dt);
 	// En meny kan ha byttet helt eller etasje mens bildet ble tegnet. Bare plassen settes tilbake, og bare hvis den er urørt.
 	for (size_t i = 0; i < party.size(); i++) if (hyp(party[i].x - shown[i].x, party[i].z - shown[i].z) == 0) { party[i].x = real[i].x; party[i].y = real[i].y; party[i].z = real[i].z; }
 }
@@ -84,9 +93,10 @@ void Game::tick(double dt, const Input& in)
 /** Velger musikk etter hvor vi er, og hvor mange fiender som er våkne i nærheten. */
 void Game::score()
 {
-	const bool outside = mode != Mode::Play && mode != Mode::Pause && !fromPause && !fromHub, home = F.spec.hub || outside;
+	const bool outside = mode != Mode::Play && !held(), home = F.spec.hub || outside;
 	double n = 0;
 	if (mode == Mode::Play && !home) for (const Actor& f : foes) if (f.alive() && f.st != St::Idle && f.st != St::Pile && f.type != Foe::Dukke) n += near(f.x, f.z).volume;
+	if (mode == Mode::Play) danger = n > 0;
 	const bool dead = p.hp <= 0 && (over > 0 || mode == Mode::End);
 	audio.setMusic(dead ? Audio::Silence : home ? Audio::Hearth : F.spec.goal == Goal::Boss && !open ? Audio::Boss : Audio::Floors);
 	audio.setTension(n / 2.5);
@@ -120,7 +130,7 @@ bool Game::wallAt(double x, double z)
 void Game::loadFloor(const FloorSpec& spec, bool realRun)
 {
 	foes.clear(); shots.clear(); souls.clear(); pots.clear(); rings.clear(); bits.clear(); fx.clear(); spells.clear(); candles.clear();
-	laterT = 0;
+	laterT = 0; hits.clear(); floorNo++;
 	F = spec.hub ? buildHub() : buildFloor(spec);
 	Rng r(spec.seed);
 	got = 0; open = false; ft = 0; tideN = 0; win = 0; laterT = 0;
@@ -379,6 +389,7 @@ void Game::meet(Actor& f)
 
 void Game::wound(Actor& f, int n)
 {
+	if (save.numbers && hits.size() < 60) hits.push_back({f.x, f.y + 1.6 * f.sz, f.z, .8, n});
 	run.dealt += n; tally("damage", n); tally(std::string("dealt.foe.") + f.D->id, n);
 }
 
@@ -1146,9 +1157,11 @@ void Game::step(double dt)
 	uiT += dt;
 	if (cardT > 0) cardT -= dt;
 	fade = std::max(0., fade - dt * 2.6);
-	if (mode == Mode::Pause || mode == Mode::Skills || mode == Mode::Ask || fromPause || fromHub) return;
+	if (held()) return;
 	if (stop > 0) { stop -= dt; return; }
 	t += dt;
+	for (Number& n : hits) n.t -= dt;
+	hits.erase(std::remove_if(hits.begin(), hits.end(), [](const Number& n) { return n.t <= 0; }), hits.end());
 	if (mode != Mode::Play) return;
 	if (laterT > 0 && (laterT -= dt) <= 0) say(laterA, laterB);
 	run.time += dt;
@@ -1210,7 +1223,7 @@ void Game::enterHub()
 {
 	run = Run(); run.lab = true;
 	setHero(save.cls);
-	over = 0; mode = Mode::Play; buttons.clear(); cardT = 0; laterT = 0; fromPause = fromHub = false;
+	over = 0; mode = Mode::Play; buttons.clear(); cardT = 0; laterT = 0;
 	FloorSpec s; s.hub = true;
 	loadFloor(s, false);
 }
@@ -1341,7 +1354,7 @@ void Game::showMenu()
 	FloorSpec s;
 	s.goal = Goal::Sjeler; s.layout = static_cast<int>(Layout::Stjerne); s.seed = 4;
 	loadFloor(s, false);
-	fromPause = fromHub = false; focus = 0;
+	focus = 0;
 }
 
 void Game::pause(bool on)
@@ -1373,7 +1386,7 @@ ActorStyle Game::foeStyle(const Actor& f) const
 	ActorStyle o;
 	if (f.st == St::Dead) o.dissolve = !dies ? 1 - f.t / .5 : f.type == Foe::Klokkeren ? clampd(.6 - f.t, 0, 1) * 1.6 : f.t < .12 ? .6 : 0;
 	else if (f.st == St::Rise && !dies) o.dissolve = f.t / .7;
-	o.flash = f.flash > 0 ? R.White : 0;
+	o.flash = f.flash > 0 && save.flash ? R.White : 0;
 	o.lean = f.joltX * f.jolt * f.jolt;
 	o.rim = f.cold > 0 ? hexColor("#6ab8e8") : f.elite ? hexColor("#e6b33e") : 0;
 	o.fade = f.type == Foe::Gjenferd; o.ghost = f.type == Foe::Minne;
@@ -1438,9 +1451,9 @@ void Game::drawMotes(double dt)
 void Game::draw(double dt)
 {
 	auto cast_ = [&](const Spell& q) { return AbilityFx::Cast{q.a, q.x, q.z, q.dir, q.tx, q.tz, party[static_cast<size_t>(q.by)].shield}; };
-	const bool menu = mode == Mode::Menu || ((mode == Mode::Records || mode == Mode::News || mode == Mode::Settings || mode == Mode::Controls) && !fromPause && !fromHub);
+	const bool menu = atMenu();
 	// kamera
-	const double q = menu ? 1 : mode == Mode::Skills ? 0 : 1 - std::exp(-dt * 7); // ved alteret står bildet stille
+	const double q = menu ? 1 : windowed() ? 0 : 1 - std::exp(-dt * 7); // bak vinduet står bildet stille
 	double tx = p.x, tz = p.z;
 	if (!menu && mouseUsed) { const double a = mouseX * 2 - 1, b = 1 - mouseY * 2; tx += (a - b) * .7; tz += (-a - b) * .7; }
 	if (const Cell* c = F.spec.hub && !menu ? cellAt(p.x, p.z) : nullptr; c && c->room == 0) { tx = tx * .4 + (F.rooms[0].cx - 1.6) * .6; tz = tz * .4 + (F.rooms[0].cz - 1.6) * .6; } // alle dørene er i bildet
@@ -1524,7 +1537,7 @@ void Game::draw(double dt)
 			o.half = cc;
 			if (h.dash > 0) for (const double k : {.6, .3}) R.actor(s, fi, lerp(h.x, h.fx, k), h.y, lerp(h.z, h.fz, k), o);
 			const bool blink = h.blink && h.inv > 0 && h.inv < .9 && fl(t * 16) % 2;
-			if (!blink || h.inv >= .78) { o.half = 0; o.xray = leaving >= 0 ? 0 : cc; o.flash = blink ? R.White : 0; }
+			if (!blink || h.inv >= .78) { o.half = 0; o.xray = leaving >= 0 ? 0 : cc; o.flash = blink && save.flash ? R.White : 0; }
 			if (!n) R.heroBegin();
 			R.actor(s, fi, h.x, h.y + (h.dash > 0 ? .12 : 0), h.z, o);
 			if (!n) R.heroEnd(h.x, h.y + (h.dash > 0 ? .12 : 0), h.z);
@@ -1585,7 +1598,7 @@ void Game::draw(double dt)
 	if (has(Rule::Morke) && !menu) R.dark();
 	R.eyes();
 	drawMotes(dt);
-	if (menu) { R.dim(3); if (mode != Mode::News) R.portrait(static_cast<int>(save.cls), fl(t * 5) % 6, rnd(R.VW * .73), R.VH / 2 + 62, t); }
+	if (menu) { R.dim(windowed() ? 2 : 3); if (mode == Mode::Menu) R.portrait(static_cast<int>(save.cls), fl(t * 5) % 6, rnd(R.VW * .73), R.VH / 2 + 62, t); }
 	red = std::max(0., red - dt * 2.5);
 	ui(dt);
 	if (fade > 0 && !menu) { const int k = clampi(cei((1 - fade) * 8), 0, 8); if (k < 8) R.dim(k); }
