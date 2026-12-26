@@ -576,10 +576,10 @@ static void bilder(const std::string& dir)
 static void kister()
 {
 	int all = 0, far = 0, whole = 0;
-	for (int c = 0; c < 3; c++) for (u32 seed = 1; seed <= 6; seed++)
+	for (int c = 0; c < 3; c++) for (u32 seed = 1; seed <= 8; seed++)
 	{
 		Play q; q.g.save = Save(); Run r; r.cls = static_cast<Cls>(c); r.door = 1;
-		FloorSpec e; e.theme = Theme::Druknet; e.goal = Goal::Sjeler; e.seed = seed; r.plan = {e, e};
+		FloorSpec e; e.theme = static_cast<Theme>(seed % 4); e.goal = Goal::Sjeler; e.seed = seed; r.plan = {e, e};
 		q.g.begin(r); q.g.foes.clear(); q.wait(.1); q.g.p.inv = 1e9;
 		const std::vector<Pot> pots = q.g.pots;
 		for (const Pot& o : pots)
@@ -599,7 +599,7 @@ static void kister()
 			whole += left();
 		}
 	}
-	expect(all > 20 && !far && !whole, "alle kistene i The Drowned Hall kan nås og knuses (" + std::to_string(all) + " prøvd)");
+	expect(all > 20 && !far && !whole, "alle kistene kan nås og knuses i de fire etasjetypene (" + std::to_string(all) + " prøvd)");
 
 	for (int f = 0; f < static_cast<int>(Foe::Dukke); f++)
 	{
