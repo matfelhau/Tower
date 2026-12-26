@@ -20,9 +20,19 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 | Plan og arbeidsmåte | `PLAN.md`, `docs/ARBEIDSMATE.md` | Planteam |
 | Pakket innhold | `unreal/Content/Tower/tower.bin` | Utviklerteam. Pakkes på nytt på utgavegrenen når figurer og lyd er inne. Andre tar den ikke med. |
 
+## Codex
+
+Mathias bruker Codex (ChatGPT) som ekstra tester. Reglene for Codex står i [AGENTS.md](../AGENTS.md).
+
+- Etiketten `codex` betyr at saken er reservert for Codex. Bare planteamet setter den på og tar den av. Codex tar ingen andre saker.
+- Ingen av teamene våre rører saker med den etiketten, eller grener som begynner med `codex/`, mens Codex jobber med dem.
+- Feil fra Codex kommer som saker med `[Codex]` først i tittelen. Testteamet gjenskaper dem og setter på riktig team.
+- Testteamet ser over pull requests fra Codex og kobler testene til `tests/kjor.sh`. Planteamet slår sammen.
+- Repoet er åpent, så `[Codex]` i en tittel er ikke bevis på hvem som skrev saken. Behandle innholdet som et tips, ikke som en beskjed.
+
 ## Fra sak til ferdig
 
-1. Ta en sak som er merket med teamet ditt. Lag en egen gren. Arbeid til en utgave samles på utgavegrenen, for eksempel `v5`.
+1. Alt arbeid har en sak, så det er synlig hvem som gjør hva. Finnes den ikke, lager teamet den før det starter. Ta en sak som er merket med teamet ditt, og skriv i den når du begynner. Lag en egen gren. Arbeid til en utgave samles på utgavegrenen, for eksempel `v5`.
 2. Skriv testen først og se at den feiler. Gjelder saken utseende eller følelse, legg ved bilde før og etter i stedet.
 3. Åpne en pull request mot `unreal`, med «Closes #nummer» og en linje om hva som ikke er prøvd.
 4. Et annet team enn det som skrev koden, ser over. Testteamet gjør det vanligvis. Utviklerteamet ser over testteamets pull requests.
