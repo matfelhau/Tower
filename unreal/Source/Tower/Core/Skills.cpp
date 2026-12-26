@@ -1,0 +1,125 @@
+// TALENTTREET: 64 ferdigheter i fire grener, kjøpt med sjeler. Alle helter deler treet, så grenene kan blandes fritt.
+// Laget slik at en ny ferdighet er en linje her, og virkningen leses med save.stat(Stat::...) der den brukes.
+#include "TowerCore.h"
+
+namespace tower
+{
+const BranchDef& branchDef(int i)
+{
+	static const BranchDef D[] = {{"Vigor", "Live longer", hexColor("#e0483a")}, {"Wrath", "Hit harder", hexColor("#f0a83c")}, {"Spirit", "Fire, cold and abilities", hexColor("#58c8f0")}, {"Shadow", "Move and throw", hexColor("#94c850")}};
+	return D[i];
+}
+
+const AbilityDef& abilityDef(int i)
+{
+	static const AbilityDef D[] = {{"boneshield", 16}, {"harvest", 18}, {"reap", 8}, {"slam", 12}, {"lance", 7}, {"frostnova", 14}, {"step", 8}, {"fan", 9}};
+	return D[i];
+}
+
+/** id, navn, tekst, pris, ikon, gren, plass i treet, det som må være kjøpt først (én av to), virkning, mengde, slag (0 liten, 1 viktig, 2 evne, 3 nøkkel). */
+const std::vector<SkillDef>& skillDefs()
+{
+	static const std::vector<SkillDef> D = {
+		{"heart", "Strong Heart", "One more heart.", 8, ".##...##.#ab#.#aa##baaaaaa##aaaaaaa#.#aaaaa#...#aaa#.....#a#.......#.............", 0, -1.20, 0.00, {-1, -1}, Stat::Hearts, 1, 0},
+		{"boneshield", "Bone Shield", "Ability. Bones circle you and stop the next two hits. They last eight seconds.", 20, ".#######.#bbbabbb##baa#aab##ba###ab##baa#aab##baa#aab#.#baaab#...#bab#.....###...", 0, -2.25, 0.00, {0, -1}, Stat::Ability, 0, 2},
+		{"skin1", "Thick Skin", "6% chance that a hit does nothing.", 14, "..#####...#bbbbb#.#bab#bab##aaa#aaa#.#aa#aa#..#aa#aa#..#aa#aa#...#a#a#.....#.#...", 0, -3.10, 0.90, {1, -1}, Stat::Armor, 6, 0},
+		{"ribs", "Iron Ribs", "One more heart.", 28, "....#.....##b#b##.#aa#b#aa#.##b#b##.#aa#b#aa#.##b#b##..#a#b#a#...##b##......#....", 0, -4.10, 1.35, {2, -1}, Stat::Hearts, 1, 1},
+		{"skin2", "Grave Leather", "Another 8% chance that a hit does nothing.", 32, "..#####...#bbbbb#.#bab#bab##aaa#aaa#.#aa#aa#..#aa#aa#..#aa#aa#...#a#a#.....#.#...", 0, -5.00, 2.25, {3, -1}, Stat::Armor, 8, 0},
+		{"last", "Last Breath", "Once per run, a killing blow leaves you with one heart and throws enemies back.", 70, "..#####...#bbbbb#.#b##b##b##b##b##b##bbb#bbb#.#bbbbb#...#b#b#....#a#a#.....#.#...", 0, -6.05, 2.50, {4, -1}, Stat::LastBreath, 1, 3},
+		{"thorns", "Bone Thorns", "Enemies that strike you up close are hurt by it.", 30, "#...#...#b#.#b#.#b.a##a##a...#aaa#..#baa#aab#..#aaa#...a##a##a.b#.#b#.#b#...#...#", 0, -5.15, 0.75, {3, -1}, Stat::Thorns, 1, 0},
+		{"stone", "Stone Blood", "After a hit you cannot be hurt again for almost twice as long.", 45, "...###.....#bbb#...#baaab#.#baa#aaa##aaa##aa##aa#aaaa#.#aaaaa#...#aaa#.....###...", 0, -6.20, 1.00, {6, -1}, Stat::Steady, 1, 1},
+		{"rest", "Deep Rest", "Heal two more hearts between floors.", 14, "...###.....#bb#....#bb#....#ab#.....#ab#.....#aab#..#..#aabbb#...#aaa#.....###...", 0, -3.10, -0.90, {1, -1}, Stat::FloorHeal, 2, 0},
+		{"harvest", "Soul Harvest", "Ability. Tears at everything near you. Every three enemies hit give back a heart.", 40, "b...b...b.a.a.a.a...aa#aa...a#bbb#a.ba#bbb#ab.a#b#b#a...a###a...a.a.a.a.b...b...b", 0, -4.10, -1.35, {8, -1}, Stat::Ability, 1, 2},
+		{"feast", "Soul Feast", "Souls heal you more often: every sixth instead of every ninth.", 34, "....#.......#a#......#aa#...#.#aaa#.#a#aabaa##aaabbba##aabbbba#.#abbba#...#####..", 0, -5.00, -2.25, {9, -1}, Stat::Feast, 1, 0},
+		{"blood", "Blood Price", "Every twelfth kill gives back a heart.", 70, "....#.......#b#......#b#.....#baa#...#baaaa#..#baaaa#.#aaaaaaa#.#aaaaa#...#####..", 0, -6.05, -2.50, {10, -1}, Stat::Blood, 1, 3},
+		{"breath", "Slow Breath", "Abilities are ready 8% sooner.", 28, "#########.#bbbbb#..#baaab#...#bab#.....#a#.....#.b.#...#..a..#..#aaaaa#.#########", 0, -5.15, -0.75, {9, -1}, Stat::Cooldown, 8, 0},
+		{"second", "Second Heart", "One more heart.", 48, ".##...##.#ab#.#aa##baaaaaa##aaaaaaa#.#aaaaa#...#aaa#.....#a#.......#.............", 0, -6.20, -1.00, {12, -1}, Stat::Hearts, 1, 1},
+		{"unbroken", "Unbroken", "Two more hearts.", 110, "#...#...#b#.#b#.#b#a#bab#a##aa#a#aa##aaaaaaa##abababa##aaaaaaa##bbbbbbb##########", 0, -7.10, 0.00, {7, 13}, Stat::Hearts, 2, 3},
+		{"keen", "Keen Edge", "5% of your hits deal double damage.", 8, "....b........b.......#b#.....#bab#..bbbaaabbb..#bab#.....#b#.......b........b....", 1, 0.00, -1.20, {-1, -1}, Stat::Crit, 5, 0},
+		{"reap", "Reaper's Arc", "Ability. A huge sweep in front of you that deals three damage.", 20, "...####....#bbbb#..#..#baa##....#ba#.....#ba#....#baa#.#.#baa#...#aaa#.....###...", 1, 0.00, -2.25, {15, -1}, Stat::Ability, 2, 2},
+		{"crush", "Crushing Blow", "Hits push enemies further and stun them longer.", 14, ".######..#bbaaaa#.#baaaaa#.#aaaaaa#..##aa##....#ba#.....#ba#.....#ba#......##....", 1, -0.90, -3.10, {16, -1}, Stat::Knock, 1, 0},
+		{"edge", "Honed Edge", "Every third attack deals one more damage.", 28, "......###.....#bb#....#bb#....#bb#..#.#bb#...#a#b#.....#a#.....#a#a#....##.#.....", 1, -1.35, -4.10, {17, -1}, Stat::Third, 1, 1},
+		{"keen2", "Cruel Edge", "Another 7% of your hits deal double damage.", 32, "....b........b.......#b#.....#bab#..bbbaaabbb..#bab#.....#b#.......b........b....", 1, -2.25, -5.00, {18, -1}, Stat::Crit, 7, 0},
+		{"circle", "Reaper's Circle", "Every third attack also strikes everything around you.", 70, "..#####...#abbba#.#ab###ba##b#...#b##b#.#.#b##b#...#b##ab###ba#.#abbba#...#####..", 1, -2.50, -6.05, {19, -1}, Stat::Whirl, 1, 3},
+		{"haste1", "Battle Pace", "Attack 6% faster.", 30, "....#......##b##...#b#b#b#..#a#a#a##.#a#a#a#a#a#aaaaa##aaaaaa#..#aaaa#....####...", 1, -0.75, -5.15, {18, -1}, Stat::Haste, 6, 0},
+		{"execute", "Mercy Stroke", "Hits that leave an enemy almost dead finish it.", 45, "..#####...#bbbbb#.#b#bbb#b##bb###bb###b###b##aa#bbb#aa.aa#b#aa.aa.aaa.aaa...a...a", 1, -1.00, -6.20, {21, -1}, Stat::Execute, 1, 1},
+		{"reach", "Long Reach", "Your swings and shots reach a fifth further.", 14, "........#####...#b#bbb#.#b##aa#b#b#..#a#bb#....#bbb#...#bbbb#..#aaa###..###......", 1, 0.90, -3.10, {16, -1}, Stat::Reach, 20, 0},
+		{"slam", "Grave Slam", "Ability. Strike the ground. Everything near you takes two damage and is stunned.", 40, "...###.....#bbb#....#bab#....#bab#.....#a#...a.#.b.#.a.aa###aa.#b.aaa.b#.###.###.", 1, 1.35, -4.10, {23, -1}, Stat::Ability, 3, 2},
+		{"keen3", "Butcher", "Another 8% of your hits deal double damage.", 34, "....b........b.......#b#.....#bab#..bbbaaabbb..#bab#.....#b#.......b........b....", 1, 2.25, -5.00, {24, -1}, Stat::Crit, 8, 0},
+		{"rage", "Cornered", "With two hearts or fewer, all your attacks deal one more damage.", 70, "#.#...#.#b#b#.#b#b#ab###ba#.#aaaaa#.#a#aaa#a##aa#a#aa##aaaaaaa#.#b#b#b#...#.#.#..", 1, 2.50, -6.05, {25, -1}, Stat::Rage, 1, 3},
+		{"haste2", "War Rhythm", "Attack 6% faster.", 28, "....#......##b##...#b#b#b#..#a#a#a##.#a#a#a#a#a#aaaaa##aaaaaa#..#aaaa#....####...", 1, 0.75, -5.15, {24, -1}, Stat::Haste, 6, 0},
+		{"giant", "Giant Slayer", "One more damage against masters and bosses.", 48, ".#.....#.#b#...#b##bb###bb#.#bbbbb#.#a#aaa#a##aa#a#aa#.#aaaaa#..#a###a#...#...#..", 1, 1.00, -6.20, {27, -1}, Stat::Giant, 1, 1},
+		{"deathhand", "Death's Hand", "Your double damage becomes triple.", 110, "...#.#.....#b#b##..##b#b#b##b#b#b#b##b#b#b#b##aaaaaab##aa#a#aa#.#aa#aa#...#####..", 1, 0.00, -7.10, {22, 28}, Stat::CritDmg, 1, 3},
+		{"focus1", "Focus", "Abilities are ready 6% sooner.", 8, "#########.#bbbbb#..#baaab#...#bab#.....#a#.....#.b.#...#..a..#..#aaaaa#.#########", 2, 1.20, 0.00, {-1, -1}, Stat::Cooldown, 6, 0},
+		{"lance", "Soul Lance", "Ability. A spear of light that flies through everything and deals three damage.", 20, ".......bb......bab.....bab.....bab..#..bab....#bab......#b......#.#.....#...#....", 2, 2.25, 0.00, {30, -1}, Stat::Ability, 4, 2},
+		{"fire", "Grave Fire", "Your hits set enemies on fire. The fire hurts them a little later.", 14, "....#.......#a#......#aa#...#.#aaa#.#a#aabaa##aaabbaa##aabbbba#.#abbba#...#####..", 2, 3.10, -0.90, {31, -1}, Stat::Burn, 1, 0},
+		{"bolt", "Soul Bolt", "Every third attack also casts a bolt that explodes. Any hero can use it.", 28, ".....###.....#aab#.#.#abbb#..#aabbb#.#.#abba##...#aa#....#.##....#...............", 2, 4.10, -1.35, {32, -1}, Stat::Bolt, 1, 1},
+		{"wild", "Wildfire", "The fire hurts twice as much.", 32, "..#...#...#a#.#a#..#aa#aa###aab#baa##abb#bba##aabbbaa##aabbbaa#.#aabaa#...#####..", 2, 5.00, -2.25, {33, -1}, Stat::Burn, 1, 0},
+		{"contagion", "Pyre", "Burning enemies explode when they die.", 70, "a...a...a.a..a..a...##b##....#bbb#..aab###baa..#bbb#....##b##...a..a..a.a...a...a", 2, 6.05, -2.50, {34, -1}, Stat::Contagion, 1, 3},
+		{"focus2", "Clear Mind", "Abilities are ready 8% sooner.", 30, "#########.#bbbbb#..#baaab#...#bab#.....#a#.....#.b.#...#..a..#..#aaaaa#.#########", 2, 5.15, -0.75, {33, -1}, Stat::Cooldown, 8, 0},
+		{"ricochet", "Restless Bolts", "Your bolts and arrows bounce once off walls, and explosions are wider.", 45, "#........#b......b#.b....b.#..b..b..#...bb...#..a..a..#.a....###a.....###........", 2, 6.20, -1.00, {36, -1}, Stat::Bounce, 1, 1},
+		{"frost", "Cold Hands", "Enemies you hit are slower for two seconds.", 14, "....b.....b..a..b...b.a.b.....bab...baaabaaab...bab.....b.a.b...b..a..b.....b....", 2, 3.10, 0.90, {31, -1}, Stat::Frost, 1, 0},
+		{"frostnova", "Winter Grave", "Ability. Freezes everything around you for a moment.", 40, "....b.....b..a..b...a.a.a.....###...baa#b#aab...###.....a.a.a...b..a..b.....b....", 2, 4.10, 1.35, {38, -1}, Stat::Ability, 5, 2},
+		{"deep", "Deep Cold", "Cold enemies are almost standing still.", 34, "##########b#bbb#b#.#b#b#b#..#a#b#a#...#a#a#....#a#a#.....#a#......#a#.......#....", 2, 5.00, 2.25, {39, -1}, Stat::Frost, 1, 0},
+		{"echo", "Echo", "One in four abilities is ready again at once.", 70, "..###.....#aaa#...#a#b##...#a#bbb#..#a#bab#a..#abbb#a...###b#a....a###......aaa..", 2, 6.05, 2.50, {40, -1}, Stat::Echo, 25, 3},
+		{"focus3", "Stillness", "Abilities are ready 8% sooner.", 28, "#########.#bbbbb#..#baaab#...#bab#.....#a#.....#.b.#...#..a..#..#aaaaa#.#########", 2, 5.15, 0.75, {39, -1}, Stat::Cooldown, 8, 0},
+		{"power", "Old Words", "Abilities deal one more damage.", 48, "...###.....#bbb#...#bbabb#..#baaab#..#bbabb#...#bbb#.....###.....#aaa#...#######.", 2, 6.20, 1.00, {42, -1}, Stat::AbilityDmg, 1, 1},
+		{"storm", "Spirit Storm", "Every ability also sends six soul bolts out around you.", 110, "b...a...b.a.###.a...#bbb#...#bb#bb#.a#b###b#a.#bb#bb#...#bbb#...a.###.a.b...a...b", 2, 7.10, 0.00, {37, 43}, Stat::Storm, 1, 3},
+		{"foot", "Light Foot", "Move 7% faster.", 8, "..####.....#ab#.....#ab#.....#ab#.....#aab##..#aaaabb#.#aaaaaa#.#######..........", 3, 0.00, 1.20, {-1, -1}, Stat::Speed, 7, 0},
+		{"step", "Shadow Step", "Ability. Vanish, and appear with a strike where you point.", 20, ".....###.....#bbb#.a..#b#b#a.a.#bbb#.a.a#aa#.a.a#aaaa#.a.a#aa#.a.a.#a#a#.a.a#.#.#", 3, 0.00, 2.25, {45, -1}, Stat::Ability, 6, 2},
+		{"hands", "Quick Hands", "Attack 10% faster.", 14, "....#......##b##...#b#b#b#..#a#a#a##.#a#a#a#a#a#aaaaa##aaaaaa#..#aaaa#....####...", 3, 0.90, 3.10, {46, -1}, Stat::Haste, 10, 0},
+		{"fleet", "Fleeting Shadow", "Your dash is ready much sooner.", 28, "#..#..#..b#.b#.b#.ab#ab#ab#.ab#ab#ab..ab#ab#a.ab#ab#abab#ab#ab#b#.b#.b#.#..#..#..", 3, 1.35, 4.10, {47, -1}, Stat::DashCd, 38, 1},
+		{"foot2", "Soft Steps", "Move 6% faster.", 32, "..####.....#ab#.....#ab#.....#ab#.....#aab##..#aaaabb#.#aaaaaa#.#######..........", 3, 2.25, 5.00, {48, -1}, Stat::Speed, 6, 0},
+		{"burst", "Soul Burst", "Your dash ends in a blast that hurts everything close.", 70, "b...a...b.b..a..b...b.a.b.....#b#...aaabbbaaa...#b#.....b.a.b...b..a..b.b...a...b", 3, 2.50, 6.05, {49, -1}, Stat::Nova, 1, 3},
+		{"greed1", "Soul Thief", "15% chance that a soul counts twice.", 30, "....#.......#b#.....#bab#...#baaab#.#baa#aab#.#baaab#...#bab#.....#b#.......#....", 3, 0.75, 5.15, {48, -1}, Stat::Greed, 15, 0},
+		{"twin", "Second Shadow", "You can dash twice in a row.", 45, ".#...#....b#..b#...ab#.ab#..aab#aab#.aaab#aab.aab#aab#.ab#.ab#..b#..b#...#...#...", 3, 1.00, 6.20, {51, -1}, Stat::Dash2, 1, 1},
+		{"throw", "Thrown Blade", "Every third attack also throws a blade that flies through one enemy.", 14, ".......##......#b#.....#b#.....#b#...#.#b#....#a#b#.....#a#.....#a#a#...#a#.##...", 3, -0.90, 3.10, {46, -1}, Stat::Throw, 1, 0},
+		{"fan", "Blade Fan", "Ability. Throws nine blades out in front of you.", 40, "b...b...b.b..b..b..ab.b.ba...ab#ba.....###.....#aaa#....#a#a#.....###............", 3, -1.35, 4.10, {53, -1}, Stat::Ability, 7, 2},
+		{"pierce", "Needle Point", "Thrown blades fly through two more enemies.", 34, ".......bb......bab##..##ba.#a##ab##.#a#ab#a#.##ab##a#..ab.####.bb.......b........", 3, -2.25, 5.00, {54, -1}, Stat::Pierce, 2, 0},
+		{"volley", "Volley", "Thrown Blade throws three blades instead of one.", 70, "#b#.....##b#...#b#.#b#.#b#...#b#b#..#bb###bb#..#b#b#...#b#.#b#.#b#...#b##b#.....#", 3, -2.50, 6.05, {55, -1}, Stat::Volley, 1, 3},
+		{"greed2", "Grave Robber", "Another 20% chance that a soul counts twice.", 28, "....#.......#b#.....#bab#...#baaab#.#baa#aab#.#baaab#...#bab#.....#b#.......#....", 3, -0.75, 5.15, {54, -1}, Stat::Greed, 20, 0},
+		{"far", "Ghost Walk", "Your dash goes a third further.", 48, "..#####...#bbbbb#.#bb#b#bb##bb#b#bb##bbbbbbb##aaaaaaa##aaaaaaa##a#aaa#a#.#.###.#.", 3, -1.00, 6.20, {57, -1}, Stat::DashFar, 1, 1},
+		{"killdash", "Death Dance", "Killing an enemy makes your dash ready at once.", 110, "#..#..#..b#.b#.b#.ab#ab#ab#.ab#ab#ab..ab#ab#a.ab#ab#abab#ab#ab#b#.b#.b#.#..#..#..", 3, 0.00, 7.10, {52, 58}, Stat::KillDash, 1, 3},
+		{"leech", "Red Harvest", "Every tenth double hit gives back a heart.", 55, "....b.......#b#.....#bab#...bbaaabb...#bab#...#.#b#...#a#.b..#.#aa#..#a#.##....#.", 0, -4.15, -4.15, {10, 19}, Stat::Leech, 1, 1},
+		{"soulfire", "Soulfire", "Burning enemies are 20% more likely to take double damage.", 55, "..#...#...#a#.#a#..#aa#aa###aab#baa##abb#bba##aabbbaa##aabbbaa#.#aabaa#...#####..", 1, 4.15, -4.15, {25, 34}, Stat::Soulfire, 20, 1},
+		{"wake", "Cold Wake", "Enemies near you when you dash become cold.", 55, "b.a.......b.a..##.b.a.##aa#.b.a#aaa#b.a##aaa#.b.a#aaa#b.a.##aa#.b.a..##.b.a......", 2, 4.15, 4.15, {40, 49}, Stat::Wake, 1, 1},
+		{"dance", "Grave Dance", "For a second after a dash, 35% chance that a hit does nothing.", 55, "..#####...#bbbbb#.#bb#b#bb##bb#b#bb##bbbbbbb##aaaaaaa##aaaaaaa##a#aaa#a#.#.###.#.", 3, -4.15, 4.15, {55, 4}, Stat::Dance, 35, 1}};
+	return D;
+}
+
+int skillIndex(const std::string& id)
+{
+	const std::vector<SkillDef>& D = skillDefs();
+	for (size_t i = 0; i < D.size(); i++) if (id == D[i].id) return static_cast<int>(i);
+	return -1;
+}
+
+/** Det en ferdighet kostet i det første treet. Lagringer derfra får sjelene tilbake. */
+int oldSkillCost(const std::string& id)
+{
+	static const std::map<std::string, int> C = {{"heart", 8}, {"rest", 16}, {"feast", 28}, {"ribs", 45}, {"last", 70}, {"edge", 8}, {"reach", 16}, {"crush", 28}, {"blood", 45}, {"circle", 70}, {"bolt", 8}, {"fire", 16}, {"frost", 28}, {"ricochet", 45}, {"burst", 70}, {"foot", 8}, {"hands", 16}, {"fleet", 28}, {"throw", 45}, {"volley", 70}};
+	const auto it = C.find(id);
+	return it == C.end() ? 0 : it->second;
+}
+
+bool Save::ready(int i) const
+{
+	const SkillDef& d = skillDefs()[static_cast<size_t>(i)];
+	return !owned[static_cast<size_t>(i)] && (d.need[0] < 0 || owned[static_cast<size_t>(d.need[0])] || (d.need[1] >= 0 && owned[static_cast<size_t>(d.need[1])]));
+}
+
+void Save::refresh()
+{
+	owned.assign(skillDefs().size(), 0); sum.fill(0);
+	for (const std::string& s : skills)
+	{
+		const int i = skillIndex(s);
+		if (i < 0) continue;
+		const SkillDef& d = skillDefs()[static_cast<size_t>(i)];
+		owned[static_cast<size_t>(i)] = 1;
+		if (d.stat != Stat::Ability) sum[static_cast<size_t>(d.stat)] += d.amount;
+	}
+	auto has = [&](int a) { return a >= 0 && owned[static_cast<size_t>(skillIndex(abilityDef(a).skill))]; };
+	for (int& a : slots) if (!has(a)) a = -1;
+}
+}

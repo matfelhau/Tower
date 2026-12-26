@@ -648,27 +648,6 @@ void Renderer::door(const Doorway& d, double t, double open, double chains)
 			}
 }
 
-void Renderer::still(const Sheet& S, int fi, int X, int Y, bool dark_)
-{
-	const Frame& f = S.f[static_cast<size_t>(fi)];
-	const int keepRemap = REMAP;
-	const double keepAmb = AMB;
-	std::vector<Light> L = {{1.5, 2.4, 1.2, .62, 7, false}};
-	REMAP = -1; AMB = .2;
-	std::swap(L, lights);
-	table(0, 1, 0, 1);
-	std::swap(L, lights);
-	AMB = keepAmb;
-	for (int b = 0; b < f.h; b++)
-		for (int a = 0; a < f.w; a++)
-		{
-			const size_t q = static_cast<size_t>((f.y + b) * S.W + f.x + a);
-			const int m = S.r[q];
-			if (m != 255) px(X + f.ox + a, Y + f.oy + b, m == 250 ? Ink0 : dark_ ? 0xff241a24u : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]));
-		}
-	REMAP = keepRemap;
-}
-
 void Renderer::glow(double x, double y, double z, int r, u32 c)
 {
 	int fx, fy;
@@ -757,6 +736,26 @@ void Renderer::eyes()
 	glowing.clear();
 }
 
+void Renderer::still(Canvas& U, const Sheet& S, int fi, int X, int Y, int scale, bool dark_)
+{
+	const Frame& f = S.f[static_cast<size_t>(fi)];
+	const int keepRemap = REMAP;
+	const double keepAmb = AMB;
+	std::vector<Light> L = {{1.5, 2.4, 1.2, .62, 7, false}};
+	REMAP = -1; AMB = .2;
+	std::swap(L, lights);
+	table(0, 1, 0, 1);
+	std::swap(L, lights);
+	AMB = keepAmb;
+	for (int b = 0; b < f.h; b++)
+		for (int a = 0; a < f.w; a++)
+		{
+			const size_t q = static_cast<size_t>((f.y + b) * S.W + f.x + a);
+			const int m = S.r[q];
+			if (m != 255) U.rect(X + (f.ox + a) * scale, Y + (f.oy + b) * scale, scale, scale, m == 250 ? Ink0 : dark_ ? 0xff33262fu : m >= 64 ? ecol(m - 64) : pcol(m, S.g[q], S.b[q]));
+		}
+	REMAP = keepRemap;
+}
 void Renderer::portrait(int cls, int i, int X, int Y, double t)
 {
 	const Sheet& S = A->sheets.at("portrett");
@@ -799,6 +798,31 @@ int nextCode(const std::string& s, size_t& i)
 }
 }
 
+void Canvas::line(int x0, int y0, int x1, int y1, int w, u32 c)
+{
+	const int n = std::max(std::max(std::abs(x1 - x0), std::abs(y1 - y0)), 1);
+	for (int i = 0; i <= n; i++) rect(x0 + rnd((x1 - x0) * static_cast<double>(i) / n) - w / 2, y0 + rnd((y1 - y0) * static_cast<double>(i) / n) - w / 2, w, w, c);
+}
+void Canvas::icon(int x, int y, const char* s, int n, int scale, u32 dark, u32 main, u32 light)
+{
+	for (int k = 0; k < n * n && s[k]; k++) if (s[k] == '#' || s[k] == 'a' || s[k] == 'b') rect(x + k % n * scale, y + k / n * scale, scale, scale, s[k] == '#' ? dark : s[k] == 'a' ? main : light);
+}
+void Canvas::panel(int x, int y, int w, int h, u32 back)
+{
+	static const u32 Edge = hexColor("#0b0610"), Bronze = hexColor("#7a5238"), Shade = hexColor("#4a3028"), Gold = hexColor("#f0c060");
+	rect(x, y, w, h, Edge);
+	rect(x + 1, y + 1, w - 2, h - 2, Bronze);
+	rect(x + 2, y + 2, w - 3, h - 3, Shade);
+	rect(x + 3, y + 3, w - 6, h - 6, Edge);
+	rect(x + 4, y + 4, w - 8, h - 8, back);
+	// Hjørnebeslag
+	for (const int sx : {0, 1})
+		for (const int sy : {0, 1})
+		{
+			auto q = [&](int a, int b, int c, int d, u32 u) { rect(sx ? x + w - a - c : x + a, sy ? y + h - b - d : y + b, c, d, u); };
+			q(-1, -1, 9, 9, Edge); q(0, 0, 7, 7, Gold); q(2, 2, 3, 3, Edge); q(3, 3, 1, 1, Gold);
+		}
+}
 int Canvas::textWidth(const std::string& s, int scale) const
 {
 	int w = 0;

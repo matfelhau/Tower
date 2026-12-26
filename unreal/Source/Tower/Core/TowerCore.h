@@ -86,14 +86,19 @@ struct DoorFloor { const char* title; Theme theme; int rule; Goal goal; int room
 struct DoorDef { const char* id; const char* name; const char* text; int grade; const char* needs; Foe boss; int loop; std::vector<DoorFloor> floors; };
 const std::vector<DoorDef>& doorDefs();
 
-/** Skill-treet: fire grener med fem ferdigheter hver, kjøpt nedenfra med sjeler. Alle helter deler treet, så grenene kan blandes fritt. */
-enum class Skill { Hjerte, Hvile, Fest, Ribbein, Siste, Egg, Rekke, Knus, Blod, Virvel, Kule, Ild, Frost, Sprett, Nova, Fot, Hender, Skygge, Kast, Salve };
-constexpr int SkillCount = 20, BranchSize = 5;
-/** icon er 9 x 9 piksler: # mørk, a hovedfarge, b lys. */
-struct SkillDef { const char* id; const char* name; const char* text; int cost; const char* icon; };
-const SkillDef& skillDef(int i);
+/** Det talentene gir. Mengdene legges sammen, og leses med save.stat(). Ability låser opp en evne i stedet. */
+enum class Stat { Ability, Hearts, FloorHeal, Feast, LastBreath, Third, Reach, Knock, Blood, Whirl, Bolt, Burn, Frost, Bounce, Nova, Speed, Haste, DashCd, Throw, Volley, Pierce, Crit, CritDmg, Execute, Rage, Giant, Greed, Armor, Thorns, Steady, Cooldown, AbilityDmg, Echo, Storm, Contagion, Dash2, DashFar, KillDash, Leech, Soulfire, Wake, Dance, Count };
+/** icon er 9 x 9 piksler: # mørk, a hovedfarge, b lys. x, y er plassen i treet. kind: 0 liten, 1 viktig, 2 evne, 3 nøkkel. */
+struct SkillDef { const char* id; const char* name; const char* text; int cost; const char* icon; int branch; double x, y; std::array<int, 2> need; Stat stat; int amount, kind; };
+const std::vector<SkillDef>& skillDefs();
+int skillIndex(const std::string& id);
+int oldSkillCost(const std::string& id);
 struct BranchDef { const char* name; const char* text; u32 color; };
 const BranchDef& branchDef(int i);
+enum class Ability { Shield, Harvest, Reap, Slam, Lance, FrostNova, Step, Fan };
+constexpr int AbilityCount = 8, SlotCount = 3;
+struct AbilityDef { const char* skill; double cool; };
+const AbilityDef& abilityDef(int i);
 const char* goalText(Goal g);
 u32 hexColor(const char* h);
 
@@ -207,8 +212,6 @@ public:
 	void flame(double x, double y, double z, double s, double t, double i, const char* ramp = nullptr);
 	/** Døråpningen med fløyer. open 0..1, chains 0..1 er lenkene som faller av. */
 	void door(const Doorway& d, double t, double open, double chains);
-	/** Stillestående figur i en meny, med føttene i (X, Y). dark gir bare omrisset. */
-	void still(const Sheet& s, int fi, int X, int Y, bool dark);
 	void glow(double x, double y, double z, int r, u32 c);
 	void orb(double x, double y, double z, int r, const char* ramp);
 	void water(double wy, double t);
@@ -216,6 +219,8 @@ public:
 	void dim(int k);
 	void eyes();
 	void portrait(int cls, int i, int X, int Y, double t);
+	/** Stillestående figur i et vindu, med føttene i (X, Y). dark gir bare omrisset. */
+	void still(struct Canvas& U, const Sheet& s, int fi, int X, int Y, int scale, bool dark);
 	void px(int X, int Y, u32 c) { if (X >= 0 && Y >= 0 && X < VW && Y < VH) FB[static_cast<size_t>(Y * VW + X)] = c; }
 	void pxz(int X, int Y, u32 c, double z) { if (X >= 0 && Y >= 0 && X < VW && Y < VH) { const size_t p = static_cast<size_t>(Y * VW + X); if (z < ZB[p]) FB[p] = c; } }
 	template <class Fn> void line(int x0, int y0, int x1, int y1, double z, Fn color)
@@ -264,6 +269,11 @@ struct Canvas
 	void text(int x, int y, const std::string& s, u32 c, int scale = 1, bool outline = false, bool title = false);
 	int textWidth(const std::string& s, int scale = 1) const;
 	std::vector<std::string> wrap(const std::string& s, int width) const;
+	/** Panel med ramme av bronse og gullhjørner. */
+	void panel(int x, int y, int w, int h, u32 back);
+	void line(int x0, int y0, int x1, int y1, int w, u32 c);
+	/** Ikon på n x n piksler: # mørk, a hovedfarge, b lys. */
+	void icon(int x, int y, const char* s, int n, int scale, u32 dark, u32 main, u32 light);
 };
 
 // ---------------------------------------------------------------- lyd (Audio.cpp)
@@ -278,7 +288,7 @@ public:
 	void play(Sfx s, double volume = 1);
 	void render(float* out, int frames, int channels, int rate);
 	/** Alle fra 0 til 1. */
-	void setVolume(double all, double effects, double ambience) { std::lock_guard<std::mutex> g(lock); fxGain = all * all * effects * effects; ambGain = all * all * ambience * ambience; }
+	void setVolume(double all, double /* musikk */, double effects, double ambience) { std::lock_guard<std::mutex> g(lock); fxGain = all * all * effects * effects; ambGain = all * all * ambience * ambience; }
 
 private:
 	struct Voice { size_t sfx, clip; double at, pitch, volume; };
@@ -293,12 +303,31 @@ struct Input
 	bool attack = false, attackByMouse = false, dash = false, pause = false;
 	bool up = false, down = false, left = false, right = false, accept = false, back = false, click = false;
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
-	bool map = false, use = false; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
+	bool map = false, use = false, talents = false, records = false, tabPrev = false, tabNext = false; std::array<bool, SlotCount> cast{{false, false, false}}; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
-enum class Mode { Menu, Records, Settings, Controls, Skills, Play, Pause, End };
+/** Talents, Records, Map og Settings er faner i det samme vinduet. */
+enum class Mode { Menu, Play, Pause, End, Talents, Records, Map, Settings };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
-struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, effects = 1, ambience = .8; int souls = 0; std::vector<std::string> skills; bool has(Skill s) const { return std::find(skills.begin(), skills.end(), skillDef(static_cast<int>(s)).id) != skills.end(); } /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats; std::string write() const; void read(const std::string& s); };
+struct Save
+{
+	bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior;
+	Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = .8, ambience = .7, shakes = 1; bool full = false; int souls = 0;
+	std::vector<std::string> skills, /** Dørene som er klart. */ cleared; std::array<int, SlotCount> slots{{-1, -1, -1}}; Stats stats;
+	bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); }
+	int stat(Stat s) const { return sum[static_cast<size_t>(s)]; }
+	bool has(int i) const { return owned[static_cast<size_t>(i)] != 0; }
+	/** Kan kjøpes hvis sjelene strekker til. */
+	bool ready(int i) const;
+	/** Regner ut sum og owned på nytt. Kalles når skills endres. */
+	void refresh();
+	Save() { refresh(); }
+	std::string write() const;
+	void read(const std::string& s);
+
+private:
+	std::vector<char> owned; std::array<int, static_cast<size_t>(Stat::Count)> sum{};
+};
 
 struct Player
 {
@@ -306,6 +335,8 @@ struct Player
 	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
 	/** Slaget: hit går fra 1 til 0 over dur sekunder. land er sant til det treffer. want og wantDash husker trykk som kom litt for tidlig. */
 	double face = Tau / 8, dur = .32, vx = 0, vz = 0, stride = 0, want = 0, wantDash = 0; bool land = false, heavy = false, blink = false;
+	/** Evner: ventetid per evne, og det som varer en stund. spare er det andre rullet. */
+	std::array<double, AbilityCount> cool{}; double shieldT = 0, spare = 0, dance = 0; int shield = 0, crits = 0;
 };
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
@@ -321,7 +352,7 @@ struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
 struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
 struct Run { Cls cls = Cls::Warrior; bool lab = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
 
-struct Button { int id, x, y, w, h; std::string label; int scale; double value = -1; };
+struct Button { int id, x, y, w, h; std::string label; int scale; double value = -1; /** Bare for musen, ikke med piltastene. */ bool side = false; };
 
 class Game
 {
@@ -356,7 +387,7 @@ public:
 private:
 	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Soul> souls; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
 	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int got = 0, tideN = 0; bool mouseUsed = false; double mouseX = .5, mouseY = .5;
-	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened;
+	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool hasMouse = false; /** Der et vindu ble åpnet fra. */ Mode home = Mode::Menu; int page = 0, picked = -1; double panX = 0, panY = 0, dragX = 0, dragY = 0; bool panning = false, moved = false; double endT = 0; std::string tip, tipB, opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
 	double rand() { return rng.next(); }
@@ -390,10 +421,16 @@ private:
 	bool atDoor(const Doorway& d) const;
 	void blast(double r, int dmg);
 	void extras(bool third);
-	bool skill(Skill s) const { return save.has(s); }
-	double reach() const { return skill(Skill::Rekke) ? 1.2 : 1; }
+	int stat(Stat s) const { return save.stat(s); }
+	bool skill(Stat s) const { return save.stat(s) > 0; }
+	double reach() const { return 1 + stat(Stat::Reach) / 100.; }
+	/** Er et av vinduene med faner oppe? Da står spillet stille. */
+	bool window() const { return mode >= Mode::Talents; }
+	void open_(Mode m);
+	void cast(int slot);
+	void bite(Actor& f, int n);
 	void learn(int i);
-	void volumes() { audio.setVolume(save.volume, save.effects, save.ambience); }
+	void volumes() { audio.setVolume(save.volume, save.music, save.effects, save.ambience); }
 	void enter();
 	void finish(bool boss);
 	void record(bool w);
@@ -408,7 +445,7 @@ private:
 	void drawMotes(double dt);
 	// grensesnitt
 	void layout();
-	void map(int cx, int cy, int s, int clipW, int clipH);
+	void map(int cx, int cy, int s, int clipW, int clipH, bool edge = true);
 	void tower(int x, int y);
 	void pointer();
 	void look();
@@ -417,8 +454,12 @@ private:
 	void navigate();
 	void drawButton(const Button& b, bool hot);
 	void hud();
-	void records();
-	void skillTree();
+	void records(int x, int y, int w, int h);
+	void talents(int x, int y, int w, int h);
+	void mapPage(int x, int y, int w, int h);
+	void settings(int x, int y, int w, int h);
+	void microbar();
+	void tabs(std::vector<Mode>& m) const;
 	void slide(int id, double v);
 	void again();
 };
