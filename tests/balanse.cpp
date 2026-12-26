@@ -50,6 +50,16 @@ struct Bot
 		for (const Actor& f : g.foes) { const double d = hyp(f.x - p.x, f.z - p.z); if (f.alive() && f.st != St::Idle && d < nd && sees(f)) { nd = d; foe = &f; } }
 		double x = 0, z = 0;
 		const bool aim = g.target(x, z);
+		if (aim && !g.open)
+		{
+			// Nærmest å gå til, ikke i luftlinje. Ellers kan boten snu fram og tilbake mellom to mål
+			const Cell* c = g.cellAt(p.x, p.z);
+			const std::vector<int> d = flood(g.F.cells, c ? at(c->i, c->j) : p.safe);
+			int least = 1 << 30;
+			auto see = [&](double a, double b) { const Cell* e = g.cellAt(a, b); const int k = e ? d[static_cast<size_t>(at(e->i, e->j))] : -1; if (k >= 0 && k < least) { least = k; x = a; z = b; } };
+			if (g.F.spec.goal == Goal::Lys) for (const Candle& l : g.candles) { if (!l.on) see(l.x, l.z); }
+			if (g.F.spec.goal == Goal::Sjeler) for (const Actor& f : g.foes) { if (f.alive()) see(f.x, f.z); }
+		}
 		g.botX = g.botZ = 0;
 		if (aim) go(x, z);
 		const bool lighting = g.F.spec.goal == Goal::Lys && aim && !g.open && hyp(x - p.x, z - p.z) < .8;
