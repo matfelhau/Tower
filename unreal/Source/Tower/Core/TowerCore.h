@@ -8,6 +8,7 @@
 #include <deque>
 #include <iterator>
 #include <map>
+#include <set>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -166,10 +167,12 @@ struct Gear
 	/** Den beste plassen å bytte: en tom, ellers den der man taper minst. */ GearSpot best(Cls c, const Item& it) const;
 	std::string write() const;
 	/** Leser en linje. false når utgaven ikke kjenner den. */ bool read(const std::string& k, int n, const std::string& rest);
+	/** Etter siste linje: ting med et nummer som var brukt eller for høyt, får et nytt. */ void finish();
 	void count();
 
 private:
-	std::array<std::array<int, StatCount>, HeroCount> sum{};
+	/** Så høyt et nummer kan bli. Høyere tall kommer bare fra en skadet lagring. */ static constexpr int TopId = 1000000000;
+	std::array<std::array<int, StatCount>, HeroCount> sum{}; /** Numrene til ting denne utgaven ikke kjenner. */ std::set<int> strange; std::vector<Item> spare;
 };
 /** Ny gjenstand. tier er hvor langt man er kommet: 0 er den første døren. */
 Item rollItem(Rng& r, Cls hero, int tier, Rarity least = Rarity::Common);
@@ -724,6 +727,7 @@ private:
 	Rng luck{7}; /** Plassen i drops til det helten står ved. */ int atDrop = -1;
 	/** Det helten nettopp fikk. */ struct Gain { Item it; double t = 0; }; std::vector<Gain> gains;
 	int tier() const { return run.endless ? 1 + run.i / 5 : std::max(0, run.door) + run.loop; }
+	/** The Endless Stair er lang, og alt man finner der beholdes. Derfor blir det færre funn jo flere man har. */ double scarce() const { const double k = 2. / (2 + run.found); return run.endless ? k * k : 1; }
 	void drop(double x, double z, Rarity least = Rarity::Common); void take(Item it); void loot(double dt); void drawDropFloor(); void drawDrops(); void dropSigns();
 	// The Horde (Horde.cpp)
 	void hordes(double dt); void bolt(bool shut); void thinned(const Actor& f); bool queued(const Actor& f) const; void drawHorde(); void drawGlow(); void hordeSign();

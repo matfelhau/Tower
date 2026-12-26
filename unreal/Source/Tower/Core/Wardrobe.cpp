@@ -227,7 +227,7 @@ void Game::character()
 	if (!fits) powers(*it, rx, y, 9);
 	else
 	{
-		for (const auto& e : change) { arrow(rx + (s ? 5 : 9), y + 1, e.second > 0); U.text(rx + (s ? 18 : 24), y, powerText(powerDefs()[static_cast<size_t>(e.first)], e.second), e.second > 0 ? Good : Bad, 1, true); y += step; }
+		for (const auto& e : change) { arrow(rx + (s ? 3 : 9), y + 1, e.second > 0); U.text(rx + (s ? 14 : 24), y, powerText(powerDefs()[static_cast<size_t>(e.first)], e.second), e.second > 0 ? Good : Bad, 1, true); y += step; }
 		if (change.empty()) U.text(rx + 9, y, "No difference", Dim, 1, true);
 	}
 	button("Equip", fits, both ? "Click a ring to replace it" : held_ ? "The other hero loses it" : old ? "Your old piece goes in the bag" : "");

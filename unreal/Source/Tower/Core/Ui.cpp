@@ -54,7 +54,7 @@ void Save::read(const std::string& s)
 {
 	std::istringstream in(s);
 	version = 0;
-	std::set<std::string> old; int back = 0;
+	std::set<std::string> old; int back = 0; std::vector<std::pair<int, std::string>> worn;
 	for (std::string l; std::getline(in, l);)
 	{
 		if (!l.empty() && l.back() == '\r') l.pop_back();
@@ -107,7 +107,8 @@ void Save::read(const std::string& s)
 			}
 			if (!known) foreign.push_back(l);
 		}
-		else if (k == "gear" || k == "wear" || k == "nextgear") { if (!gear.read(k, n, rest)) foreign.push_back(l); }
+		else if (k == "wear") worn.push_back({n, l}); // først når alt gear er lest
+		else if (k == "gear" || k == "nextgear") { if (!gear.read(k, n, rest)) foreign.push_back(l); }
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 9999); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
 		else if (k == "ghostdoor") ghostDoor = n;
 		else if (k == "cleared") { if (!done(rest)) cleared.push_back(rest); }
@@ -122,7 +123,8 @@ void Save::read(const std::string& s)
 		else if (k == "log") { if (stats.log.size() < 100) stats.log.push_back(v); }
 		else if (foreign.size() < 5000) foreign.push_back(l);
 	}
-	souls += back;
+	souls += back; gear.finish();
+	for (const auto& q : worn) { std::istringstream w(q.second.substr(5)); int id; std::string rest; w >> id; std::getline(w >> std::ws, rest); if (!gear.read("wear", q.first, rest)) foreign.push_back(q.second); }
 	// Lagringer fra før dørene fantes: en seier teller som at tårnet er klart
 	if (stats.wins > 0 && cleared.empty()) cleared = {"steps", "bell"};
 }

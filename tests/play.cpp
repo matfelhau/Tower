@@ -1413,6 +1413,22 @@ static void gear()
 		Save t; t.read("gear=x\ngear=\ngear=0 ring rare\ngear=-3 ring rare\ngear=3 ring rare crit:99999999 crit crit:\nwear=\nwear=3\nnextgear=-9\n"); expect(unique(t.gear) && t.gear.next > 3 && t.gear.stat(Cls::Warrior, Stat::Crit) == 0, "skadede linjer krasjer ikke");
 	}
 	{
+		// Numre nær grensen, numre som er brukt to ganger, og numre til ting denne utgaven ikke kjenner
+		for (const char* bad : {"nextgear=2147483647\n", "gear=2147483647 ring rare crit:4\n", "gear=1000000000 lantern rare glow:2\nnextgear=1000000000\n"})
+		{
+			Save s; s.read(std::string(bad) + "gear=1 ring common crit:3\ngear=2 lantern rare glow:1\n"); const size_t had = s.gear.items.size(); bool ok = true;
+			for (int i = 0; i < 10; i++) { for (int k = 0; k < 2; k++) { const int id = s.gear.add(make("helm", Rarity::Common, {{"crit", 4}})); ok &= id > 0 && id != 2; } Save t; t.read(s.write()); s = t; }
+			expect(ok && unique(s.gear) && s.gear.items.size() == had + 20, std::string("etter en skadet linje blir ny gear med videre: ") + std::string(bad).substr(0, std::string(bad).find('\n')));
+		}
+		Save s; s.read("gear=4 ring rare crit:4\ngear=4 helm common crit:3\ngear=4 helm common crit:3\ngear=5 amulet common mend:1\nwear=4 warrior ring1\n");
+		expect(s.gear.items.size() == 3 && unique(s.gear) && s.gear.on(Cls::Warrior, GearSpot::Ring1) == 4, "to ulike ting med samme nummer blir begge med: " + std::to_string(s.gear.items.size()));
+	}
+	{
+		// The Endless Stair gir færre funn jo flere man har, ellers fylles sekken på én runde
+		Play q; q.g.save = Save(); q.g.begin(q.g.runFor(3, 5)); const double first = q.g.scarce(); q.g.run.found = 6; const double later = q.g.scarce(); q.g.run.endless = false;
+		expect(first == 1 && later < .1 && q.g.scarce() == 1, "færre funn etter hvert i The Endless Stair, men ikke bak vanlige dører");
+	}
+	{
 		// Døden tar bare det runden ga. Seier, å gå hjem og The Endless Stair beholder alt
 		for (int k = 0; k < 4; k++)
 		{

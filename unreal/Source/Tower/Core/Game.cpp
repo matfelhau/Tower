@@ -445,7 +445,7 @@ void Game::dropped(Actor& f)
 	}
 	else if (f.horde) thinned(f);
 	if (master) take(rollItem(luck, run.cls, tier(), Rarity::Rare)); // etasjen er snart slutt, så helten får den med en gang
-	else if (!f.horde && f.type != Foe::Minne && luck.next() < (f.elite || f.type == Foe::Vokter ? .12 : .025)) drop(c.i, c.j);
+	else if (!f.horde && f.type != Foe::Minne && luck.next() < (f.elite || f.type == Foe::Vokter ? .12 : .025) * scarce()) drop(c.i, c.j);
 	if (!master && !f.horde && f.type != Foe::Minne && f.type != Foe::Vokter) { const double a = rand(), b = rand(); for (int i = 0; i < (f.elite ? 3 : 1); i++) souls.push_back({c.i + (a - .5) * .3 + i * .25, c.j + (b - .5) * .3, -i * .12, false, false}); }
 }
 
@@ -588,7 +588,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 	kick(.05, 0);
 	if (!mine) return;
 	tally("broken");
-	if (q.kind > 2 && (q.glow || luck.next() < .35)) drop(q.x, q.z);
+	if (q.kind > 2 && (q.glow || luck.next() < .35 * scarce())) drop(q.x, q.z);
 	// En kiste har alltid noe i seg
 	if (!run.lab && (q.kind > 2 || rand() < .22)) for (int i = 0; i < q.loot; i++) souls.push_back({q.x + (i ? spark() - .5 : 0), q.z + (i ? spark() * .8 : 0), -i * .05, false, false, true});
 }
