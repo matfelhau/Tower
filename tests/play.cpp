@@ -1385,11 +1385,206 @@ static void stair()
 	}
 }
 
+/** Gear: lageret, lagringen, det som faller, og panelet (sak 113). */
+static void gear()
+{
+	auto ids = [](const Gear& g) { std::multiset<int> s; for (const Item& i : g.items) s.insert(i.id); return s; };
+	auto unique = [&](const Gear& g) { const auto s = ids(g); return std::set<int>(s.begin(), s.end()).size() == s.size() && !s.count(0); };
+	auto make = [](const char* base, Rarity r, std::vector<std::pair<const char*, int>> l)
+	{
+		Item it; it.rarity = r;
+		for (size_t i = 0; i < baseDefs().size(); i++) if (std::string(baseDefs()[i].id) == base) it.base = static_cast<int>(i);
+		for (const auto& q : l) for (size_t i = 0; i < powerDefs().size(); i++) if (std::string(powerDefs()[i].id) == q.first) it.powers.push_back({static_cast<int>(i), q.second});
+		return it;
+	};
+	{
+		// Tusen tilfeldige bytter, kast og lagringer. Ingen gjenstand blir borte eller til to
+		Rng r(9); Save s; bool ok = true, same = true, worn = true; size_t many = 0;
+		for (int i = 0; i < 1000; i++)
+		{
+			if (r.next() < .3) { s.gear.add(rollItem(r, static_cast<Cls>(r.range(0, 2)), r.range(0, 9))); many++; }
+			if (many) { const int id = s.gear.items[static_cast<size_t>(r.range(0, static_cast<int>(many) - 1))].id; s.gear.wear(static_cast<Cls>(r.range(0, 2)), static_cast<GearSpot>(r.range(0, SpotCount - 1)), id); }
+			if (r.next() < .2) s.gear.strip(static_cast<Cls>(r.range(0, 2)), static_cast<GearSpot>(r.range(0, SpotCount - 1)));
+			std::set<int> on; for (const auto& h : s.gear.worn) for (const int id : h) if (id) worn &= on.insert(id).second && s.gear.find(id);
+			ok &= unique(s.gear) && s.gear.items.size() == many;
+			if (i % 10) continue;
+			Save t; t.read(s.write()); same &= t.write() == s.write() && t.gear.worn == s.gear.worn && t.gear.next == s.gear.next; s = t;
+		}
+		expect(ok && many > 200, "tusen bytter: ingen gjenstand blir borte eller til to"); expect(worn, "og ingen er på to steder samtidig"); expect(same, "og alt er likt etter lagring");
+	}
+	{
+		Rng r(4); std::string bad; std::array<int, 4> n{};
+		for (int i = 0; i < 6000; i++)
+		{
+			const Item it = rollItem(r, static_cast<Cls>(i % 3), i % 5, i % 5 ? Rarity::Common : Rarity::Rare); n[static_cast<size_t>(it.rarity)]++;
+			if (static_cast<int>(it.powers.size()) != rarityDef(it.rarity).lines) bad += " " + it.name() + " mangler egenskaper";
+			std::set<int> once; for (const auto& q : it.powers) { const PowerDef& d = powerDefs()[static_cast<size_t>(q.first)]; if (!once.insert(q.first).second || q.second < d.lo || q.second > d.hi || std::find(d.wears.begin(), d.wears.end(), it.def().wear) == d.wears.end()) bad += " feil egenskap på " + it.name(); }
+			if (i % 5 == 0 && it.rarity == Rarity::Common) bad += " for vanlig";
+		}
+		expect(bad.empty() && n[0] > n[2] && n[1] && n[2] && !n[3], "det som rulles, har rett antall egenskaper som passer plassen" + bad.substr(0, 300));
+		Play q; for (const BaseDef& b : baseDefs()) for (int k = 0; k < 4; k++) for (const char* p : {"", "g_"}) if (const std::string w = std::string(p) + b.icon + "_" + rarityDef(static_cast<Rarity>(k)).icon; !q.g.assets.icons.count(w)) bad += " " + w;
+		expect(bad.empty(), "alt gear har ikon i menyen og på gulvet" + bad);
+	}
+	{
+		// Lagringer fra før gear, og fra nyere utgaver
+		Save s; s.read("souls=40\n"); expect(s.souls == 40 && s.gear.items.empty() && s.gear.next == 1, "en lagring uten gear leses som før");
+		s = Save(); s.read("wear=2 warrior ring1\ngear=2 ring rare crit:4 frost:3\ngear=5 lantern rare glow:2\ngear=7 helm mythic crit:3\nwear=5 warrior head\nwear=2 warrior ring1\nwear=2 wizard ring2\ngear=2 ring rare crit:4 frost:3\ngear=9 helm common hearts:1\nwear=9 wizard head\n");
+		expect(s.gear.items.size() == 2 && unique(s.gear), "samme linje to ganger gir én gjenstand"); expect(s.gear.on(Cls::Warrior, GearSpot::Ring1) == 2 && !s.gear.on(Cls::Wizard, GearSpot::Ring2) && !s.gear.on(Cls::Wizard, GearSpot::Head), "ringen er bare på én helt, og hjelmen til Warrior passer ikke Wizard");
+		const std::string w = s.write(); bool kept = true; for (const char* l : {"frost:3", "gear=5 lantern rare glow:2", "gear=7 helm mythic crit:3", "wear=5 warrior head"}) kept &= w.find(l) != std::string::npos;
+		expect(kept, "det en nyere utgave har lagret, blir med videre"); expect(s.gear.add(make("ring", Rarity::Common, {{"crit", 3}})) > 9, "og ny gear får aldri samme nummer");
+		Save t; t.read("gear=x\ngear=\ngear=0 ring rare\ngear=-3 ring rare\ngear=3 ring rare crit:99999999 crit crit:\nwear=\nwear=3\nnextgear=-9\n"); expect(unique(t.gear) && t.gear.next > 3 && t.gear.stat(Cls::Warrior, Stat::Crit) == 0, "skadede linjer krasjer ikke");
+	}
+	{
+		// Numre nær grensen, numre som er brukt to ganger, og numre til ting denne utgaven ikke kjenner
+		for (const char* bad : {"nextgear=2147483647\n", "gear=2147483647 ring rare crit:4\n", "gear=1000000000 lantern rare glow:2\nnextgear=1000000000\n"})
+		{
+			Save s; s.read(std::string(bad) + "gear=1 ring common crit:3\ngear=2 lantern rare glow:1\n"); const size_t had = s.gear.items.size(); bool ok = true;
+			for (int i = 0; i < 10; i++) { for (int k = 0; k < 2; k++) { const int id = s.gear.add(make("helm", Rarity::Common, {{"crit", 4}})); ok &= id > 0 && id != 2; } Save t; t.read(s.write()); s = t; }
+			expect(ok && unique(s.gear) && s.gear.items.size() == had + 20, std::string("etter en skadet linje blir ny gear med videre: ") + std::string(bad).substr(0, std::string(bad).find('\n')));
+		}
+		Save s; s.read("gear=4 ring rare crit:4\ngear=4 helm common crit:3\ngear=4 helm common crit:3\ngear=5 amulet common mend:1\nwear=4 warrior ring1\n");
+		expect(s.gear.items.size() == 3 && unique(s.gear) && s.gear.on(Cls::Warrior, GearSpot::Ring1) == 4, "to ulike ting med samme nummer blir begge med: " + std::to_string(s.gear.items.size()));
+	}
+	{
+		// Figuren viser det helten har på, i The Hearth og i tårnet, og bare hos den som har det
+		static const std::string look = file("unreal/Content/Tower/gear.bin");
+		Play q; q.g.save = Save(); Gear& G = q.g.save.gear; const Sheet* plain = &q.g.figure(q.g.p);
+		expect(q.g.loadLook(reinterpret_cast<const u8*>(look.data()), look.size()) && &q.g.figure(q.g.p) == plain, "uten gear ser helten ut som før");
+		G.wear(Cls::Warrior, GearSpot::Neck, G.add(make("amulet", Rarity::Epic, {{"mend", 1}}))); expect(q.g.figure(q.g.p).f.size() == plain->f.size(), "en amulett synes ikke, men skader ikke");
+		G.wear(Cls::Warrior, GearSpot::Head, G.add(make("helm", Rarity::Epic, {{"crit", 4}}))); const Sheet& s = q.g.figure(q.g.p); const std::vector<u8> was = s.r;
+		expect(&s != plain && s.f.size() == plain->f.size() && s.r != plain->r, "en hjelm synes på figuren"); expect(&q.g.dressed(Cls::Wizard) == &q.g.assets.sheets.at("wizard"), "og bare hos den som har den");
+		q.g.enterHub(); q.wait(.5); q.g.startRun(1); q.wait(.5); expect(q.g.figure(q.g.p).r == was, "den er den samme i The Hearth og i tårnet");
+		G.strip(Cls::Warrior, GearSpot::Head); q.wait(.1); expect(&q.g.figure(q.g.p) == plain, "og borte når den tas av");
+		Play b; expect(!b.g.loadLook(reinterpret_cast<const u8*>(look.data()), 5000) && &b.g.figure(b.g.p) == &b.g.assets.sheets.at("warrior"), "en ødelagt fil gir bare de vanlige klærne");
+	}
+	{
+		// Det store bildet i Character følger med når man bytter, uten rester av det forrige
+		static const std::string look = file("unreal/Content/Tower/gear.bin");
+		auto shot = [&](std::initializer_list<Rarity> l)
+		{
+			Play q; q.g.loadLook(reinterpret_cast<const u8*>(look.data()), look.size()); q.g.save = Save(); q.g.resize(1920, 1080); q.g.enterHub(); q.g.openWindow(Mode::Character); q.g.uiT = 0;
+			for (const Rarity r : l) { q.g.save.gear = Gear(); for (const char* b : {"sword", "helm", "plate", "greaves"}) { Item it = make(b, r, {}); const int id = q.g.save.gear.add(it); q.g.save.gear.wear(Cls::Warrior, q.g.save.gear.best(Cls::Warrior, it), id); } q.g.uiT = 0; q.g.tick(0, Input()); }
+			std::vector<u32> p; for (int y = q.g.pane.Y + 60; y < q.g.pane.Y + 330; y++) for (int x = q.g.pane.X + 60; x < q.g.pane.X + 290; x++) p.push_back(q.g.U.px[static_cast<size_t>(y * q.g.U.W + x)]);
+			return p;
+		};
+		const auto epic = shot({Rarity::Epic}), rare = shot({Rarity::Rare});
+		expect(epic != rare, "gear synes på det store bildet"); expect(shot({Rarity::Rare, Rarity::Epic}) == epic && shot({Rarity::Epic, Rarity::Rare}) == rare, "og det følger med når man bytter");
+	}
+	{
+		// The Endless Stair gir færre funn jo flere man har, ellers fylles sekken på én runde
+		Play q; q.g.save = Save(); q.g.begin(q.g.runFor(3, 5)); const double first = q.g.scarce(); q.g.run.found = 6; const double later = q.g.scarce(); q.g.run.endless = false;
+		expect(first == 1 && later < .1 && q.g.scarce() == 1, "færre funn etter hvert i The Endless Stair, men ikke bak vanlige dører");
+	}
+	{
+		// Døden tar bare det runden ga. Seier, å gå hjem og The Endless Stair beholder alt
+		for (int k = 0; k < 4; k++)
+		{
+			Play q; q.g.save = Save(); Gear& G = q.g.save.gear;
+			const int old = G.add(make("helm", Rarity::Common, {{"hearts", 1}})); G.wear(Cls::Warrior, GearSpot::Head, old);
+			q.g.startRun(k == 3 ? 3 : 1); const int max = q.g.p.max;
+			q.g.take(make("helm", Rarity::Epic, {{"crit", 5}, {"armor", 4}, {"ready", 4}})); const int got = G.items.back().id;
+			q.g.gearId = got; q.g.into = GearSpot::Head; q.g.behind = Mode::Play; q.g.equip();
+			expect(G.on(Cls::Warrior, GearSpot::Head) == got && q.g.p.max == max - 1 && q.g.p.hp <= q.g.p.max && G.items.size() == 2, "byttet: den gamle hjelmen er i sekken, og hjertet den ga er borte");
+			if (k == 0) { q.g.run.i = 2; q.g.cause = "Ghoul"; q.g.record(false); } else if (k == 1) q.g.record(true); else if (k == 2) { q.g.pause(true); q.g.press(10); } else { q.g.cause = "Ghoul"; q.g.record(false); }
+			const bool keeps = k > 0;
+			expect(G.items.size() == (keeps ? 2u : 1u) && G.on(Cls::Warrior, GearSpot::Head) == (keeps ? got : old), std::string(k == 0 ? "døden: det nye er borte, og hjelmen fra før er på igjen" : k == 1 ? "seier: alt er med hjem" : k == 2 ? "å gå hjem: alt er med" : "The Endless Stair: alt er med"));
+			expect(std::none_of(G.items.begin(), G.items.end(), [](const Item& i) { return i.loose; }), "og ingenting er løst lenger");
+		}
+	}
+	{
+		// Gear virker sammen med talentene, med tak
+		Play q; q.g.save = Save(); Gear& G = q.g.save.gear; q.room();
+		auto put = [&](GearSpot s, Item it) { G.wear(Cls::Warrior, s, G.add(std::move(it))); };
+		put(GearSpot::Weapon, make("sword", Rarity::Epic, {{"haste", 40}, {"life", 1}, {"might", 1}})); put(GearSpot::Ring1, make("ring", Rarity::Rare, {{"haste", 30}, {"life", 1}}));
+		expect(q.g.stat(q.g.p, Stat::Haste) == 50 && q.g.stat(q.g.p, Stat::Lifesteal) == 2 && q.g.stat(q.g.p, Stat::AbilityDmg) == 1, "angrepsfarten stopper på 50 %");
+		for (int i = 0; i < 9; i++) put(GearSpot::Ring2, make("ring", Rarity::Rare, {{"life", 9}})); expect(q.g.stat(q.g.p, Stat::Lifesteal) == 4, "lifesteal har tak");
+		q.g.p.hp = 1; q.g.p.max = 5; Actor& f = q.foe(Foe::Skjelett, 1); f.hp = f.max = 999; int strikes = 0; while (q.g.p.hp < 2 && strikes < 40) { q.g.hitFoe(f, q.g.p, 1, 1, 0, 0); strikes++; }
+		expect(strikes >= 5 && strikes <= 7, "og gir et hjerte hvert sjette slag: " + std::to_string(strikes));
+		expect(q.g.worth(Cls::Wizard, Stat::Haste) == 0, "bare helten som har det på, får det");
+	}
+	{
+		// Fiender, kister og bosser slipper gear, og E plukker det opp
+		int foes = 0, chests = 0, bosses = 0; bool reach = true, apart = true, picked = true, quiet = true;
+		for (u32 seed = 1; seed <= 12; seed++)
+		{
+			Play q(seed); q.g.save = Save(); q.g.begin(q.g.runFor(2, seed * 77)); q.wait(.2);
+			for (size_t i = 0; i < q.g.foes.size(); i++) if (q.g.foes[i].alive() && q.g.foes[i].type != Foe::Vokter) q.g.kill(q.g.foes[i]);
+			foes += static_cast<int>(q.g.drops.size());
+			for (Pot& o : q.g.pots) if (!o.gone && o.kind > 2) { const size_t was = q.g.drops.size(); for (int i = 0; i < 4; i++) q.g.smash(o, 0, 0); chests += q.g.drops.size() > was; }
+			q.g.p.inv = 99; q.wait(.6);
+			for (size_t a = 0; a < q.g.drops.size(); a++)
+			{
+				const Drop& d = q.g.drops[a]; const Cell* c = q.g.cellAt(d.x, d.z); reach &= c && c->isFree(); for (size_t b = 0; b < a; b++) apart &= hyp(d.x - q.g.drops[b].x, d.z - q.g.drops[b].z) > .5;
+			}
+			while (!q.g.drops.empty())
+			{
+				const Drop d = q.g.drops.back(); const size_t was = q.g.save.gear.items.size(), left = q.g.drops.size(); q.g.p.x = d.x; q.g.p.z = d.z; q.g.close = -1; q.g.latches.assign(q.g.latches.size(), Latch{true, true}); q.g.souls.clear(); q.wait(.05);
+				if (q.g.atDrop < 0) { picked = false; break; }
+				q.key("E"); picked &= q.g.save.gear.items.size() == was + 1 && q.g.drops.size() == left - 1 && q.g.save.gear.items.back().loose;
+			}
+			quiet &= unique(q.g.save.gear);
+			// Bossen
+			Play b(seed); b.g.save = Save(); Run r = b.g.runFor(1, seed); r.i = static_cast<int>(r.plan.size()) - 1; b.g.begin(r); b.g.arriveT = 2; b.g.kill(*b.g.boss());
+			bosses += b.g.save.gear.items.size() == 1 && b.g.save.gear.items[0].rarity >= Rarity::Rare;
+		}
+		expect(foes > 3 && chests > 3, "fiender og kister slipper gear: " + std::to_string(foes) + " og " + std::to_string(chests)); expect(bosses == 12, "en boss gir alltid minst rare: " + std::to_string(bosses));
+		expect(reach && apart, "det lander på gulvet, og aldri oppå noe annet"); expect(picked && quiet, "E plukker opp én om gangen");
+		Play q; q.g.save = Save(); q.room(); q.g.drop(q.g.p.x, q.g.p.z); q.g.take(make("ring", Rarity::Rare, {{"crit", 4}})); expect(q.g.drops.empty() && q.g.save.gear.items.empty(), "øvingsrommet og utviklerpanelet gir ingen gear");
+	}
+	const std::vector<Item> all = [] { std::vector<Item> l; Rng r(2); for (int i = 0; i < 400; i++) l.push_back(rollItem(r, static_cast<Cls>(i % 3), 8, i % 2 ? Rarity::Epic : Rarity::Common)); return l; }();
+	for (const auto& z : Screens) for (const bool large : {false, true})
+	{
+		std::string bad; Play q; q.g.save = Save(); q.g.save.large = large; q.g.resize(z[0], z[1]); if (large && !q.g.roomForLarge) continue;
+		auto look = [&](const std::string& what)
+		{
+			std::vector<std::array<int, 4>> notes; q.g.U.notes = &notes; q.g.tick(1 / 60., Input()); q.g.U.notes = nullptr;
+			for (size_t a = 0; a < notes.size(); a++)
+			{
+				const auto& A = notes[a]; if (A[0] < 0 || A[1] < 0 || A[0] + A[2] > q.g.shownW() || A[1] + A[3] > q.g.shownH()) bad += " utenfor: " + what;
+				if (q.g.windowed() && (A[0] + A[2] > q.g.pane.X + q.g.pane.W + 6 || A[1] + A[3] > q.g.pane.Y + q.g.pane.H + 6) && A[1] > q.g.pane.Y) bad += " utenfor vinduet: " + what + " " + std::to_string(A[0] + A[2] - q.g.pane.X - q.g.pane.W) + "," + std::to_string(A[1] + A[3] - q.g.pane.Y - q.g.pane.H);
+				for (size_t b = a + 1; b < notes.size(); b++) { const auto& B = notes[b]; if (A[0] < B[0] + B[2] && B[0] < A[0] + A[2] && A[1] < B[1] + B[3] && B[1] < A[1] + A[3]) bad += " overlapp: " + what + " " + std::to_string(A[0]) + "," + std::to_string(A[1]) + " mot " + std::to_string(B[0]) + "," + std::to_string(B[1]); }
+			}
+		};
+		q.g.save.souls = 12345; q.g.startRun(1); q.wait(.3); q.g.openWindow(Mode::Character); look("tomt");
+		Gear& G = q.g.save.gear; for (const Item& i : all) G.add(i);
+		look("full sekk"); std::set<std::string> seen_;
+		for (const Item& i : G.items)
+		{
+			// Alle gjenstander mot noe annet på samme plass, og på plassen selv
+			q.g.save.cls = i.def().hero < 0 ? Cls::Warrior : static_cast<Cls>(i.def().hero);
+			q.g.gearId = i.id; q.g.into = G.best(q.g.save.cls, i); if (!seen_.insert(i.name() + std::to_string(i.id % 3)).second) continue;
+			look(i.name()); G.wear(q.g.save.cls, q.g.into, i.id); q.g.gearId = i.id; look("på: " + i.name());
+		}
+		q.g.shutWindow(); q.g.save.cls = q.g.run.cls; q.g.foes.clear(); q.g.p.inv = 99; q.g.cardT = 0; q.wait(.3);
+		for (int k = 0; k < 60; k++)
+		{
+			q.g.drops.clear(); q.g.cardT = 0; Drop d; d.x = d.fx = q.g.p.x + (k % 3 - 1) * .6; d.z = d.fz = q.g.p.z + (k / 3 % 3 - 1) * .6; d.t = 1; d.it = all[static_cast<size_t>(k * 6)]; q.g.drops.push_back(d);
+			if (k % 2) { d.x += 1.5; d.it = all[static_cast<size_t>(k * 6 + 1)]; q.g.drops.push_back(d); d.z += 1.6; q.g.drops.push_back(d); }
+			q.g.gains.clear(); if (k % 4 == 0) for (int i = 0; i < 3; i++) q.g.gains.push_back({all[static_cast<size_t>(k + i)], .5});
+			look("gulvet " + d.it.name());
+		}
+		expect(bad.empty(), std::to_string(z[0]) + "x" + std::to_string(z[1]) + (large ? " stor" : "") + ": alt i panelet og på gulvet får plass" + bad.substr(0, 500));
+	}
+	{
+		// Panelet med tastene, uten mus
+		Play q; q.g.save = Save(); Gear& G = q.g.save.gear; q.g.enterHub(); q.wait(.3);
+		const int a = G.add(make("ring", Rarity::Common, {{"crit", 3}})), b = G.add(make("signet", Rarity::Rare, {{"haste", 5}, {"greed", 6}})), c = G.add(make("ring", Rarity::Epic, {{"crit", 6}, {"haste", 6}, {"mend", 1}})); G.add(make("bow", Rarity::Rare, {{"crit", 4}, {"reach", 6}}));
+		G.wear(Cls::Warrior, GearSpot::Ring1, a); G.wear(Cls::Warrior, GearSpot::Ring2, b); q.key("C"); q.g.pick = -60; q.key("Enter"); expect(q.g.gearId == c && q.g.into == GearSpot::Ring1, "den dårligste ringen er foreslått");
+		q.key("Enter"); expect(G.on(Cls::Warrior, GearSpot::Ring1) == c && G.on(Cls::Warrior, GearSpot::Ring2) == b, "et trykk til bytter");
+		q.g.pick = -60; q.g.pickPiece(-60); q.g.press(-30 + 13); q.g.equip(); expect(G.on(Cls::Warrior, GearSpot::Ring1) == a && G.on(Cls::Warrior, GearSpot::Ring2) == b, "man velger selv hvilken ring som byttes");
+		const std::vector<int> l = q.g.bag(); q.g.gearId = l.back(); q.g.into = GearSpot::Weapon; q.g.equip(); expect(!G.on(Cls::Warrior, GearSpot::Weapon) && G.items.size() == 4, "Warrior kan ikke bruke en bue, og den ligger sist i sekken");
+		q.g.gearId = a; q.g.equip(); expect(!G.on(Cls::Warrior, GearSpot::Ring1), "det man har på, kan tas av");
+		std::set<int> found{-60}; std::vector<int> next{-60};
+		while (!next.empty()) { const int from = next.back(); next.pop_back(); for (const char* k : {"Up", "Down", "Left", "Right"}) { q.g.pick = from; q.wait(.05); q.key(k); if (q.g.pick < 0 && found.insert(q.g.pick).second) next.push_back(q.g.pick); } }
+		std::string at_; for (const int f : found) at_ += " " + std::to_string(f); expect(found.size() == 7 + q.g.bag().size() + (q.g.gearId ? 1 : 0), "pilene når plassene og sekken" + at_);
+	}
+}
+
 int main(int c, char** v)
 {
 	const std::string only = c > 1 ? v[1] : "";
 	if (only == "bilder") { bilder(c > 2 ? v[2] : "."); return 0; }
-	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"vindu", vindu}, {"journal", journal}, {"lagring", lagring}, {"evner", evner}, {"echoes", echoes}, {"stair", stair}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
+	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"vindu", vindu}, {"journal", journal}, {"gear", gear}, {"lagring", lagring}, {"evner", evner}, {"echoes", echoes}, {"stair", stair}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
 	int ran = 0;
 	for (const auto& q : groups) if (only.empty() || only == q.first) { std::printf("-- %s\n", q.first); q.second(); ran++; }
 	if (!ran) { std::printf("Ukjent gruppe: %s\n", only.c_str()); return 2; }

@@ -260,7 +260,7 @@ void Game::drawEchoes()
 {
 	for (const Double& c : doubles)
 	{
-		const Sheet& s = assets.sheets.at(classDef(c.cls).id);
+		const Sheet& s = dressed(c.cls);
 		if (c.left < .4 && fl(t * 20) % 2) continue;
 		ActorStyle o; o.half = o.rim = hexColor("#56e0b8");
 		R.actor(s, c.hit > 0 ? R.frame(s, "atk", c.dir, std::min(9, fl((1 - c.hit) * 10))) : R.frame(s, "idle", c.dir, fl(t * 4.5) % 6), c.x, groundH(c.x, c.z), c.z, o);

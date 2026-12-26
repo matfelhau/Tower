@@ -33,7 +33,7 @@ std::vector<Game::Thing> Game::things() const
 	{
 		const Cell& c = F.cells[static_cast<size_t>(F.posts[i])]; const Cell& fire = F.cells[static_cast<size_t>(F.lights[0])];
 		const Cls k = static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3);
-		const Sheet& s = assets.sheets.at(classDef(k).id);
+		const Sheet& s = dressed(k);
 		l.push_back({Thing::Hero, static_cast<int>(k), &s, R.frame(s, "rest", std::atan2(fire.i - c.i, fire.j - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), static_cast<double>(c.i), c.h, static_cast<double>(c.j), F.posts[i], 1.6, classDef(k).name, std::string("Play as ") + classDef(k).name, ""});
 	}
 	for (const Fixture& f : F.fixtures)

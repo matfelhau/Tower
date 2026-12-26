@@ -139,7 +139,7 @@ bool Game::wallAt(double x, double z)
 void Game::loadFloor(const FloorSpec& spec, bool realRun)
 {
 	foes.clear(); shots.clear(); souls.clear(); pots.clear(); rings.clear(); bits.clear(); fx.clear(); spells.clear(); candles.clear();
-	laterT = 0; hits.clear(); floorNo++;
+	laterT = 0; hits.clear(); floorNo++; drops.clear(); atDrop = -1; luck = Rng(spec.seed ^ 0x6ea2u); if (spec.hub) gains.clear();
 	clearEchoes();
 	for (Player& h : party) h.rainT = h.shieldT = h.shield = 0; // evner blir igjen i etasjen de ble brukt
 	while (heroes > 1 && party[static_cast<size_t>(heroes - 1)].guest) party[static_cast<size_t>(--heroes)] = Player(); // fangene går sin egen vei
@@ -350,7 +350,7 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	if (skill(h, Stat::Frost)) { freeze(f.x, f.z, 1.1, 1.6); f.cold = 2; f.chill = stat(h, Stat::Frost) > 1 ? .2 : .6; }
 	if (skill(h, Stat::Execute) && f.hp == 1 && f.max > 2) f.hp = 0;
 	// Liv av treff går langsomt med vilje. Dette er den eneste kilden til liv per treff, så taket er ett hjerte per femten
-	if (skill(h, Stat::Lifesteal) && !quiet && ++h.strikes % 15 == 0) heal(h, 1);
+	if (skill(h, Stat::Lifesteal) && !quiet && ++h.strikes >= 18 - 3 * stat(h, Stat::Lifesteal)) { h.strikes = 0; heal(h, 1); }
 	if (!quiet) f.charred = false;
 	echoHit(f, h);
 	kick(quiet ? .04 : dmg > 1 ? .22 : .1, dmg > 1 ? .08 : .045);
@@ -456,7 +456,9 @@ void Game::dropped(Actor& f)
 		run.souls += grand(f) ? 25 : 12;
 	}
 	else if (f.horde) thinned(f);
-	else { const double a = rand(), b = rand(); for (int i = 0; i < (f.elite ? 3 : 1); i++) souls.push_back({c.i + (a - .5) * .3 + i * .25, c.j + (b - .5) * .3, -i * .12, false, false}); }
+	if (master) take(rollItem(luck, run.cls, tier(), Rarity::Rare)); // etasjen er snart slutt, så helten får den med en gang
+	else if (!f.horde && f.type != Foe::Minne && luck.next() < (f.elite || f.type == Foe::Vokter ? .12 : .025) * scarce()) drop(c.i, c.j);
+	if (!master && !f.horde && f.type != Foe::Minne && f.type != Foe::Vokter) { const double a = rand(), b = rand(); for (int i = 0; i < (f.elite ? 3 : 1); i++) souls.push_back({c.i + (a - .5) * .3 + i * .25, c.j + (b - .5) * .3, -i * .12, false, false}); }
 }
 
 bool Game::hurt(Player& h, int n, const std::string& why)
@@ -598,6 +600,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 	kick(.05, 0);
 	if (!mine) return;
 	tally("broken");
+	if (q.kind > 2 && (q.glow || luck.next() < .35 * scarce())) drop(q.x, q.z);
 	// En kiste har alltid noe i seg
 	if (!run.lab && (q.kind > 2 || rand() < .22)) for (int i = 0; i < q.loot; i++) souls.push_back({q.x + (i ? spark() - .5 : 0), q.z + (i ? spark() * .8 : 0), -i * .05, false, false, true});
 }
@@ -1091,9 +1094,9 @@ void Game::world(double dt)
 		if (s.key) { got++; continue; }
 		Player& to = h.guest ? p : h; // sjelene vennen plukker opp, er dine
 		echoSoul(to, s.x, s.z);
-		const int worth = 1 + chance(stat(to, Stat::Greed)) + chance(spreeSouls());
-		if (worth > 1) tally("souls", worth - 1);
-		if (!run.lab) run.souls += worth;
+		const int many = 1 + chance(stat(to, Stat::Greed)) + chance(spreeSouls());
+		if (many > 1) tally("souls", many - 1);
+		if (!run.lab) run.souls += many;
 		if (F.spec.goal == Goal::Sjeler && !s.loose) got++;
 		if (++to.soul >= (skill(to, Stat::Feast) ? 6 : 9) && to.hp < to.max) { to.soul = 0; to.hp++; }
 	}
@@ -1176,6 +1179,7 @@ void Game::world(double dt)
 	if (F.spec.hub) { if (leaving < 0) hub(); return; }
 	if (!F.bars.empty()) cells(dt);
 	if (F.horde >= 0) hordes(dt);
+	loot(dt);
 	if (F.theme().boss && F.spec.boss == Foe::Kormester) sing(dt);
 	spreeing(dt);
 	if (!open && got >= F.need && !F.theme().boss)
@@ -1280,7 +1284,7 @@ void Game::setHero(Cls c)
 void Game::begin(const Run& r)
 {
 	const Run copy = r; // r kan være run selv
-	run = copy;
+	run = copy; run.wore = save.gear.worn;
 	setHero(run.cls);
 	over = 0; mode = Mode::Play; buttons.clear();
 	enter();
@@ -1515,7 +1519,7 @@ ActorStyle Game::foeStyle(const Actor& f) const
 }
 
 /** Arket helten tegnes fra. En fange som er satt fri, har fillete klær og et sverd eller en bue. */
-const Sheet& Game::figure(const Player& h) const { return assets.sheets.at(!h.guest ? classDef(h.cls).id : classDef(h.cls).melee ? "prisoner" : "prisonerbow"); }
+const Sheet& Game::figure(const Player& h) const { return h.guest ? assets.sheets.at(classDef(h.cls).melee ? "prisoner" : "prisonerbow") : dressed(h.cls); }
 
 int Game::heroFrame(const Player& h) const
 {
@@ -1625,6 +1629,7 @@ void Game::draw(double dt)
 		for (const Ring& r : rings)
 			if (r.r > .3 && r.part < 0) R.ground(r.x, r.z, 0, r.r + .1, [&](double a, double b, int, int) { const double d = hyp(a, b) - r.r; return d > .1 || d < -.42 ? Ink{} : d > -.04 ? Ink{Fire0, 2} : d > -.18 ? Ink{Fire1, 2} : Ink{Fire2, 1}; });
 	}
+	if (!menu) drawDropFloor();
 	if (!menu && F.horde >= 0) drawGlow();
 	if (arriving()) drawShock();
 	if (!menu) for (size_t i = 0; i < F.doors.size(); i++)
@@ -1670,7 +1675,7 @@ void Game::draw(double dt)
 		{
 			// De to heltene som ikke er i bruk, venter ved bålet
 			const Cell& c = F.cells[static_cast<size_t>(F.posts[i])];
-			const Sheet& s = assets.sheets.at(classDef(static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3)).id);
+			const Sheet& s = dressed(static_cast<Cls>((static_cast<int>(p.cls) + 1 + static_cast<int>(i)) % 3));
 			R.shadow(c.i, c.j, c.h, .36);
 			R.actor(s, R.frame(s, "rest", std::atan2(F.cells[static_cast<size_t>(F.lights[0])].i - c.i, F.cells[static_cast<size_t>(F.lights[0])].j - c.j), fl(t * 4 + static_cast<double>(i) * 2) % 6), c.i, c.h, c.j, ActorStyle());
 		}
@@ -1727,6 +1732,7 @@ void Game::draw(double dt)
 		R.line(x0, y0 + 1, x1, y1 + 1, z, [&](double) { return R.Ink0; });
 		R.line(x0, y0, x1, y1, z, [&](double k) { return bone ? hexColor(k < .15 || k > .85 ? "#fbf3d6" : "#cdb388") : s.kind == 3 ? hexColor(k > .35 ? "#dfe6ea" : "#8a5a34") : hexColor(k > .8 ? "#fbf7e6" : k < .28 ? "#db5033" : "#c2955f"); });
 	}
+	if (!menu) drawDrops();
 	if (!menu) drawEchoes();
 	AbilityFx magic(R);
 	for (const Spell& sp : spells) magic.over(cast_(sp), sp.t);
