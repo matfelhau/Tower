@@ -93,7 +93,7 @@ bool Game::owns(const Actor& f, Might q) const
 /** En venn av en levende navngitt som er våken og nær nok, har litt av kraften. */
 bool Game::gifted(const Actor& f, Might q) const
 {
-	if (!roster.any || f.named >= 0 || f.type == Foe::Dukke) return false;
+	if (!roster.any || f.named >= 0 || f.type == Foe::Dukke || f.type == Foe::Tyv) return false;
 	return std::any_of(foes.begin(), foes.end(), [&](const Actor& e) { return e.named >= 0 && e.alive() && e.st != St::Idle && owns(e, q) && hyp(e.x - f.x, e.z - f.z) < Bond; });
 }
 

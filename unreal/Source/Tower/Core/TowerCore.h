@@ -59,7 +59,7 @@ const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
 
 enum class Cls { Warrior, Wizard, Hunter };
-enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Falsk, Kormester, Sanger, Dronning, Dukke };
+enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Falsk, Kormester, Sanger, Dronning, Tyv, Dukke };
 enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke, Celler, Koret, Hoffet };
 enum class Rule { Gjenreis, Tidevann, Morke, Speil, Fanger };
 enum class Goal { Sjeler, Nokkel, Lys, Boss };
@@ -594,6 +594,8 @@ struct Rime { double x, z, t; };
 struct Chain { double x, z, dir, len, t; int who, hero; bool gone; };
 struct Riser { Foe type; double x, z; };
 struct Roster { bool any = false; std::vector<Blaze> trail; std::vector<Rime> rime; std::vector<Chain> chains; std::vector<Riser> risers; };
+/** The Grave Robber (Robber.cpp): portalen, veien dit og tidene. Under 0 er det ikke begynt. */
+struct Heist { int cell = -1; std::vector<int> way; double run = -1, open = -1, leap = -1, gone = -1, jingle = 0, think = 0, still = 0, wasX = 0, wasZ = 0; };
 enum class Trick { None, Shield, Burst, Pack };
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
@@ -675,7 +677,7 @@ public:
 	Run run; std::deque<Actor> foes;
 	bool quit = false, saveDirty = false; /** Settes av laget rundt: om spillet dekker skjermen. flipFull ber om et bytte. */ bool full = false, flipFull = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
 	/** Dørene og portene i F.bars. */ std::vector<Latch> latches; /** Robotspilleren drar bare i spakene til portene, med mindre denne er sann. */ bool botOpens = false;
-	Horde horde; Streak spree; Song song; Court court; Roster roster;
+	Horde horde; Streak spree; Song song; Court court; Roster roster; Heist heist;
 	/** Et skudd kan sende nye mens listen gås gjennom, så plassene må stå fast. */ std::deque<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; std::vector<Drop> drops; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
@@ -807,6 +809,8 @@ private:
 	void drop(double x, double z, Rarity least = Rarity::Common); void take(Item it); void loot(double dt); void drawDropFloor(); void drawDrops(); void dropSigns();
 	// Killing Spree (Spree.cpp)
 	int spreeTier() const; int spreeSpeed(const Player& h) const; int spreeSouls() const; int spreeDmg() const; void streak(); void spreeing(double dt); void drawSpree(); void spreeSign();
+	// The Grave Robber (Robber.cpp)
+	void burgle(); bool portalFor(const Actor& f, const Player& h); void sneak(Actor& f, Player& h, double dt); void spill(Actor& f); void burstSack(Actor& f); int robberFrame(const Actor& f) const; void drawPortal();
 	// The Named Dead (Named.cpp)
 	std::string called(const Actor& f) const; bool owns(const Actor& f, Might q) const; bool gifted(const Actor& f, Might q) const; int venom(const Actor& f) const; void sting(Player& h, int what); double dragged(const Player& h) const; bool slippery(double x, double z) const;
 	void christen(); bool invoke(Actor& f, double d, double face); void unleash(Actor& f); void haul(Chain& q, double dt); void named(double dt); void ablaze(double x, double z, int by); bool laid(Actor& f); int bearer(const Actor& f, Might q) const;
@@ -922,7 +926,7 @@ private:
 	/** Knuser alt innenfor r. half er halve buen rundt dir. */
 	void smashAll(double x, double z, double r, double dir = 0, double half = 9);
 	/** Skyver noen utenom det som står på gulvet. Svarer med det som var i veien. */
-	Pot* aside(double& x, double& z, double r); void pass(Actor& f, double tx, double tz, double v, double dt);
+	Pot* aside(double& x, double& z, double r); /** patience er tiden før den tråkker ned en krukke. */ void pass(Actor& f, double tx, double tz, double v, double dt, double patience = .4);
 	void lightUp();
 	void drawEffect(Effect& e, double dt);
 	void drawMotes(double dt);

@@ -22,19 +22,19 @@ if python3 -c "import numpy, PIL" 2>/dev/null; then python3 tools/unreal/pack.py
 
 # Kjernen bygges én gang og deles av testene. Bare core og dev ser ikke inn i det private.
 compile() {
-	private=""; case "$2" in tests/play.cpp|tests/forbedring.cpp|tests/horde.cpp|tests/spree.cpp|tests/queen.cpp|tests/choir.cpp|tests/named.cpp|tests/lys.cpp|tests/codex_*.cpp|tests/trapp.cpp) private=-fno-access-control;; unreal/*) private=-Werror=shadow;; esac # kompilatoren til Unreal stopper på navn som skjuler et medlem
+	private=""; case "$2" in tests/play.cpp|tests/forbedring.cpp|tests/horde.cpp|tests/spree.cpp|tests/queen.cpp|tests/choir.cpp|tests/named.cpp|tests/robber.cpp|tests/lys.cpp|tests/codex_*.cpp|tests/trapp.cpp) private=-fno-access-control;; unreal/*) private=-Werror=shadow;; esac # kompilatoren til Unreal stopper på navn som skjuler et medlem
 	# shellcheck disable=SC2086
 	"${CXX:-g++}" -std=c++17 -O2 $kontroll -Iunreal/Source/Tower/Core -pthread $private -c "$2" -o "$1/$(dirname "$2" | tr '/' '_')_$(basename "$2" .cpp).o"
 }
 export -f compile
-tests=(core play dev look forbedring horde spree lys choir queen named codex_souls codex_lang codex_input codex_lagring codex_rom codex_vault codex_ways trapp)
+tests=(core play dev look forbedring horde spree lys choir queen named robber codex_souls codex_lang codex_input codex_lagring codex_rom codex_vault codex_ways trapp)
 printf '%s\n' "${tests[@]/%/.cpp}" | sed 's|^|tests/|' | cat - <(printf '%s\n' "${src[@]}") | xargs -P "$(nproc)" -I{} bash -c 'compile "$0" "$1"' "$out" {} || { echo "Bygget feilet"; exit 1; }
 for t in "${tests[@]}"; do "${CXX:-g++}" $kontroll "$out/tests_$t.o" "$out"/unreal_*.o -o "$out/$t" -pthread || { echo "Bygget feilet"; exit 1; }; done
 
 mkdir "$out/bilder"
 # De som tar lengst står først, så ingen av dem starter sent og løper alene til slutt. Tiden til hver står i utskriften; flytt en ny eller endret prøve dit den hører hjemme
 jobs=(
-	"play gear" "play vindu" "play evner" "play journal" "named" "play kister" "codex_souls 4 6" "core audio" "play stair" "codex_souls 7 9"
+	"play gear" "play vindu" "play evner" "play journal" "robber" "named" "play kister" "codex_souls 4 6" "core audio" "play stair" "codex_souls 7 9"
 	"codex_souls 1 3" "play veier" "forbedring" "codex_souls 10 12" "play fiender" "play helter" "play echoes" "trapp hunter 50" "trapp wizard 50"
 	"codex_input" "play likt" "choir" "trapp warrior 50" "play sjefer" "core gen" "play utgang" "core bot wizard 2" "core bot warrior 2"
 	"core bot hunter 2" "core bot hunter 1" "core bot warrior 1" "core bot wizard 1" "codex_lang" "play skjerm" "core input $out/bilder" "horde" "spree"

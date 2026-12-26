@@ -20,6 +20,7 @@ const Page Pages[] = {
 	{Foe::Kaller, "Calls up the dead. Slay it first.", "It learned the names of the dead, and they answer."},
 	{Foe::Falsk, "Looks like a prisoner until you open the cell.", "The tower learned what mercy looks like."},
 	{Foe::Sanger, "Every singer has an attack. Silence her, and it stops.", "She has held one note for a hundred years."},
+	{Foe::Tyv, "Never strikes. Catch him before he reaches his portal.", "He robs the dead, and the dead have not noticed."},
 	{Foe::Vokter, "Slow, heavy blows. Step aside, then strike back.", "He locked every door, and swallowed the key."},
 	{Foe::Klokkeren, "Rings the great bell. Dash through the waves.", "He rings so the dead will not sleep."},
 	{Foe::Kormester, "He strikes on the beat. Watch his hands, and the light on the floor.", "He is still waiting for one perfect note."},
@@ -86,7 +87,7 @@ void Game::journal()
 void Game::bestiary()
 {
 	const bool s = pane.small;
-	const int info = s ? 150 : 196, X = pane.X + (s ? 108 : 138), gw = pane.X + pane.W - X - info - (s ? 16 : 26), gp = s ? 4 : 6, cols = s ? (PageCount + 1) / 2 : 5, cw = (gw - gp * (cols - 1)) / cols, head = 20;
+	const int info = s ? 150 : 196, X = pane.X + (s ? 108 : 138), gw = pane.X + pane.W - X - info - (s ? 16 : 26), gp = s ? 4 : 6, cols = s ? (PageCount + 1) / 2 : (PageCount - Bosses + 1) / 2, cw = (gw - gp * (cols - 1)) / cols, head = 20;
 	const int ch = s ? (pane.H - gp) / 2 : (pane.H - head * 2 - gp - 10) / 3;
 	int known = 0, masters = 0;
 	for (int i = 0; i < PageCount; i++)

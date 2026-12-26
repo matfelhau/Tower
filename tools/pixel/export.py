@@ -89,12 +89,17 @@ def navngitt(a):
     # The Named Dead: ett ark for hvert par av krefter, i named.py
     from named import frame,ARK
     nm,an,d,i=a;A,sc=ARK[nm];return raw(frame(nm,an,i),d*(np.pi/4 if A[an][1]==8 else np.pi/2)+(.4 if an=='die' else 0),sc,300,300,150,215,rad=1.75,hgt=2.75)
+def tyv(a):
+    # The Grave Robber, i robber.py
+    from robber import frame,ARK
+    nm,an,d,i=a;A,sc=ARK[nm];return raw(frame(an,i),d*(np.pi/4 if A[an][1]==8 else np.pi/2),sc,300,300,150,215,rad=1.75,hgt=2.75)
 if __name__=='__main__':
     from prisoner import ARK
     from choir import ARK as KOR
     from queen import ARK as DRONNING
     from named import ARK as NAVN
-    OWN={n:fange for n in ARK}|{n:kor for n in KOR}|{n:dronning for n in DRONNING}|{n:navngitt for n in NAVN};ARK={**ARK,**KOR,**DRONNING,**NAVN}
+    from robber import ARK as TYV
+    OWN={n:fange for n in ARK}|{n:kor for n in KOR}|{n:dronning for n in DRONNING}|{n:navngitt for n in NAVN}|{n:tyv for n in TYV};ARK={**ARK,**KOR,**DRONNING,**NAVN,**TYV}
     import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in ARK if a in NAVN] if 'named' in sys.argv else [a for a in sys.argv[1:] if a in CAST or a in ARK] if len(sys.argv)>1 else [*CAST,*ARK]
     with Pool(4) as p:
         for nm in names:

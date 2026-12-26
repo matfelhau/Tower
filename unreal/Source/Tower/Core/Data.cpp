@@ -37,6 +37,7 @@ const FoeDef& foeDef(Foe f)
 		{"choirmaster", "The Choirmaster", 1, 44, 1.2, 2.2, .9, .6, Move::Boss, 8, 1.55, false},
 		{"singer", "Choir Singer", 1, 7, 0, 0, 1, 1, Move::Hugg, 4.2, 1.05, true},
 		{"queen", "The Drowned Queen", 1, 44, 1.5, 2.9, .8, 1, Move::Boss, 8, 1.5, false},
+		{"robber", "The Grave Robber", 1, 9, 3.1, 0, 1, 1, Move::Hugg, 8, .95, false},
 		{"dukke", "Training Dummy", 9, 99, 0, 0, 1, 1, Move::Hugg, 8, 1, false}};
 	return D[static_cast<int>(f)];
 }

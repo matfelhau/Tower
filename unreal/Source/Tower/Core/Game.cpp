@@ -149,7 +149,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	if (realRun) saveDirty = true; // sjelene fra etasjen før er trygge selv om spillet stopper
 	water = has(Rule::Tidevann) ? -1 : -9;
 	R.build(F);
-	horde = Horde(); spree = Streak(); song = Song(); court = Court(); roster = Roster(); latches.assign(F.bars.size(), Latch()); speech.clear(); alarmed = false;
+	horde = Horde(); spree = Streak(); song = Song(); court = Court(); roster = Roster(); heist = Heist(); latches.assign(F.bars.size(), Latch()); speech.clear(); alarmed = false;
 	pots = F.pots;
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
 	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; training = false; lastRoom = -9; roomT.fill(-99); close = hover = -1;
@@ -182,7 +182,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 		if (f.type != Foe::Skalle && f.type != Foe::Vokter && f.type != Foe::Sanger && f.type != F.spec.boss && r.next() < (spec.grade ? .09 + .03 * spec.grade : spec.depth > 1 ? .06 : 0) + (spec.road == Road::Gear ? .08 : 0)) { e.elite = true; e.hp = e.max = e.max * 2 + 1; }
 		if (run.endless && realRun) teach(e, r);
 	}
-	if (realRun) christen();
+	if (realRun) { christen(); burgle(); }
 	if (save.hasGhost && realRun && save.ghostDoor == run.door && save.ghostDepth == spec.depth && !F.theme().boss)
 	{
 		std::vector<int> l;
@@ -358,6 +358,7 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	kick(quiet ? .04 : dmg > 1 ? .22 : .1, dmg > 1 ? .08 : .045);
 	if (!grand(f)) f.stun = (dmg > 1 ? .28 : .14) * (skill(h, Stat::Knock) ? 1.8 : 1);
 	wound(f, dmg);
+	if (f.type == Foe::Tyv) spill(f);
 	if (f.st == St::Idle) { f.st = St::Chase; f.prey = who(h); pack(f); }
 	meet(f);
 	if (f.st == St::Wind && dmg > 1 && !grand(f) && f.type != Foe::Vokter && f.move < Move::Kast) { f.st = St::Rest; f.t = .5; }
@@ -465,6 +466,7 @@ void Game::dropped(Actor& f)
 		win = 1.9;
 		run.souls += grand(f) ? 25 : 12;
 	}
+	else if (f.type == Foe::Tyv) { burstSack(f); return; }
 	else if (laid(f)) return;
 	else if (f.horde) thinned(f);
 	if (master) { take(rollItem(luck, run.cls, tier(), Rarity::Rare)); earn(20 + 10 * std::min(tier(), 8), 2); } // etasjen er snart slutt, så helten får den med en gang
@@ -632,13 +634,13 @@ void Game::smashAll(double x, double z, double r, double dir, double half)
  * En fiende møter det som står på gulvet. Krukker og kasser tråkker den ned. En kiste er det bare helten som åpner,
  * så den glir langs kanten mot (tx, tz). Er det ikke plass til det, klatrer den over etter et sekund.
  */
-void Game::pass(Actor& f, double tx, double tz, double v, double dt)
+void Game::pass(Actor& f, double tx, double tz, double v, double dt, double patience)
 {
 	const double x = f.x, z = f.z; const bool climbs = f.push > 1;
 	Pot* q = aside(f.x, f.z, .45);
 	f.push = q ? f.push + dt : 0;
 	if (!q) return;
-	if (q->kind < 3) { if (f.push > .4) { smash(*q, tx * .5, tz * .5, false); f.push = 0; } return; }
+	if (q->kind < 3) { if (f.push > patience) { smash(*q, tx * .5, tz * .5, false); f.push = 0; } return; }
 	if (climbs) { f.x = x; f.z = z; return; }
 	double sx = -(f.z - q->z), sz = f.x - q->x; const double l = std::max(hyp(sx, sz), .01), way_ = (sx * tx + sz * tz < 0 ? -v : v) / l;
 	sx *= way_; sz *= way_;
@@ -949,6 +951,7 @@ void Game::foe(Actor& f, double dt)
 	if (over > 0 || mode != Mode::Play) { f.st = St::Idle; return; }
 	if (f.type == Foe::Kormester || f.part >= 0) { chorus(f, h, dt); return; }
 	if (f.type == Foe::Dronning) { queen(f, h, dt); return; }
+	if (f.type == Foe::Tyv) { sneak(f, h, dt); return; }
 	const int i = rnd(f.x), j = rnd(f.z), n = at(i, j), pd = n < 0 ? -1 : dist_[static_cast<size_t>(n)];
 	if (f.st == St::Idle)
 	{
@@ -1196,6 +1199,8 @@ void Game::world(double dt)
 	echoes(dt);
 	burnFuses(dt);
 	named(dt);
+	if (heist.open >= 0) heist.open += dt;
+	if (heist.gone >= 0) heist.gone += dt;
 	auto gone = [](const auto& q) { return q.gone; };
 	pots.erase(std::remove_if(pots.begin(), pots.end(), gone), pots.end());
 	souls.erase(std::remove_if(souls.begin(), souls.end(), gone), souls.end());
@@ -1530,6 +1535,7 @@ int Game::foeFrame(const Actor& f) const
 	if (court.on && f.alive() && f.type == Foe::Dronning) return queenFrame(f);
 	if (song.on && f.alive() && (f.part >= 0 || f.type == Foe::Kormester)) return songFrame(f);
 	if (f.named >= 0) return namedFrame(f);
+	if (f.type == Foe::Tyv) return robberFrame(f);
 	const bool dies = s.a.count("die") > 0;
 	const double q = t + f.ph;
 	if (f.st == St::Pile) return R.frame(s, "die", f.dir, fl(f.pileT * 14));
@@ -1774,7 +1780,7 @@ void Game::draw(double dt)
 		R.line(x0, y0, x1, y1, z, [&](double k) { return bone ? hexColor(k < .15 || k > .85 ? "#fbf3d6" : "#cdb388") : s.kind == 3 ? hexColor(k > .35 ? "#dfe6ea" : "#8a5a34") : hexColor(k > .8 ? "#fbf7e6" : k < .28 ? "#db5033" : "#c2955f"); });
 	}
 	if (!menu) drawDrops();
-	if (!menu) { drawEchoes(); drawNamed(); }
+	if (!menu) { drawEchoes(); drawNamed(); drawPortal(); }
 	AbilityFx magic(R);
 	for (const Spell& sp : spells) magic.over(cast_(sp), sp.t);
 	for (Effect& e : fx) drawEffect(e, dt);
