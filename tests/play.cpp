@@ -265,7 +265,8 @@ static void utgang()
 }
 
 // ---------------------------------------------------------------- sjefene
-static void toBoss(Play& q, int door) { q.g.startRun(door); q.g.run.i = static_cast<int>(q.g.run.plan.size()) - 1; q.g.enter(); q.g.useBot = true; q.g.botX = q.g.botZ = 0; }
+/** Til The Bell Ringer eller vokteren. The Choirmaster har sine egne prøver i choir.cpp. */
+static void toBoss(Play& q, int door) { do q.g.startRun(door); while (q.g.run.plan.back().boss != doorDefs()[static_cast<size_t>(door)].boss); q.g.run.i = static_cast<int>(q.g.run.plan.size()) - 1; q.g.enter(); q.g.useBot = true; q.g.botX = q.g.botZ = 0; }
 
 static void sjefer()
 {
@@ -392,6 +393,17 @@ static const int Screens[][2] = {{1280, 720}, {1280, 800}, {1366, 768}, {1440, 9
 
 static void skjerm()
 {
+	{
+		// Linjene i What's New må få plass på den smaleste skjermen
+		std::string bad;
+		for (const auto& z : Screens)
+		{
+			Play q; q.g.save = Save(); q.g.resize(z[0], z[1]); q.g.showMenu(); q.g.mode = Mode::News; q.wait(.05);
+			std::vector<std::array<int, 4>> notes; q.g.U.notes = &notes; q.g.tick(1 / 60., Input()); q.g.U.notes = nullptr;
+			for (const auto& a : notes) if (a[0] < 0 || a[0] + a[2] > q.g.shownW() - 4 || a[1] + a[3] > q.g.shownH()) bad += " " + std::to_string(z[0]) + "x" + std::to_string(z[1]) + " y " + std::to_string(a[1]);
+		}
+		expect(bad.empty(), "What's New får plass på alle skjermer" + bad);
+	}
 	for (const auto& s : Screens)
 	{
 		const std::string size = std::to_string(s[0]) + "x" + std::to_string(s[1]);
@@ -426,13 +438,15 @@ static void skjerm()
 
 // ---------------------------------------------------------------- vinduet med faner
 /** Alt er møtt, funnet og besøkt, med store tall. */
+// Oppslagsverket: antall fiender (også ditt gamle jeg, som ikke har noen side), sider, sjefer og steder, og siden til The Bell Ringer
+constexpr int Foes = static_cast<int>(Foe::Dukke), Leaves = Foes - 1, Masters = 3, Places = static_cast<int>(Theme::Koret) + 1, Bell = Leaves - Masters + 1, Leafs = Leaves * 2 + 15 + Places; // Leafs er alle sidene til sammen
 static void fillJournal(Stats& S)
 {
-	for (int i = 0; i < 12; i++) { const std::string id = foeDef(static_cast<Foe>(i)).id; S.kills[id] = 12345; S.deaths[foeDef(static_cast<Foe>(i)).name] = 1234; S.count["dealt.foe." + id] = 1234567; S.count["taken.foe." + id] = 12345; S.count["first.foe." + id] = 20813; S.count["seen." + id + ".galleri"] = 9; S.count["fastest.boss." + id] = 5999; }
+	for (int i = 0; i < Foes; i++) { const std::string id = foeDef(static_cast<Foe>(i)).id; S.kills[id] = 12345; S.deaths[foeDef(static_cast<Foe>(i)).name] = 1234; S.count["dealt.foe." + id] = 1234567; S.count["taken.foe." + id] = 12345; S.count["first.foe." + id] = 20813; S.count["seen." + id + ".galleri"] = 9; S.count["fastest.boss." + id] = 5999; }
 	for (int i = 0; i < EchoCount; i++) { const std::string id = std::string("echo.") + echoDef(static_cast<Echo>(i)).id; S.count["taken." + id] = 12345; S.count["top." + id] = 88; S.count["first." + id] = 20813; }
 	for (int i = 0; i < FamilyCount; i++) { const std::string id = std::string("hel.") + familyDef(static_cast<Family>(i)).id; S.count["woken." + id] = 1234; S.count["first." + id] = 20813; }
 	for (int i = 0; i < CurseCount; i++) { const std::string id = std::string("curse.") + curseDef(static_cast<Curse>(i)).id; S.count["taken." + id] = 1234; S.count["top." + id] = 12; S.count["first." + id] = 20813; }
-	for (int i = 0; i < 6; i++) { const std::string id = std::string("floor.") + themeDef(static_cast<Theme>(i)).id; S.count["visits." + id] = 12345; S.count["cleared." + id] = 12345; S.count["deaths." + id] = 1234; S.count["first." + id] = 20813; }
+	for (int i = 0; i < Places; i++) { const std::string id = std::string("floor.") + themeDef(static_cast<Theme>(i)).id; S.count["visits." + id] = 12345; S.count["cleared." + id] = 12345; S.count["deaths." + id] = 1234; S.count["first." + id] = 20813; }
 	for (const DoorDef& d : doorDefs()) S.count[std::string("top.door.") + d.id] = d.endless ? 1234 : 5;
 }
 
@@ -448,12 +462,12 @@ static void journal()
 	{
 		Play q; q.g.save = Save(); q.g.resize(z[0], z[1]); q.g.enterHub(); q.wait(.2); q.key("J"); std::string told;
 		std::vector<std::string> names;
-		for (int i = 0; i < 12; i++) names.push_back(foeDef(static_cast<Foe>(i)).name);
+		for (int i = 0; i < Foes; i++) names.push_back(foeDef(static_cast<Foe>(i)).name);
 		for (int i = 0; i < EchoCount; i++) names.push_back(echoDef(static_cast<Echo>(i)).name);
 		for (int i = 0; i < FamilyCount; i++) names.push_back(familyDef(static_cast<Family>(i)).hel);
 		for (int i = 0; i < CurseCount; i++) names.push_back(curseDef(static_cast<Curse>(i)).name);
-		for (int i = 0; i < 6; i++) names.push_back(themeDef(static_cast<Theme>(i)).name);
-		for (int p = 0; p < 3; p++) for (int k = 0; k < 15; k++)
+		for (int i = 0; i < Places; i++) names.push_back(themeDef(static_cast<Theme>(i)).name);
+		for (int p = 0; p < 3; p++) for (int k = 0; k < 16; k++)
 		{
 			q.g.page[2] = p; q.g.leaf[static_cast<size_t>(p)] = k; q.g.reading = true; const std::string all = read(q);
 			for (const std::string& n : names) if (all.find(n) != std::string::npos) told += " " + n;
@@ -462,13 +476,13 @@ static void journal()
 	}
 	{
 		Play q; q.g.save = Save(); Stats& S = q.g.save.stats; S.kills["skjelett"] = 812; S.count["first.foe.klokkeren"] = 20813; S.deaths["Ghoul"] = 3; q.g.resize(1920, 1080); q.g.enterHub(); q.wait(.2); q.key("J");
-		expect(shows(q, "812") && shows(q, "Skeleton"), "en fiende fra en eldre lagring er møtt"); q.g.leaf[0] = 10; expect(shows(q, "The Bell Ringer") && shows(q, "1 of 2 met") && shows(q, "2 of 9 met"), "en sjef er møtt også før den er slått");
+		expect(shows(q, "812") && shows(q, "Skeleton"), "en fiende fra en eldre lagring er møtt"); q.g.leaf[0] = Bell; expect(shows(q, "The Bell Ringer") && shows(q, "1 of " + std::to_string(Masters) + " met") && shows(q, "2 of " + std::to_string(Leaves - Masters) + " met"), "en sjef er møtt også før den er slått");
 		q.g.leaf[0] = 0; q.wait(.05); expect(click(q, 36) && q.g.reading && shows(q, "How to fight it"), "musen åpner siden");
-		click(q, 39); const int second = q.g.leaf[0]; click(q, 39); const int third = q.g.leaf[0]; click(q, 39); expect(second == 2 && third == 10 && q.g.leaf[0] == 0, "Next blar bare til dem man har møtt"); click(q, 38); expect(q.g.leaf[0] == 10 && shows(q, "Fastest victory"), "Previous blar tilbake, og sjefen har egen rekord");
+		click(q, 39); const int second = q.g.leaf[0]; click(q, 39); const int third = q.g.leaf[0]; click(q, 39); expect(second == 2 && third == Bell && q.g.leaf[0] == 0, "Next blar bare til dem man har møtt"); click(q, 38); expect(q.g.leaf[0] == Bell && shows(q, "Fastest victory"), "Previous blar tilbake, og sjefen har egen rekord");
 		q.key("Escape"); expect(q.g.mode == Mode::Journal && !q.g.reading, "Escape går tilbake til alle fiendene"); q.key("Escape"); expect(q.g.mode == Mode::Play, "og så ut");
-		q.key("J"); q.g.pick = 60; q.wait(.05); q.key("Right"); q.key("Right"); expect(q.g.leaf[0] == 2, "piltastene velger fienden"); q.key("Enter"); expect(q.g.reading, "Enter åpner siden"); q.key("Enter"); expect(q.g.leaf[0] == 10, "og blar videre");
+		q.key("J"); q.g.pick = 60; q.wait(.05); q.key("Right"); q.key("Right"); expect(q.g.leaf[0] == 2, "piltastene velger fienden"); q.key("Enter"); expect(q.g.reading, "Enter åpner siden"); q.key("Enter"); expect(q.g.leaf[0] == Bell, "og blar videre");
 		q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Journal && !q.g.reading, "kontroller: B går tilbake"); q.g.pick = 61; q.wait(.05); q.key("Enter"); q.key("Enter"); expect(!q.g.reading, "en fiende man ikke har møtt, har ingen side");
-		click(q, 51); expect(q.g.page[2] == 1 && shows(q, "0 of 9 found"), "Echoes har egen side"); click(q, 52); expect(shows(q, "0 of 6 visited"), "og stedene har sin");
+		click(q, 51); expect(q.g.page[2] == 1 && shows(q, "0 of 9 found"), "Echoes har egen side"); click(q, 52); expect(shows(q, "0 of " + std::to_string(Places) + " visited"), "og stedene har sin");
 	}
 	{
 		// Alle rutene kan nås med piltastene
@@ -476,7 +490,7 @@ static void journal()
 		for (const auto& z : Screens) for (int p = 0; p < 3; p++)
 		{
 			Play q; q.g.save = Save(); fillJournal(q.g.save.stats); q.g.resize(z[0], z[1]); q.g.enterHub(); q.wait(.1); q.key("J"); q.g.page[2] = p; q.wait(.05);
-			std::set<int> seen{60}; std::vector<int> next{60}; const size_t all = p == 0 ? 11 : p == 1 ? 15 : 6;
+			std::set<int> seen{60}; std::vector<int> next{60}; const size_t all = p == 0 ? Leaves : p == 1 ? 15 : Places;
 			while (!next.empty()) { const int from = next.back(); next.pop_back(); for (const char* k : {"Up", "Down", "Left", "Right"}) { q.g.pick = from; q.key(k); if (q.g.pick >= 60 && seen.insert(q.g.pick).second) next.push_back(q.g.pick); } }
 			if (seen.size() != all) lost_ += " " + std::to_string(z[0]) + "/" + std::to_string(p) + ":" + std::to_string(seen.size());
 		}
@@ -496,7 +510,7 @@ static void journal()
 		Play q; q.g.save = Save(); q.g.save.cleared = {"steps", "bell"}; q.g.resize(1920, 1080); q.g.enterHub(); q.wait(.2); q.key("J"); q.g.page[2] = 2; const std::string all = read(q);
 		expect(all.find("The First Steps|4/4|") != std::string::npos && all.find("The Bell Tower|5/5|") != std::string::npos && all.find("The Restless Tower|-|") != std::string::npos, "dører klart i en eldre utgave vises som klart");
 	}
-	{ Play q; bool ok = true; for (int i = 0; i < 6; i++) { const auto v = q.g.assets.views.find(themeDef(static_cast<Theme>(i)).id); ok &= v != q.g.assets.views.end() && v->second.px.size() == static_cast<size_t>(v->second.w * v->second.h); } expect(ok, "alle stedene har et bilde"); }
+	{ Play q; bool ok = true; for (int i = 0; i < Places; i++) { const auto v = q.g.assets.views.find(themeDef(static_cast<Theme>(i)).id); ok &= v != q.g.assets.views.end() && v->second.px.size() == static_cast<size_t>(v->second.w * v->second.h); } expect(ok, "alle stedene har et bilde"); }
 }
 
 static void vindu()
@@ -568,13 +582,13 @@ static void vindu()
 	{
 		Play q; q.g.save = Save(); q.g.save.large = large; q.g.save.souls = 21450; Stats& S = q.g.save.stats; S.runs = 1340; S.wins = 211; S.best = 15; S.time = 400000;
 		for (const char* k : {"damage", "swings", "arrows", "bolts", "abilities", "hits taken", "souls", "candles", "broken", "dashes", "steps"}) S.count[k] = 1234567;
-		for (int i = 0; i < 12; i++) S.kills[foeDef(static_cast<Foe>(i)).id] = 12345; S.deaths["Your Former Self"] = 5; S.byClass["hunter"] = 1234;
+		for (int i = 0; i < Foes; i++) S.kills[foeDef(static_cast<Foe>(i)).id] = 12345; S.deaths["Your Former Self"] = 5; S.byClass["hunter"] = 1234;
 		S.log.assign(20, "hunter door 2 seed 1 loop 3 floor 15 klokke 59:59 kills 1234 damage 1 souls 9 Your Former Self"); S.log.push_back("warrior door 1 seed 1 loop 1 floor 5 klokke 17:51 kills 65 damage 9 souls 9 victory");
 		q.g.resize(z[0], z[1]); if (large && !q.g.roomForLarge) continue;
 		q.g.startRun(1); for (int i = 0; i < 64; i++) q.g.save.learn(q.g.save.cls, i); q.wait(.3); std::string bad;
-		for (int m = 0; m < 6; m++) for (int k = 0; k < (m == 1 ? 64 : m == 2 ? 86 : Pages[m]); k++)
+		for (int m = 0; m < 6; m++) for (int k = 0; k < (m == 1 ? 64 : m == 2 ? Leafs * 2 : Pages[m]); k++)
 		{
-			q.g.openWindow(All[m]); if (m == 1) q.g.node = k; else if (m == 2) { const int e = k % 43; if (k == 43) fillJournal(S); q.g.page[2] = e < 22 ? 0 : e < 37 ? 1 : 2; q.g.leaf = {e % 11, (e + 8) % 15, (e + 5) % 6}; q.g.reading = e > 10 && e < 22; } else q.g.page[static_cast<size_t>(m)] = k;
+			q.g.openWindow(All[m]); if (m == 1) q.g.node = k; else if (m == 2) { const int e = k % Leafs, foes_ = Leaves * 2; if (k == Leafs) fillJournal(S); q.g.page[2] = e < foes_ ? 0 : e < foes_ + 15 ? 1 : 2; q.g.leaf = {e % Leaves, std::max(0, e - foes_) % 15, std::max(0, e - foes_ - 15) % Places}; q.g.reading = e >= Leaves && e < foes_; } else q.g.page[static_cast<size_t>(m)] = k;
 			q.g.padUsed = k % 2; q.wait(.05); std::vector<std::array<int, 4>> t; q.g.U.notes = &t; q.g.tick(1 / 60., Input()); q.g.U.notes = nullptr;
 			const auto& P = q.g.pane; const int tree = P.X + P.W - (P.small ? 178 : 232) - 10; const std::string at_ = " " + std::to_string(m) + "/" + std::to_string(k);
 			// Inne i treet kan navn og priser ligge delvis utenfor utsnittet
@@ -802,7 +816,7 @@ static void lagring()
 
 		const DoorDef& D = doorDefs()[1]; const std::string boss = std::string(".boss.") + foeDef(D.boss).id;
 		auto fight = [&](double t) {
-			Run r; r.cls = Cls::Wizard; r.door = 1; r.loop = D.loop; r.plan = planDoor(D, 5); r.i = static_cast<int>(r.plan.size()) - 1; r.time = 10; q.g.begin(r);
+			Run r; r.cls = Cls::Wizard; r.door = 1; r.loop = D.loop; for (u32 seed = 5; r.plan.empty() || r.plan.back().boss != D.boss; seed++) r.plan = planDoor(D, seed); r.i = static_cast<int>(r.plan.size()) - 1; r.time = 10; q.g.begin(r);
 			q.g.p.inv = 1e9; Actor* b = q.g.boss(); b->st = St::Chase; b->hp = 1; q.g.foe(*b, 1 / 60.); q.g.run.time = 10 + t; q.g.hitFoe(*b, q.g.p, 9, 1, 0, 0);
 			for (int i = 0; i < 900 && q.g.mode == Mode::Play; i++) q.g.tick(1 / 60., Input());
 		};
