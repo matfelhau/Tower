@@ -517,7 +517,7 @@ void Game::records()
 		U.rect(x, Y + (s ? 36 : 56), w, 1, Rule_);
 		const std::pair<const char*, int> list[2][6] = {
 			{{"Damage dealt", n("damage")}, {"Sword swings", n("swings")}, {"Arrows shot", n("arrows")}, {"Bolts cast", n("bolts")}, {"Abilities used", n("abilities")}, {"Hits taken", n("hits taken")}},
-			{{"Souls gathered", n("souls")}, {"Candles lit", n("candles")}, {"Things broken", n("broken")}, {"Dashes", n("dashes")}, {"Steps taken", n("steps")}, {"Best floor", S.best}}};
+			{{"Souls gathered", n("souls")}, {"Candles lit", n("candles")}, {"Things broken", n("broken")}, {"Dashes", n("dashes")}, {"Steps taken", n("steps")}, {"Best killing spree", n("best spree")}}};
 		const int y0 = Y + (s ? 46 : 70), row0 = y0 + (s ? 22 : 36), step = s ? 21 : 27;
 		for (int k = 0; k < 2; k++)
 		{
@@ -610,7 +610,7 @@ void Game::settings()
 		slider(ShakeBy, "Screen shake", save.shake);
 		toggle(Flashes, "Flashing effects", save.flash);
 	}
-	else if (c == 3) { toggle(FadeBar, "Fade the small bar in combat", save.fadeBar); toggle(Numbers, "Damage numbers", save.numbers); }
+	else if (c == 3) { toggle(FadeBar, "Fade the small bar in combat", save.fadeBar); toggle(Numbers, "Damage numbers", save.numbers); toggle(SpreeCount, "Killing spree counter", save.spree); }
 	else
 	{
 		const int kx = x + (s ? 110 : 190), px_ = x + (s ? 320 : 430), rh = s ? 24 : 27;
