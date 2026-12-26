@@ -12,7 +12,6 @@ namespace
 const u32 Track = hexColor("#3b2c36"), Picked = hexColor("#2a1d26"), Warm = hexColor("#2e1f22"), Hot = hexColor("#4a3022");
 constexpr double StepX = 100, StepY = 70;
 
-std::string percent(int n) { return "+" + std::to_string(n) + "%"; }
 /** 21450 blir 21 450. */
 std::string hours(double t) { const int m = static_cast<int>(t) / 60; return m < 60 ? std::to_string(m) + "m" : std::to_string(m / 60) + "h " + std::to_string(m % 60) + "m"; }
 
@@ -179,7 +178,7 @@ void Game::steer()
 			const double d = a + c * 1.2;
 			if (a > 4 && d < bd) { bd = d; best = &b; }
 		}
-		if (best) { pick = best->id; if (pick >= FirstSkill) node = pick - FirstSkill; else if (pick >= FirstLeaf) leaf[static_cast<size_t>(page[2])] = pick - FirstLeaf; audio.play(Sfx::Click); }
+		if (best) { pick = best->id; if (pick >= FirstSkill) node = pick - FirstSkill; else if (pick < 0) pickPiece(pick); else if (pick >= FirstLeaf) leaf[static_cast<size_t>(page[2])] = pick - FirstLeaf; audio.play(Sfx::Click); }
 		return;
 	}
 	if (in_.accept) press(pick);
@@ -227,57 +226,6 @@ void Game::window()
 	bool still = false;
 	for (const Button& b : buttons) still |= b.id == was;
 	if (!still) { pick = mode == Mode::Skills ? FirstSkill + node : first < buttons.size() ? buttons[first].id : 0; if (mode == Mode::Settings) for (const Button& b : buttons) if (b.value >= 0) { pick = b.id; break; } }
-}
-
-// ---------------------------------------------------------------- helten
-void Game::character()
-{
-	const ClassDef& C = classDef(save.cls);
-	const Talents& T = save.tree(save.cls);
-	const bool s = pane.small;
-	const int X = pane.X, Y = pane.Y, lw = s ? 214 : 300;
-	U.text(X, Y - (s ? 0 : 4), C.name, Bright, s ? 1 : 2, true, !s);
-	const int mid = X + lw / 2, feet = Y + pane.H - (s ? 62 : 70), k = 2;
-	for (int b = -9; b <= 9; b++) { const int w = rnd(66 * std::sqrt(1 - b * b / 90.)); U.rect(mid - w, feet - 4 + b, w * 2, 1, hexColor("#251a28")); }
-	const Sheet& P = assets.sheets.at("portrett");
-	const int fi = static_cast<int>(save.cls) * 6 + fl(uiT * 5) % 6; const Frame& f = P.f[static_cast<size_t>(fi)];
-	const int k2 = f.h * k <= pane.H - (s ? 60 : 80) ? k : 1;
-	figure(P, fi, mid, feet, k2, false);
-	const int n = [&] { int q = 0; for (int i = 0; i < TalentCount; i++) q += T.has(i); return q; }();
-	const int max = behind == Mode::Menu ? C.hp + T.stat(Stat::Hearts) : p.max, hp = behind == Mode::Menu ? max : p.hp;
-	pic("mv", X, Y + pane.H - 40); U.text(X + 28, Y + pane.H - 33, std::to_string(hp) + "/" + std::to_string(max), Bright, 1, true);
-	pic("mw", X + 84, Y + pane.H - 40); U.text(X + 112, Y + pane.H - 33, std::to_string(C.dmg), Bright, 1, true);
-	pic("soul", X + 148, Y + pane.H - 35); U.text(X + 166, Y + pane.H - 33, std::to_string(save.souls + (behind == Mode::Menu ? 0 : run.souls)), Teal, 1, true);
-	U.rect(X + lw + 10, Y, 1, pane.H, Rule_);
-
-	const int rx = X + lw + 26, rw = X + pane.W - rx;
-	int y = Y;
-	U.text(rx, y, "Abilities", s ? Bright : Bright, s ? 1 : 2, true); y += s ? 20 : 34;
-	for (int i = 0; i < SlotCount; i++)
-	{
-		const int id = T.slots[static_cast<size_t>(i)], c = s ? 34 : 40;
-		box(rx, y, c, c, id < 0 ? Rule_ : Edge, hexColor("#1a121c"));
-		const std::string key = padUsed ? CastPad[i] : CastKeys[i];
-		if (id < 0) { U.text(rx + c + 12, y + (c - 10) / 2, key + ": learn an ability from the talents.", Faint, 1, true); y += c + (s ? 6 : 12); continue; }
-		const Ability a = static_cast<Ability>(id); const TalentDef& d = talentDefs(save.cls)[static_cast<size_t>(talentIndex(save.cls, abilityDef(a).talent))];
-		pic(d.id, rx + (c - 24) / 2, y + (c - 24) / 2);
-		U.text(rx + c + 12, y + (s ? 4 : 5), d.name, Gold, 1, true);
-		right(rx + rw, y + (s ? 4 : 5), key, Gold);
-		U.text(rx + c + 12, y + (s ? 20 : 23), "Ready again after " + std::to_string(rnd(coolOf(p, a))) + " seconds", Dim, 1, true);
-		y += c + (s ? 6 : 12);
-	}
-	y += s ? 4 : 8;
-	U.rect(rx, y, rw, 1, Rule_); y += s ? 10 : 16;
-	const std::pair<const char*, std::string> rows[] = {
-		{"Talents learned", std::to_string(n) + "/" + std::to_string(TalentCount)}, {"Attack speed", percent(T.stat(Stat::Haste))}, {"Movement speed", percent(T.stat(Stat::Speed))},
-		{"Double damage", std::to_string(T.stat(Stat::Crit)) + "%"}, {"Hits ignored", std::to_string(T.stat(Stat::Armor)) + "%"}, {"Extra ability damage", "+" + std::to_string(T.stat(Stat::AbilityDmg))}};
-	const int step = s ? 22 : 26, cols = s ? 1 : 1;
-	for (int i = 0; i < 6 * cols; i++)
-	{
-		if (i % 2 == 0) U.rect(rx - 6, y - 6, rw + 12, step, Row);
-		U.text(rx, y, rows[i].first, Text, 1, true); right(rx + rw, y, rows[i].second, Bright); y += step;
-		if (y + 10 > Y + pane.H) break;
-	}
 }
 
 // ---------------------------------------------------------------- talentene

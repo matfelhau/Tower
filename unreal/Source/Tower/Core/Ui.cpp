@@ -10,6 +10,7 @@ using namespace ink;
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
+		{"0.1.3", {"The Choirmaster: every blow lands on the beat. Silence the singers first.", "The Drowned Queen: the water rises. Find stones to stand on, or freeze it.", "Three bosses now share the top of the two hardest towers."}},
 		{"0.1.2", {"The Horde: clear a locked room fast, and win a better chest.", "Killing Spree: keep killing without a pause to grow faster and earn more souls.", "The Journal holds every enemy, Echo and place you have met.", "Fire, magic and blasts now light up the room around them."}},
 		{"0.1.1", {"The Endless Stair: a tower without a top, behind a door of its own in the Hearth.", "Nine Echoes make you stronger. Three of a kind wake something greater.", "The Bargain: take a curse, and gain two Echoes for it.", "The higher you climb, the more the dead have learned."}},
 		{"0.1.0", {"Nine abilities, three for each hero, on Q, R and F.", "Every hero has a talent tree of their own, with sixty-four talents.", "Souls spent in the old tree are yours to spend again.", "A new window for hero, talents, bestiary, map, records and settings.", "A cleaner screen in the tower, with a map of the rooms around you.", "New settings: full screen, large text, screen shake, flashes and damage numbers."}},
@@ -37,6 +38,7 @@ std::string Save::write() const
 		for (int i = 0; i < TalentCount; i++) if (T.has(i)) o << "talent=" << T.price(i) << " " << who << " " << talentDefs(static_cast<Cls>(c))[static_cast<size_t>(i)].id << "\n";
 		for (int i = 0; i < SlotCount; i++) if (T.slots[static_cast<size_t>(i)] >= 0) o << "slot=" << i << " " << who << " " << abilityDef(static_cast<Ability>(T.slots[static_cast<size_t>(i)])).talent << "\n";
 	}
+	o << gear.write();
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
 	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
 	if (hasGhost) o << "ghost=" << ghostDepth << " " << static_cast<int>(ghostCls) << "\n";
@@ -54,7 +56,7 @@ void Save::read(const std::string& s)
 {
 	std::istringstream in(s);
 	version = 0;
-	std::set<std::string> old; int back = 0;
+	std::set<std::string> old; int back = 0; std::vector<std::pair<int, std::string>> worn;
 	for (std::string l; std::getline(in, l);)
 	{
 		if (!l.empty() && l.back() == '\r') l.pop_back();
@@ -108,6 +110,8 @@ void Save::read(const std::string& s)
 			}
 			if (!known) foreign.push_back(l);
 		}
+		else if (k == "wear") worn.push_back({n, l}); // først når alt gear er lest
+		else if (k == "gear" || k == "nextgear") { if (!gear.read(k, n, rest)) foreign.push_back(l); }
 		else if (k == "ghost") { hasGhost = true; ghostDepth = clampi(n, 0, 9999); ghostCls = static_cast<Cls>(rest == "1" ? 1 : rest == "2" ? 2 : 0); }
 		else if (k == "ghostdoor") ghostDoor = n;
 		else if (k == "cleared") { if (!done(rest)) cleared.push_back(rest); }
@@ -123,6 +127,8 @@ void Save::read(const std::string& s)
 		else foreign.push_back(l);
 	}
 	souls = bounded(static_cast<long long>(souls) + back);
+	gear.finish();
+	for (const auto& q : worn) { std::istringstream w(q.second.substr(5)); int id; std::string rest; w >> id; std::getline(w >> std::ws, rest); if (!gear.read("wear", q.first, rest)) foreign.push_back(q.second); }
 	// Lagringer fra før dørene fantes: en seier teller som at tårnet er klart
 	if (stats.wins > 0 && cleared.empty()) cleared = {"steps", "bell"};
 }
@@ -146,6 +152,7 @@ void Game::record(bool w)
 {
 	Stats& s = save.stats;
 	bank();
+	save.gear.settle(counts() && (w || run.endless), run.wore); // i tårnet uten topp mister man ikke gear
 	if (!counts()) { saveDirty = true; return; }
 	keep();
 	s.runs++; s.wins += w;
@@ -210,6 +217,7 @@ void Game::layout()
 void Game::press(int id)
 {
 	auto go = [&](Mode m) { mode = m; focus = 0; };
+	if (id < 0) { gearPress(id); return; }
 	if (id >= FirstSkill) { if (mayLearn()) learn(id - FirstSkill); else audio.play(Sfx::Locked, .7); return; }
 	if (id >= FirstEcho) { gain(offers[static_cast<size_t>(id - FirstEcho)]); mode = Mode::Play; buttons.clear(); climb(); return; }
 	audio.play(Sfx::Click);
@@ -247,7 +255,7 @@ void Game::press(int id)
 	case Resume: pause(false); break;
 	case ToMenu:
 		// En runde som forlates, teller ikke som runde, men det som er gjort, blir med i statistikken
-		if (mode == Mode::Pause && !run.lab) { bank(); keep(); saveDirty = true; }
+		if (mode == Mode::Pause && !run.lab) { bank(); keep(); save.gear.settle(counts(), run.wore); saveDirty = true; }
 		if (F.spec.hub) showMenu(); else enterHub();
 		break;
 	case Again: again(); break;
@@ -365,6 +373,7 @@ void Game::hud()
 	U.rect(M, y + 25, w, 4, hexColor("#33262e"));
 	U.rect(M, y + 25, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
 	abilities();
+	dropSigns();
 	hordeSign(); spreeSign();
 	int sy = M, taken_ = 0; // hvor langt inn teksten øverst til venstre går
 	if (run.endless)
@@ -516,6 +525,7 @@ void Game::ui(double dt)
 		center(cx, cy - 96, won ? (F.spec.boss == Foe::Klokkeren ? "The bell is silent" : F.spec.boss == Foe::Kormester ? "The choir is silent" : F.spec.boss == Foe::Dronning ? "The water is still" : "The way is open") : "You died", Bright, 4, true);
 		center(cx, cy - 38, won ? (opened.empty() ? "For a moment you see the morning." : "A new door has opened: " + opened) : "Slain by " + cause + " on floor " + std::to_string(run.i + 1), Text);
 		center(cx, cy - 16, std::to_string(total(run.kills)) + " slain in " + mmss(run.time) + (run.souls ? ",  " + std::to_string(run.souls) + " souls gathered" : ""), run.souls ? Teal : Dim);
+		if (run.found) center(cx, cy + 6, std::to_string(run.found) + (run.found == 1 ? " piece" : " pieces") + " of gear " + (won ? "brought home" : "lost in the tower"), won ? Gold : Dim);
 	}
 	if (mode == Mode::Ask) ask();
 	else if (mode == Mode::Echoes) echoScreen();
