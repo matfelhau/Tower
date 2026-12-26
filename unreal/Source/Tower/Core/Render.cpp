@@ -960,6 +960,7 @@ void Renderer::portrait(int cls, int i, int X, int Y, double t)
 // ---------------------------------------------------------------- flater og skrift
 void Canvas::rect(int x, int y, int w, int h, u32 c)
 {
+	if (drawn) drawn->push_back({x, y, w, h, ""});
 	for (int b = std::max(box[1], y); b < std::min(box[3], y + h); b++)
 		for (int a = std::max(box[0], x); a < std::min(box[2], x + w); a++) px[static_cast<size_t>(b * W + a)] = c;
 }
@@ -1000,7 +1001,8 @@ int Canvas::textWidth(const std::string& s, int scale) const
 /** Store bokstaver er 10 piksler høye og begynner i y. Linjehøyden er 14. Begge ganges med scale. */
 void Canvas::text(int x, int y, const std::string& s, u32 c, int scale, bool outline, bool title)
 {
-	if (words) words->push_back(s);
+	if (drawn) drawn->push_back({x, y, textWidth(s, scale), 10 * scale, s});
+	std::vector<Drawn>* const told = drawn; drawn = nullptr; // bokstavene er flater, men de teller ikke
 	if (notes)
 	{
 		const int l = std::max(x, box[0]), t = std::max(y, box[1]), r = std::min(x + textWidth(s, scale), box[2]), b = std::min(y + 10 * scale, box[3]);
@@ -1026,6 +1028,7 @@ void Canvas::text(int x, int y, const std::string& s, u32 c, int scale, bool out
 			X += g.adv * scale;
 		}
 	}
+	drawn = told;
 }
 
 std::vector<std::string> Canvas::wrap(const std::string& s, int width) const

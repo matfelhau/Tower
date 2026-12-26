@@ -327,9 +327,10 @@ private:
 /** Laget med tekst og knapper. Det har finere piksler enn spillet, så skriften blir lett å lese. Alfa 0 er gjennomsiktig. */
 struct Canvas
 {
+	/** En tekst eller en flate. Flater har ingen tekst. */ struct Drawn { int x, y, w, h; std::string s; };
 	const Assets* A = nullptr; int W = 0, H = 0; std::vector<u32> px;
 	/** Alt som tegnes, holder seg innenfor dette: venstre, topp, høyre og bunn. */ std::array<int, 4> box{};
-	/** Testene fyller denne med plassen til hver tekst, for å se om noe går over i noe annet. */ std::vector<std::array<int, 4>>* notes = nullptr; /** Og denne med ordene. */ std::vector<std::string>* words = nullptr;
+	/** Testene fyller denne med plassen til hver tekst, for å se om noe går over i noe annet. */ std::vector<std::array<int, 4>>* notes = nullptr; /** Og denne med alle tekster og flater, i rekkefølgen de tegnes. */ std::vector<Drawn>* drawn = nullptr;
 	void size(int w, int h) { W = w; H = h; px.assign(static_cast<size_t>(w * h), 0); clip(); }
 	void clip() { box = {0, 0, W, H}; }
 	void clip(int x, int y, int w, int h) { box = {std::max(0, x), std::max(0, y), std::min(W, x + w), std::min(H, y + h)}; }

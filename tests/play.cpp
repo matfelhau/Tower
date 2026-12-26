@@ -439,27 +439,29 @@ static void fillJournal(Stats& S)
 /** Oppslagsverket: ingenting røpes, og alt kan leses med mus, taster og kontroller. */
 static void journal()
 {
-	auto shows = [](Play& q, const std::string& word) { q.wait(.05); std::vector<std::string> t; q.g.U.words = &t; q.g.tick(1 / 60., Input()); q.g.U.words = nullptr; for (const std::string& l : t) if (l.find(word) != std::string::npos) return true; return false; };
+	// Alt som står på siden, og navnene på knappene
+	auto read = [](Play& q) { q.g.tick(1 / 60., Input()); std::vector<Canvas::Drawn> t; q.g.U.drawn = &t; q.g.tick(1 / 60., Input()); q.g.U.drawn = nullptr; std::string s; for (const Canvas::Drawn& d : t) if (!d.s.empty()) s += d.s + "|"; for (const Button& b : q.g.buttons) s += b.label + "|"; return s; };
+	auto shows = [&](Play& q, const std::string& word) { return read(q).find(word) != std::string::npos; };
 	auto find = [](Play& q, int id) { for (const Button& b : q.g.buttons) if (b.id == id) return b; return Button{0, 0, 0, 0, 0, "", 1}; };
 	auto click = [&](Play& q, int id) { const Button b = find(q, id); if (!b.id) return false; Input in; in.hasMouse = in.mouseMoved = in.click = in.attackByMouse = true; in.mouseX = (b.x + b.w / 2.) * q.g.uiScale() / (q.g.viewW * q.g.scale()); in.mouseY = (b.y + b.h / 2.) * q.g.uiScale() / (q.g.viewH * q.g.scale()); q.g.tick(1 / 60., in); q.g.tick(1 / 60., Input()); return true; };
 	for (const auto& z : Screens)
 	{
 		Play q; q.g.save = Save(); q.g.resize(z[0], z[1]); q.g.enterHub(); q.wait(.2); q.key("J"); std::string told;
-		auto look = [&](const std::string& name) { if (shows(q, name)) told += " " + name; for (const Button& b : q.g.buttons) if (b.label.find(name) != std::string::npos) told += " (" + name + ")"; };
+		std::vector<std::string> names;
+		for (int i = 0; i < 12; i++) names.push_back(foeDef(static_cast<Foe>(i)).name);
+		for (int i = 0; i < EchoCount; i++) names.push_back(echoDef(static_cast<Echo>(i)).name);
+		for (int i = 0; i < FamilyCount; i++) names.push_back(familyDef(static_cast<Family>(i)).hel);
+		for (int i = 0; i < CurseCount; i++) names.push_back(curseDef(static_cast<Curse>(i)).name);
+		for (int i = 0; i < 6; i++) names.push_back(themeDef(static_cast<Theme>(i)).name);
 		for (int p = 0; p < 3; p++) for (int k = 0; k < 15; k++)
 		{
-			q.g.page[2] = p; q.g.leaf[static_cast<size_t>(p)] = k; q.g.reading = true;
-			for (int i = 0; i < 12; i++) look(foeDef(static_cast<Foe>(i)).name);
-			for (int i = 0; i < EchoCount; i++) look(echoDef(static_cast<Echo>(i)).name);
-			for (int i = 0; i < FamilyCount; i++) look(familyDef(static_cast<Family>(i)).hel);
-			for (int i = 0; i < CurseCount; i++) look(curseDef(static_cast<Curse>(i)).name);
-			for (int i = 0; i < 6; i++) look(themeDef(static_cast<Theme>(i)).name);
-			if (told.size() > 200) break;
+			q.g.page[2] = p; q.g.leaf[static_cast<size_t>(p)] = k; q.g.reading = true; const std::string all = read(q);
+			for (const std::string& n : names) if (all.find(n) != std::string::npos) told += " " + n;
 		}
 		expect(told.empty(), std::to_string(z[0]) + "x" + std::to_string(z[1]) + ": et tomt oppslagsverk røper ingen navn" + told.substr(0, 200));
 	}
 	{
-		Play q; q.g.save = Save(); Stats& S = q.g.save.stats; S.kills["skjelett"] = 812; S.count["first.foe.klokkeren"] = 20813; S.deaths["Ghoul"] = 3; q.g.enterHub(); q.wait(.2); q.key("J");
+		Play q; q.g.save = Save(); Stats& S = q.g.save.stats; S.kills["skjelett"] = 812; S.count["first.foe.klokkeren"] = 20813; S.deaths["Ghoul"] = 3; q.g.resize(1920, 1080); q.g.enterHub(); q.wait(.2); q.key("J");
 		expect(shows(q, "812") && shows(q, "Skeleton"), "en fiende fra en eldre lagring er møtt"); q.g.leaf[0] = 10; expect(shows(q, "The Bell Ringer") && shows(q, "1 of 2 met") && shows(q, "2 of 9 met"), "en sjef er møtt også før den er slått");
 		q.g.leaf[0] = 0; q.wait(.05); expect(click(q, 36) && q.g.reading && shows(q, "How to fight it"), "musen åpner siden");
 		click(q, 39); const int second = q.g.leaf[0]; click(q, 39); const int third = q.g.leaf[0]; click(q, 39); expect(second == 2 && third == 10 && q.g.leaf[0] == 0, "Next blar bare til dem man har møtt"); click(q, 38); expect(q.g.leaf[0] == 10 && shows(q, "Fastest victory"), "Previous blar tilbake, og sjefen har egen rekord");
@@ -1314,6 +1316,23 @@ static void stair()
 		expect(q.g.mode == Mode::End && q.g.save.stats.count["top.door.stair"] == 7 && !q.g.save.stats.best && q.g.save.stats.runs == 1, "slutten: rekorden for tårnet er 7, og Best floor er urørt");
 		Save s; s.read(q.g.save.write()); expect(s.stats.count["top.door.stair"] == 7 && s.ghostDoor == door && s.ghostDepth == 6, "og den er der etter lagring");
 		q.key("Enter"); expect(q.g.mode == Mode::Play && q.g.run.endless && q.g.run.i == 0 && q.g.run.best == 7 && std::all_of(q.g.run.echo.begin(), q.g.run.echo.end(), [](int n) { return !n; }), "Climb again starter nederst, uten Echoes og med rekorden");
+	}
+	{
+		// Rekorden og livslinjen til sjefen, og overskriftene i handelen, har hver sin plass (sak 168)
+		std::string bad;
+		for (const auto& z : Screens) for (const bool large : {false, true})
+		{
+			Play q; q.g.save = Save(); q.g.save.large = large; q.g.resize(z[0], z[1]); if (large && !q.g.roomForLarge) continue;
+			climb(q, 124); q.g.run.best = 125; q.g.arriveT = 2;
+			auto alone = [&](const std::string& word)
+			{
+				std::vector<Canvas::Drawn> l; q.g.U.drawn = &l; q.g.tick(1 / 60., Input()); q.g.U.drawn = nullptr; bool found = false;
+				for (const Canvas::Drawn& a : l) if (a.s == word) { found = true; for (const Canvas::Drawn& b : l) if (&a != &b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) { bad += " " + word + " " + std::to_string(z[0]) + (large ? "L" : "") + " over " + (b.s.empty() ? std::to_string(b.x - a.x) + "," + std::to_string(b.y - a.y) + " " + std::to_string(b.w) + "x" + std::to_string(b.h) : b.s); break; } }
+				if (!found) bad += " mangler " + word + " " + std::to_string(z[0]);
+			};
+			alone("Best 125"); q.g.offer(Gift::Bargain); q.wait(.5); alone("You suffer"); alone("You gain");
+		}
+		expect(bad.empty(), "ingenting ligger over rekorden eller overskriftene i handelen" + bad.substr(0, 400));
 	}
 	for (const auto& s : {std::pair<int, int>{1280, 720}, {1280, 800}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {800, 600}})
 	{
