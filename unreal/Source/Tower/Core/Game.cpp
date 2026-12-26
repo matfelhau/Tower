@@ -524,6 +524,8 @@ void Game::foe(Actor& f, double dt)
 		f.dir += wrapAngle(face - f.dir) * (1 - std::exp(-dt * 9));
 		double gx = dx / d, gz = dz / d, go = 1;
 		f.clear = true;
+		// De som flyr, kan komme gjennom vegger, men angriper først når det er fri bane
+		if (D.fly) for (double s = 0; s < d && f.clear; s += .4) f.clear = stand(f.x + dx / d * s, f.z + dz / d * s, .2);
 		if (!D.fly && d > 1.8)
 		{
 			for (double s = .5; s < d && f.clear; s += .5) f.clear = stand(f.x + dx / d * s, f.z + dz / d * s, .2);
@@ -533,7 +535,7 @@ void Game::foe(Actor& f, double dt)
 			if (!f.clear && bi >= 0) { const double l = std::max(hyp(bi - f.x, bj - f.z), 1e-6); gx = (bi - f.x) / l; gz = (bj - f.z) / l; }
 		}
 		if (f.ai == Move::Skudd || f.ai == Move::Krans) { if (d < 3.2 && f.clear) go = -.8; else if (d < f.reach && f.clear) go = 0; }
-		else if (d < f.reach * .72) go = 0;
+		else if (d < f.reach * .72 && f.clear) go = 0;
 		if (go != 0)
 		{
 			double sx = gx * go, sz = gz * go;

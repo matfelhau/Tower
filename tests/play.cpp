@@ -203,7 +203,7 @@ static void fiender()
 			}
 			if (lost) out += " " + name(t) + " (" + std::to_string(lost / 48) + " % av tiden)";
 		}
-		kjent(21, out.empty(), "ingen fiender havner utenfor gulvet" + (out.empty() ? "" : ":" + out));
+		expect(out.empty(), "ingen fiender havner utenfor gulvet" + (out.empty() ? "" : ":" + out));
 	}
 	{
 		Play q; q.room(); Actor& f = q.foe(Foe::Gast, 4); f.elite = true; q.g.p.inv = 1e9;
@@ -366,7 +366,7 @@ static void kontroll()
 		auto at_ = [&](int cell) { for (const int m : {cell + 1, cell + GridN, cell - 1, cell - GridN}) if (n.g.F.cells[static_cast<size_t>(m)].isFree()) { n.walk(m); return; } };
 		at_(n.g.F.altar); n.key(k);
 		const bool e = std::string(k) == "Enter"; // Enter åpner og velger i samme trykk
-		auto check = [&](bool ok, const std::string& what) { if (e) kjent(19, ok, what); else expect(ok, what); };
+		auto check = [&](bool ok, const std::string& what) { expect(ok, what); };
 		check(n.g.mode == Mode::Skills && n.g.save.skills.empty(), std::string(k) + " åpner alteret uten å kjøpe noe");
 		n.g.mode = Mode::Play; n.wait(.1);
 		at_(n.g.F.stone); n.key(k);
@@ -395,10 +395,10 @@ static void skjerm()
 			for (size_t i = 0; i < q.g.buttons.size(); i++) for (size_t k = 0; k < i; k++) { const Button &a = q.g.buttons[i], &b = q.g.buttons[k]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) off += std::string(" ") + where + ": overlapp"; }
 		};
 		q.g.showMenu(); fits("meny");
-		for (const auto& m : {std::pair<Mode, const char*>{Mode::Settings, "innstillinger"}, {Mode::Records, "rekorder"}, {Mode::Skills, "ferdigheter"}, {Mode::Pause, "pause"}, {Mode::End, "slutt"}}) { q.g.mode = m.first; fits(m.second); }
+		for (const auto& m : {std::pair<Mode, const char*>{Mode::Settings, "innstillinger"}, {Mode::Records, "rekorder"}, {Mode::News, "nytt"}, {Mode::Skills, "ferdigheter"}, {Mode::Pause, "pause"}, {Mode::End, "slutt"}}) { q.g.mode = m.first; fits(m.second); }
 		expect(covers && off.empty(), size + ": bildet dekker skjermen, og alle knappene er synlige" + off);
 		q.g.showMenu(); q.wait(.1); q.g.layout();
-		const Button b = q.g.buttons[2];
+		Button b; for (const Button& e : q.g.buttons) if (e.label == "Settings") b = e;
 		Input in; in.hasMouse = in.mouseMoved = in.click = in.attackByMouse = true; in.mouseX = (b.x + b.w / 2.) * q.g.uiScale() / s[0]; in.mouseY = (b.y + b.h / 2.) * q.g.uiScale() / s[1];
 		q.g.tick(1 / 60., in); expect(q.g.mode == Mode::Settings, size + ": musen treffer knappen den peker på");
 	}
@@ -431,8 +431,8 @@ static void lagring()
 	expect(!bad, "en ødelagt lagring gir aldri et ødelagt spill");
 	{
 		// Fremgangen skal overleve at vinduet lukkes midt i en runde
-		Play q; q.g.save = Save(); q.g.startRun(1); q.wait(.3); q.g.run.souls = 40;
-		Save s; s.read(q.g.save.write()); kjent(20, s.souls == 40, "sjelene fra runden er i lagringen hvis spillet lukkes midt i runden");
+		Play q; q.g.save = Save(); q.g.startRun(1); q.wait(.3); q.g.run.souls = 40; q.wait(.1);
+		Save s; s.read(q.g.save.write()); expect(s.souls == 40, "sjelene fra runden er i lagringen hvis spillet lukkes midt i runden");
 	}
 	{
 		Play q; q.g.save = Save(); q.g.startRun(1); q.wait(.3); q.g.run.souls = 40; q.key("Escape"); q.key("Up"); q.key("Enter");
