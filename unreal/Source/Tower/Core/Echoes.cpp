@@ -95,8 +95,7 @@ void Game::echoKill(Actor& f, Player& h)
 	}
 	if (run.hel(Family::Bone) && nth(run.raised, 4))
 	{
-		if (thralls.size() >= MaxThralls) thralls.erase(thralls.begin());
-		thralls.push_back({f.x, f.z, h.dir, ThrallTime});
+		risen.push_back({f.x, f.z, h.dir, ThrallTime}); // de døde kan selv gi en ny, så den får plass først når alle har slått
 		burst(f.x, f.y + .3, f.z, hexColor("#6af0d0"), 18, 3);
 		audio.play(Sfx::Rise, near(f.x, f.z) * .6);
 	}
@@ -229,6 +228,8 @@ void Game::echoes(double dt)
 		}
 	}
 	thralls.erase(std::remove_if(thralls.begin(), thralls.end(), [](const Thrall& s) { return s.left <= 0; }), thralls.end());
+	thralls.insert(thralls.end(), risen.begin(), risen.end()); risen.clear();
+	if (thralls.size() > MaxThralls) thralls.erase(thralls.begin(), thralls.end() - static_cast<std::ptrdiff_t>(MaxThralls));
 }
 
 // ---------------------------------------------------------------- bildet
