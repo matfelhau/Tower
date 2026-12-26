@@ -433,6 +433,8 @@ static void lagring()
 		// Hver linje i What's New får plass på den smaleste skjermen
 		Play q; std::string wide; q.g.resize(1280, 720); for (const Release& r : releases()) for (const char* l : r.news) if (q.g.U.W / 14 + q.g.U.textWidth(std::string("- ") + l, 1) > q.g.U.W - 20) wide += std::string(" ") + l;
 		expect(wide.empty(), "What's New får plass" + wide);
+		int y = 720 / q.g.uiScale() / 2 - 104; for (int i = 0; i < 2; i++) y += 34 + static_cast<int>(releases()[static_cast<size_t>(i)].news.size()) * 14;
+		expect(y - 10 <= 720 / q.g.uiScale() - 48, "både denne og forrige utgave vises i What's New");
 	}
 	{
 		// Gåing er stille. Et slag i luften høres, så testen vet at lyden er på
