@@ -143,7 +143,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	clearEchoes();
 	for (Player& h : party) h.rainT = h.shieldT = h.shield = 0; // evner blir igjen i etasjen de ble brukt
 	while (heroes > 1 && party[static_cast<size_t>(heroes - 1)].guest) party[static_cast<size_t>(--heroes)] = Player(); // fangene går sin egen vei
-	F = spec.hub ? buildHub() : buildFloor(spec);
+	F = spec.hub ? buildHub(static_cast<int>(save.gear.items.size()), std::any_of(save.gear.items.begin(), save.gear.items.end(), [](const Item& q) { return q.rarity == Rarity::Legendary; })) : buildFloor(spec);
 	Rng r(spec.seed);
 	got = 0; open = false; ft = 0; tideN = 0; win = 0; laterT = 0;
 	if (realRun) saveDirty = true; // sjelene fra etasjen før er trygge selv om spillet stopper
@@ -1630,8 +1630,9 @@ void Game::draw(double dt)
 		for (const Candle& l : candles)
 		{
 			if (l.on) continue;
+			// Hel ring først når helten står i den, så den ikke ligner forvarselet på et slag
 			const double r = 1.25 + .05 * std::sin(t * 4);
-			R.ground(l.x, l.z, l.h, 1.35, [&](double a, double b, int X, int Y) { const double d = hyp(a, b); return d < r && d > r - .07 ? Ink{Fire1, 2} : Ink{Fire1, l.v > 0 && d < 1.25 * l.v && ((X + Y) & 1) ? 1 : 0}; });
+			R.ground(l.x, l.z, l.h, 1.35, [&](double a, double b, int X, int Y) { const double d = hyp(a, b); return d < r && d > r - .07 && (l.v > 0 || std::sin(std::atan2(a, b) * 8) > .35) ? Ink{l.v > 0 ? Fire1 : Fire2, 2} : Ink{Fire1, l.v > 0 && d < 1.25 * l.v && ((X + Y) & 1) ? 1 : 0}; });
 		}
 		for (const Ring& r : rings)
 			if (r.r > .3 && r.part < 0) R.ground(r.x, r.z, 0, r.r + .1, [&](double a, double b, int, int) { const double d = hyp(a, b) - r.r; return d > .1 || d < -.42 ? Ink{} : d > -.04 ? Ink{Fire0, 2} : d > -.18 ? Ink{Fire1, 2} : Ink{Fire2, 1}; });

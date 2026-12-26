@@ -282,7 +282,7 @@ void Renderer::tile(const Cell& c)
 		if (X < c0 || X >= c1 || Y < r0 || Y >= r1) continue;
 		const size_t q = static_cast<size_t>((Looks[themeI].skin * Tile + (j % 8) * 24 + d.v) * tex->W + (i % 8) * 24 + d.u);
 		const double x = i - .5 + d.a, z = j - .5 + d.b, e = dither(X, Y) * .2;
-		put(X, Y, depth(x, c.h, z), tex->r[q], tex->g[q], x, c.h, z, 0, 1, 0, (wa && d.a + e < .28) || (wb && d.b + e < .28) ? .7 : 1, 0);
+		put(X, Y, depth(x, c.h, z), c.room == 3 && F->spec.hub && tex->r[q] == 44 ? 1 : tex->r[q], tex->g[q], x, c.h, z, 0, 1, 0, (wa && d.a + e < .28) || (wb && d.b + e < .28) ? .7 : 1, 0);
 	}
 	const Cell *a = F->cell(at(i + 1, j)), *b = F->cell(at(i, j + 1));
 	if (!a || a->h < c.h) faceX(i + .5, j - .5, j + .5, a ? a->h : -2.4, c.h);
@@ -434,11 +434,22 @@ void Renderer::build(Floor& floor)
 	int n = 0;
 	// Veggen rundt en dør: 1 er selve døren og ruten ved siden av, 2 får en fakkel
 	auto byDoor = [&](const Wall& w) { int o = 0; for (const Doorway& q : floor.doors) { const int e = q.fx ? std::abs(w.j - q.j) : std::abs(w.i - q.i); if ((q.fx ? w.i == q.i : w.j == q.j) && e < 3) o = e == 2 ? 2 : 1; } return o; };
+	// Bak hyller og våpen er veggen hel, uten nisjer og fakler
+	auto shelf = [&](const Wall& w)
+	{
+		for (const Fixture& q : floor.fixtures)
+		{
+			const std::string f = q.prop; const Cell& e = floor.cells[static_cast<size_t>(q.cell)];
+			if ((f.compare(0, 5, "hvelv") == 0 || f.compare(0, 6, "vaapen") == 0) && (f.back() == 'X' ? w.fx && e.i == w.i + 1 && std::abs(e.j - w.j) < 2 : w.fz && e.j == w.j + 1 && std::abs(e.i - w.i) < 2)) return true;
+		}
+		return false;
+	};
 	for (Wall& w : floor.walls)
 	{
 		w.h = H[fl(r.next() * 4)] / KY;
 		w.dc = -1;
 		if (w.fx == w.fz) continue;
+		if (floor.spec.hub && shelf(w)) { w.h = WallH / KY; continue; }
 		n++;
 		const double px_ = w.fx ? w.i + .5 : w.i, pz = w.fz ? w.j + .5 : w.j;
 		const int beside = byDoor(w);
@@ -467,7 +478,9 @@ void Renderer::build(Floor& floor)
 		addProp(id + "_d" + std::to_string((k == Theme::Kapell || k == Theme::Koret || k == Theme::Druknet || k == Theme::Hoffet) && kind == 2 ? 0 : kind), e.i + q.x, e.h, e.j + q.z, q.cell);
 	}
 	for (const Doorway& q : floor.doors) addProp(q.stair ? "porS" : q.fx ? "porX" : "porZ", q.x(), 0, q.z(), -1);
-	for (const Fixture& q : floor.fixtures) { const Cell& e = floor.cells[static_cast<size_t>(q.cell)]; addProp(q.prop, e.i + q.x, e.h, e.j + q.z, -1); }
+	for (const Fixture& q : floor.fixtures) { const Cell& e = floor.cells[static_cast<size_t>(q.cell)]; addProp(q.prop, e.i + q.x, e.h, e.j + q.z, -1);
+		if (floor.desk == q.cell) { lights.push_back({e.i + 0., 2.4, e.j + .6, .8, 6, false}); lights.push_back({e.i + 1., 2, e.j - 2.2, .75, 5, false}); }
+		if (std::string(q.prop) == "trofe1") lights.push_back({e.i + .3, 1.9, e.j + .3, .8, 3, false}); }
 	for (const int q : floor.lights) { const Cell& e = floor.cells[static_cast<size_t>(q)]; addProp("lys", e.i, e.h, e.j, -1); }
 	bake(-1e9, -1e9, 1e9, 1e9);
 }
@@ -900,8 +913,10 @@ void Renderer::water(double wy, double t)
 			if (df <= 0) continue;
 			const double d = (X + cxp) / 24.;
 			const int a = static_cast<int>((s + d) * 30), b = static_cast<int>((s - d) * 30), v = wave(a + t1) + wave(b * 2 - t2) + wave(a * 3 + b * 2 + t1);
+			// Glansen kommer i flak: noen steder store flekker, andre steder nesten ingen
+			const int bar = v > 205 ? 250 + (wave((a * 5 - b * 3) / 16 + t1 / 6) + wave((a * 2 + b * 7) / 16 - t2 / 7)) * 2 / 5 : 999;
 			if (df < .05) FB[p] = (X + Y + t1) & 3 ? C[3] : C[2];
-			else if (v > 205) FB[p] = v > 250 ? C[3] : C[2];
+			else if (v > bar) FB[p] = v > bar + 55 ? C[3] : C[2];
 			else if (df < .5) FB[p] = mix(FB[p], C[0]);
 			else if (df < 1.1) FB[p] = mix(mix(FB[p], C[1]), C[0]);
 			else FB[p] = ((X + Y) & 1) && v < -120 ? C[1] : mix(C[0], C[1]);

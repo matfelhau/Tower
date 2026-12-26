@@ -70,6 +70,13 @@ std::string Item::name() const
 	return s;
 }
 
+std::string Item::kind() const
+{
+	std::string s = rarity == Rarity::Rare && def().rare ? def().rare : def().name;
+	s[0] = static_cast<char>(s[0] - 'A' + 'a');
+	return std::string(rarityDef(rarity).name) + " " + s;
+}
+
 std::string Item::icon() const { return std::string(def().icon) + "_" + rarityDef(rarity).icon; }
 
 int Item::stat(Stat s) const
@@ -122,6 +129,13 @@ std::vector<std::pair<int, int>> Gear::compare(Cls c, const Item& it, const Item
 	}
 	up.insert(up.end(), down.begin(), down.end());
 	return up;
+}
+
+bool Gear::better(Cls c, const Item& it) const
+{
+	if (it.def().hero >= 0 && it.def().hero != static_cast<int>(c)) return false;
+	const std::vector<std::pair<int, int>> l = compare(c, it, find(on(c, best(c, it))));
+	return !l.empty() && std::all_of(l.begin(), l.end(), [](const std::pair<int, int>& q) { return q.second > 0; });
 }
 
 const char* Gear::same(Cls c, const Item& it) const

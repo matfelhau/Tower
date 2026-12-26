@@ -261,8 +261,8 @@ if __name__=='__main__':
         A[i*L:(i+1)*L,:L]=enc(*floors(k));A[5*L+i*WH:5*L+(i+1)*WH,:L]=enc(*walls(k))
         for j,d in enumerate(decals(k)):A[5*L+i*WH:5*L+(i+1)*WH,L+j*24:L+(j+1)*24]=enc(*d)
     print('tex',write('tex',A,dict(k=K))//1024,'kB')
-    import cells # delene til The Endless Cells ligger i samme ark
-    N=list(props());C=list(cells.deler())
-    with Pool(4) as p:F=p.map(prj,N)+p.map(cells.prj,C)
-    N+=C
+    import cells, vault # delene til The Endless Cells og The Vault ligger i samme ark
+    N=list(props());C=list(cells.deler());V=list(vault.deler())
+    with Pool(4) as p:F=p.map(prj,N)+p.map(cells.prj,C)+p.map(vault.prj,V)
+    N+=C+V
     im,meta=pack(F,512);print('props',im.shape,write('props',im,dict(f={n:m for n,m in zip(N,meta)},fl={n:f['fl'] for n,f in zip(N,F) if f['fl']}))//1024)

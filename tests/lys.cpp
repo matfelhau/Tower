@@ -108,7 +108,12 @@ static void speed(Game& g)
 		best = std::min(best, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count());
 	}
 	// Målet er 1 ms. Grensen er romslig, for maskinen som kjører testene er opptatt med andre tester samtidig
-	expect(best < 6, "tjue lys i 2560 x 1440 tar " + std::to_string(best) + " ms");
+#ifdef __SANITIZE_ADDRESS__ // minnesjekken gjør alt flere ganger tregere, så tiden sier noe bare i den vanlige kjøringen
+	const double limit = 1e9;
+#else
+	const double limit = 6;
+#endif
+	expect(best < limit, "tjue lys i 2560 x 1440 tar " + std::to_string(best) + " ms");
 }
 
 int main()

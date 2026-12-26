@@ -53,7 +53,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.1.3";
+constexpr const char* GameVersion = "0.2.0";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
@@ -148,7 +148,7 @@ struct Item
 	int id = 0, base = 0; Rarity rarity = Rarity::Common; /** Plass i powerDefs() og mengde. Den første gir navnet. */ std::vector<std::pair<int, int>> powers;
 	/** Funnet i runden som pågår, og ikke trygt ennå. */ bool loose = false; /** Det en nyere utgave har skrevet på gjenstanden. */ std::string extra;
 	const BaseDef& def() const { return baseDefs()[static_cast<size_t>(base)]; }
-	std::string name() const; std::string icon() const; int stat(Stat s) const;
+	std::string name() const; std::string icon() const; /** Sjeldenheten og hva det er, som «Epic helm». */ std::string kind() const; int stat(Stat s) const;
 };
 /** Alt gear, felles for heltene. Hver gjenstand finnes ett sted, og heltene låner den. */
 struct Gear
@@ -165,6 +165,7 @@ struct Gear
 	/** Runden er over: det som er funnet, blir trygt eller borte. before er det heltene hadde på da den startet. */ void settle(bool keep, const Worn& before);
 	/** Det en helt får av gear, etter takene. */ int stat(Cls c, Stat s) const { return capped(s, sum[static_cast<size_t>(c)][static_cast<size_t>(s)]); }
 	static int capped(Stat s, int n);
+	/** Sant når it gjør minst ett tall bedre og ingen dårligere for helten. */ bool better(Cls c, const Item& it) const;
 	/** Det som står når en ting ikke endrer noe for helten. */ const char* same(Cls c, const Item& it) const;
 	/** Det som endrer seg for helten om old byttes med it, som plass i powerDefs() og mengde. */ std::vector<std::pair<int, int>> compare(Cls c, const Item& it, const Item* old) const;
 	/** Den beste plassen å bytte: en tom, ellers den der man taper minst. */ GearSpot best(Cls c, const Item& it) const;
@@ -227,7 +228,7 @@ struct Cage { std::vector<int> cells; int spot = -1, bars = -1, room = -1; Inmat
 struct Floor
 {
 	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1, blocked = 0;
-	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures; std::vector<Bars> bars; std::vector<Cage> cages;
+	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1, desk = -1; std::vector<Fixture> fixtures; std::vector<Bars> bars; std::vector<Cage> cages;
 	/** Rommet til The Horde eller -1, portene inn til det, og plassen til kisten. */ int horde = -1; std::vector<Bars> gates; Pot prize{0, 0, 3};
 	const char* name() const { return spec.title ? spec.title : theme().name; }
 	const ThemeDef& theme() const { return themeDef(spec.theme); }
@@ -237,7 +238,8 @@ struct Floor
 };
 Floor buildFloor(const FloorSpec& spec);
 /** Den trygge etasjen: dørene, de andre heltene (posts) og steinen med rekorder. */
-Floor buildHub();
+/** pieces er hvor mye gear som er samlet. Hyllene i The Vault fylles etter det. */ Floor buildHub(int pieces = 0, bool legend = false);
+/** Hvor fulle hyllene er: 0 er tomme, 1 halvfulle og 2 fulle. */ int shelved(int pieces);
 std::vector<int> flood(const std::vector<Cell>& cells, int from);
 /** Rutene slik de er når portene er åpne, og cellene også hvis cells er sant. */
 std::vector<Cell> unbarred(const Floor& F, bool cells);
@@ -689,10 +691,10 @@ private:
 	/** Knappen for å bruke noe, på det spilleren holder i. */
 	std::string useKey() const { return padUsed ? "Y" : "E"; }
 	/** Noe som kan brukes i The Hearth. i er døren eller helten, og lock er grunnen til at den er stengt. */
-	struct Thing { enum Kind { Door, Hero, Altar, Stone, Lever } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
+	struct Thing { enum Kind { Door, Hero, Altar, Stone, Lever, Vault } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
 	static constexpr int AskW = 372, AskH = 150, PauseW = 260, PauseH = 196;
 	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
-	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
+	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 4> roomT{};
 	/** Der skiltet og helten står i grensesnittet: x, y, bredde og høyde. */ std::array<int, 4> signBox{}, heroBox{};
 	std::vector<Thing> things() const;
 	void outlines();
@@ -743,7 +745,7 @@ private:
 	void strike(Actor& f, Player& h, double d, double face);
 	void bossPick(Actor& f, const Player& h);
 	void world(double dt);
-	void hub();
+	void hub(); std::pair<std::string, std::string> roomLabel() const;
 	// The Endless Cells (Cells.cpp)
 	std::vector<Speech> speech;
 	/** Alarmen i vaktrommet har gått. */
@@ -781,7 +783,7 @@ private:
 	Cls guise(const Cage& c) const;
 	const Sheet& figure(const Player& h) const;
 	/** Arket til en helt med det hen har på. Det lages på nytt bare når noe er byttet. */ const Sheet& dressed(Cls c) const;
-	struct Outfit { std::vector<std::string> worn; bool plain = true, fresh = false; Sheet s, big; }; mutable std::array<Outfit, HeroCount> outfits; std::vector<u8> lookData; std::shared_ptr<class GearLook> look_;
+	struct Outfit { std::vector<std::string> worn; bool plain = true, fresh = false, tall = false; Sheet s, big, huge; }; mutable std::array<Outfit, HeroCount> outfits; std::vector<u8> lookData; std::shared_ptr<class GearLook> look_;
 	/** Noen står helt oppå helten. Da starter skudd i helten selv, ellers ville de begynt bak fienden. */
 	bool hugged(const Player& h) const { return std::any_of(foes.begin(), foes.end(), [&](const Actor& f) { return f.alive() && hyp(f.x - h.x, f.z - h.z) < .45; }); }
 	/** Et stengt gitter eller en port står mellom de to stedene. */
@@ -919,8 +921,9 @@ private:
 	void right(int x, int y, const std::string& s, u32 c, int scale = 1);
 	void middle(int x, int y, const std::string& s, u32 c, int scale = 1);
 	// Helten, det hen har på og sekken (Wardrobe.cpp)
+	/** Vinduet er åpnet ved disken i The Vault. Der kan man kle på alle heltene. */ bool vault = false; Cls looked = Cls::Warrior; /** Helten som vises i Character. */ Cls shown() const { return vault ? looked : save.cls; }
 	void character(); /** Id-ene i sekken: det helten kan bruke først, og så det nyeste. */ std::vector<int> bag() const; void pickPiece(int id); void equip(); void gearPress(int id);
-	void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge); void totals(int x, int y, int w, int step);
+	void wornMark(int x, int y, Cls c); void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge); void totals(int x, int y, int w, int step);
 	/** Gjenstanden som er valgt, plassen den byttes inn på, og siden i sekken. */ int gearId = 0, bagPage = 0; GearSpot into = GearSpot::Weapon;
 	void talents();
 	void journal(); void bestiary(); void foePage(); void foundEchoes(); void places(); void turn(int by); void choose(int i); bool met(int i) const; int counted(const std::string& what) const; void statRow(int x, int y, int w, const std::string& what, const std::string& n, int row, u32 c);
