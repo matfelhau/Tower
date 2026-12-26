@@ -110,6 +110,9 @@ bool Gear::fits(const Item& it, Cls c, GearSpot s) { const BaseDef& d = it.def()
 
 int Gear::add(Item it)
 {
+	auto used = [&](int id) { return find(id) || strange.count(id); };
+	if (next < 1 || next >= TopId) { next = 1; while (used(next)) next++; } // bare etter en skadet lagring
+	while (used(next)) next++;
 	it.id = next++;
 	items.push_back(std::move(it));
 	return items.back().id;
@@ -190,7 +193,7 @@ std::string Gear::write() const
 
 bool Gear::read(const std::string& k, int n, const std::string& rest)
 {
-	if (k == "nextgear") { next = std::max(next, n); return true; }
+	if (k == "nextgear") { next = std::max(next, std::min(n, TopId)); return true; }
 	std::istringstream in(rest); std::string a, b;
 	in >> a >> b;
 	if (k == "wear")
@@ -205,11 +208,11 @@ bool Gear::read(const std::string& k, int n, const std::string& rest)
 			}
 		return false;
 	}
-	next = std::max(next, n + 1); // også når gjenstanden er ukjent, så ingen ny får samme id
+	if (n > 0 && n < TopId) next = std::max(next, n + 1); // også når gjenstanden er ukjent, så ingen ny får samme id
 	Item it; it.id = n; it.base = -1; int grade = -1;
 	for (size_t i = 0; i < baseDefs().size(); i++) if (a == baseDefs()[i].id) it.base = static_cast<int>(i);
 	for (int i = 0; i < 4; i++) if (b == rarityDef(static_cast<Rarity>(i)).id) grade = i;
-	if (it.base < 0 || grade < 0 || n < 1) return false;
+	if (it.base < 0 || grade < 0 || n < 1) { strange.insert(n); return false; }
 	it.rarity = static_cast<Rarity>(grade);
 	for (std::string w; in >> w;)
 	{
@@ -218,9 +221,18 @@ bool Gear::read(const std::string& k, int n, const std::string& rest)
 		if (p < 0) { it.extra += " " + w; continue; }
 		it.powers.push_back({p, clampi(std::atoi(w.c_str() + c + 1), 0, 100)});
 	}
-	if (find(n)) return true; // samme linje to ganger er samme gjenstand
-	items.push_back(it);
+	auto same = [&](const Item& o) { return o.base == it.base && o.rarity == it.rarity && o.powers == it.powers && o.extra == it.extra; };
+	const Item* had = find(n);
+	if (had && same(*had)) return true; // samme linje to ganger er samme gjenstand
+	if (had || n >= TopId) { if (std::none_of(spare.begin(), spare.end(), [&](const Item& o) { return o.id == n && same(o); })) spare.push_back(it); }
+	else items.push_back(it);
 	return true;
+}
+
+void Gear::finish()
+{
+	for (Item& i : spare) add(std::move(i));
+	spare.clear();
 }
 
 int Game::worth(Cls c, Stat s) const

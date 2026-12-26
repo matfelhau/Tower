@@ -108,7 +108,8 @@ void Game::dropSigns()
 	auto frame = [&](int x, int y, int w, int h, u32 c) { U.rect(x - 2, y - 2, w + 4, h + 4, Line); U.rect(x - 1, y - 1, w + 2, h + 2, c); U.rect(x, y, w, h, Ground); };
 	// Øverst til høyre står kartet og målet, og øverst til venstre etasjen og Echoes
 	const int under = s ? (run.endless ? 160 : 132) : (run.endless ? 204 : 172);
-	auto busy = [&](int x, int y, int w) { return (x + w > W - 200 && y < under) || (run.endless && x < 230 && y < 110); };
+	const bool crowded = spreeTier() || (horde.wave && horde.wave != Horde::Done); // rekken og bølgene står øverst i midten
+	auto busy = [&](int x, int y, int w) { return (x + w > W - 200 && y < under) || (run.endless && x < 230 && y < 110) || (crowded && x < W / 2 + 130 && x + w > W / 2 - 130 && y < 130); };
 	std::array<int, 4> panel{};
 	if (mode == Mode::Play && atDrop >= 0 && close < 0)
 	{
@@ -125,7 +126,7 @@ void Game::dropSigns()
 		const int half = std::max(18, ux(hx + 20) - ux(hx)); // til siden for både helten og gjenstanden
 		const int left_ = std::min(ux(X), ux(hx)) - half - 8 - w, right_ = std::max(ux(X), ux(hx)) + half + 8;
 		const int x = clampi(hx > X ? (left_ >= 6 ? left_ : right_) : (right_ + w + 6 <= W ? right_ : left_), 6, W - w - 6); int y = clampi(uy(Y) - h, 40, H - h - 70);
-		if (busy(x, y, w)) y = std::max(y, x + w > W - 200 ? under : 110);
+		if (busy(x, y, w)) y = std::max(y, x + w > W - 200 ? under : 134);
 		panel = {x - 2, y - 2, w + 4, h + 4};
 		frame(x, y, w, h, tint(it));
 		U.text(x + 12, y + 7, name, tint(it), big_, true); U.text(x + 12, y + (s ? 21 : 31), kind, Dim, 1, true);

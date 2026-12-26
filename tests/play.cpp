@@ -1413,6 +1413,22 @@ static void gear()
 		Save t; t.read("gear=x\ngear=\ngear=0 ring rare\ngear=-3 ring rare\ngear=3 ring rare crit:99999999 crit crit:\nwear=\nwear=3\nnextgear=-9\n"); expect(unique(t.gear) && t.gear.next > 3 && t.gear.stat(Cls::Warrior, Stat::Crit) == 0, "skadede linjer krasjer ikke");
 	}
 	{
+		// Numre nær grensen, numre som er brukt to ganger, og numre til ting denne utgaven ikke kjenner
+		for (const char* bad : {"nextgear=2147483647\n", "gear=2147483647 ring rare crit:4\n", "gear=1000000000 lantern rare glow:2\nnextgear=1000000000\n"})
+		{
+			Save s; s.read(std::string(bad) + "gear=1 ring common crit:3\ngear=2 lantern rare glow:1\n"); const size_t had = s.gear.items.size(); bool ok = true;
+			for (int i = 0; i < 10; i++) { for (int k = 0; k < 2; k++) { const int id = s.gear.add(make("helm", Rarity::Common, {{"crit", 4}})); ok &= id > 0 && id != 2; } Save t; t.read(s.write()); s = t; }
+			expect(ok && unique(s.gear) && s.gear.items.size() == had + 20, std::string("etter en skadet linje blir ny gear med videre: ") + std::string(bad).substr(0, std::string(bad).find('\n')));
+		}
+		Save s; s.read("gear=4 ring rare crit:4\ngear=4 helm common crit:3\ngear=4 helm common crit:3\ngear=5 amulet common mend:1\nwear=4 warrior ring1\n");
+		expect(s.gear.items.size() == 3 && unique(s.gear) && s.gear.on(Cls::Warrior, GearSpot::Ring1) == 4, "to ulike ting med samme nummer blir begge med: " + std::to_string(s.gear.items.size()));
+	}
+	{
+		// The Endless Stair gir færre funn jo flere man har, ellers fylles sekken på én runde
+		Play q; q.g.save = Save(); q.g.begin(q.g.runFor(3, 5)); const double first = q.g.scarce(); q.g.run.found = 6; const double later = q.g.scarce(); q.g.run.endless = false;
+		expect(first == 1 && later < .1 && q.g.scarce() == 1, "færre funn etter hvert i The Endless Stair, men ikke bak vanlige dører");
+	}
+	{
 		// Døden tar bare det runden ga. Seier, å gå hjem og The Endless Stair beholder alt
 		for (int k = 0; k < 4; k++)
 		{
@@ -1508,7 +1524,7 @@ static void gear()
 		const int a = G.add(make("ring", Rarity::Common, {{"crit", 3}})), b = G.add(make("signet", Rarity::Rare, {{"haste", 5}, {"greed", 6}})), c = G.add(make("ring", Rarity::Epic, {{"crit", 6}, {"haste", 6}, {"mend", 1}})); G.add(make("bow", Rarity::Rare, {{"crit", 4}, {"reach", 6}}));
 		G.wear(Cls::Warrior, GearSpot::Ring1, a); G.wear(Cls::Warrior, GearSpot::Ring2, b); q.key("C"); q.g.pick = -60; q.key("Enter"); expect(q.g.gearId == c && q.g.into == GearSpot::Ring1, "den dårligste ringen er foreslått");
 		q.key("Enter"); expect(G.on(Cls::Warrior, GearSpot::Ring1) == c && G.on(Cls::Warrior, GearSpot::Ring2) == b, "et trykk til bytter");
-		q.g.pick = -60; q.g.mark(-60); q.g.press(-30 + 13); q.g.equip(); expect(G.on(Cls::Warrior, GearSpot::Ring1) == a && G.on(Cls::Warrior, GearSpot::Ring2) == b, "man velger selv hvilken ring som byttes");
+		q.g.pick = -60; q.g.pickPiece(-60); q.g.press(-30 + 13); q.g.equip(); expect(G.on(Cls::Warrior, GearSpot::Ring1) == a && G.on(Cls::Warrior, GearSpot::Ring2) == b, "man velger selv hvilken ring som byttes");
 		const std::vector<int> l = q.g.bag(); q.g.gearId = l.back(); q.g.into = GearSpot::Weapon; q.g.equip(); expect(!G.on(Cls::Warrior, GearSpot::Weapon) && G.items.size() == 4, "Warrior kan ikke bruke en bue, og den ligger sist i sekken");
 		q.g.gearId = a; q.g.equip(); expect(!G.on(Cls::Warrior, GearSpot::Ring1), "det man har på, kan tas av");
 		std::set<int> found{-60}; std::vector<int> next{-60};
