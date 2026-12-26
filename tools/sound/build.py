@@ -1,105 +1,124 @@
-"""Lager lydeffektene av opptakene i src/: lag på lag, tilpasset tonehøyde, klang fra et steinrom. Skriver assets/sounds.npz.
-Hver effekt har flere varianter, så samme lyd ikke gjentas. Trenger numpy og ffmpeg."""
-import os, subprocess
+"""Lager alle lydeffektene av opptakene i src/, og setter dem sammen med musikken til unreal/Content/Tower/sound.bin.
+
+    python3 tools/sound/fetch.py     # én gang: henter instrumentene
+    python3 tools/sound/build.py     # lager alt på nytt
+
+Regler som holder lyden behagelig: ekte opptak i bunnen, ingen spisse topper, det skarpe området rundt 3 kHz er dempet,
+og hver lyd har en fast styrke (LUFS) etter hvor viktig den er. Klangen fra rommet legges på i spillet (Audio.cpp)."""
+import os, struct, sys
 import numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); RATE = 32000; rng = np.random.default_rng(4)
-def load(n):
-    return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{HERE}/src/{n}.mp3', '-ac', '1', '-ar', str(RATE), '-f', 's16le', '-'], capture_output=True, check=True).stdout, np.int16) / 32768
-def band(a, lo, hi):
-    """Myk demping under lo og over hi."""
-    n = a.size + 2048; f = np.fft.rfftfreq(n, 1 / RATE) + 1e-9
-    return np.fft.irfft(np.fft.rfft(a, n) / np.sqrt((1 + (lo / f) ** 4) * (1 + (f / hi) ** 4)), n)[:a.size]
-def layer(n, gain=1., pitch=1., at=0., cut=None, lo=30, hi=14000, start=0., attack=0.):
-    a = load(n)[int(start * RATE):]; a = np.interp(np.arange(0, a.size - 1, pitch), np.arange(a.size), a); a = band(a, lo, hi)
-    if cut: k = min(a.size, int(cut * RATE)); a = a[:k] * np.minimum(1, np.linspace(3, 0, k)) ** 1.5
-    if attack: k = min(a.size, int(attack * RATE)); a[:k] *= np.linspace(0, 1, k)
-    return gain * a / (loud(a) + 1e-9), int(at * RATE)
-def loud(a):
-    w = min(a.size, RATE // 25); return np.sqrt(np.convolve(a * a, np.ones(w) / w, 'valid').max())
-def mix(*ls, level=.2, room=.16, tail=.5):
-    """Styrken måles i de høyeste 40 ms. room er andelen klang."""
-    a = np.zeros(max(l.size + p for l, p in ls) + int(tail * RATE))
-    for l, p in ls: a[p:p + l.size] += l
-    t = np.arange(int(tail * RATE)) / RATE; ir = band(np.random.default_rng(9).normal(size=t.size) * np.exp(-t * 6.9 / tail) * (t > .012), 180, 3200); ir /= np.sqrt((ir ** 2).sum())
-    w = np.fft.irfft(np.fft.rfft(a, a.size * 2) * np.fft.rfft(ir, a.size * 2))[:a.size]; a = a + room * w
-    e = np.flatnonzero(abs(a) > abs(a).max() * .004); a = a[:e[-1] + 1]; k = min(a.size, 640); a[-k:] *= np.linspace(1, 0, k)
-    return np.clip(a * level / loud(a), -1, 1)
-I, O, R = 'impact-sounds__', 'opengameart__', 'rpg-audio__'
+from dsp import *
+
+BRIGHT = 1.7  # hvor lyse alle effektene er: lavere er mørkere og mykere
 T = lambda d: np.arange(int(d * RATE)) / RATE
-def env(d, up, k=5.):
-    """Rask vekst til up sekunder, så avtagende."""
-    t = T(d); return np.minimum(1, t / up) * np.exp(-np.maximum(0, t - up) * k)
-def sweep(d, fs, w=.5, seed=0):
-    """Sus der tonehøyden følger fs. w er bredden i oktaver."""
-    n = int(d * RATE); N = 1024; h = N // 4; x = np.random.default_rng(seed).normal(size=n + 2 * N); o = np.zeros(n + 2 * N); win = np.hanning(N); f = np.fft.rfftfreq(N, 1 / RATE) + 1
+def src(n): return next(p for e in ('mp3', 'flac') if os.path.exists(p := f'{HERE}/src/{n}.{e}'))
+def rec(n, gain=0., p=1., at=0., cut=None, a=0., lo=50, hi=7000, up=.002, down=None):
+    """Et opptak: a til a+cut sekunder, i tonehøyde p, lagt inn etter at sekunder. gain i dB."""
+    x = read(src(n)); x = x[int(a * RATE):int((a + cut) * RATE) if cut else None]; x = band(pitch(x, p), lo, hi * BRIGHT)
+    return level(fade(x, up, down or min(.06, x.size / RATE / 3)), gain), at
+def air(d, fs, gain=0., at=0., w=.8, peak=.45, seed=1):
+    """Luft som flyttes: mykt sus der tonehøyden følger fs."""
+    n = int(d * RATE); N = 1024; h = N // 4; x = np.random.default_rng(seed).normal(size=n + 2 * N); o = np.zeros(x.size); win = np.hanning(N); f = np.fft.rfftfreq(N, 1 / RATE) + 1
     for i in range(0, n + N, h):
         c = np.exp(np.interp(i / n, np.linspace(0, 1, len(fs)), np.log(fs))); o[i:i + N] += np.fft.irfft(np.fft.rfft(x[i:i + N] * win) * np.exp(-(np.log2(f / c) / w) ** 2)) * win
-    return o[N // 2:N // 2 + n]
-def tones(d, l, glide=1., vib=0., k=4.):
-    """l = (frekvens, styrke, demping)."""
-    t = T(d); g = np.cumsum(glide ** (t / d) * (1 + vib * np.sin(t * 34))) / RATE; return sum(a * np.sin(2 * np.pi * f * g + i) * np.exp(-t * k * q) for i, (f, a, q) in enumerate(l))
-VOW = dict(a=(730, 1090, 2440), o=(500, 850, 2400), u=(320, 800, 2300), e=(480, 1750, 2450))
-def voice(d, f0, v, breath=.3, seed=0):
-    """Stemme uten ord: en grov tone og pust gjennom en munn. f0 er tonehøyden over tid, v er vokalene."""
-    t = T(d); r = np.random.default_rng(seed); f = np.interp(t / d, np.linspace(0, 1, len(f0)), f0) * (1 + .012 * np.sin(t * 31) + .02 * np.interp(t, np.linspace(0, d, 40), r.normal(size=40))); p = np.cumsum(f) / RATE
-    x = sum(np.sin(2 * np.pi * p * n) / n ** 1.1 for n in range(1, 26)) * (1 - breath) + r.normal(size=t.size) * breath * 1.6; o = np.zeros(t.size); N = 2048; w = np.hanning(N); fr = np.fft.rfftfreq(N, 1 / RATE); x = np.r_[x, np.zeros(N)]; o = np.zeros(x.size)
-    for i in range(0, t.size, N // 4):
-        q = i / t.size * (len(v) - 1); a, b = VOW[v[int(q)]], VOW[v[min(len(v) - 1, int(q) + 1)]]; m = sum(g * np.exp(-((fr - (y + (z - y) * (q % 1))) / bw) ** 2) for y, z, g, bw in zip(a, b, (1, .5, .2), (110, 140, 220))); s_ = x[i:i + N]
-        o[i:i + s_.size] += np.fft.irfft(np.fft.rfft(s_ * w[:s_.size], N) * m)[:s_.size] * w[:s_.size]
-    return o[:t.size]
-def raw(a, gain=1., at=0.): return gain * a / (loud(a) + 1e-9), int(at * RATE)
-steel = lambda p, k=9.: tones(.5, [(2130 * p, 1, 1), (3410 * p, .7, 1.3), (5180 * p, .5, 1.7), (7240 * p, .25, 2.4)], k=k)
-def cut_(seed, p, deep): return [raw(sweep(.13, [5200 * p, 2600 * p, 900 * p], .7, seed) * env(.13, .004, 26), 1.), raw(sweep(.10, [700, 260], .8, seed + 9) * env(.10, .003, 30), deep)]
-def ash(seed, d=.7): return raw(sweep(d, [2600, 1500, 700], .8, seed) * env(d, .10, 5), .35, .06)
-def tumble(seed, n, d):
-    r = np.random.default_rng(seed); return [layer(f'{I}impactWood_light_00{r.integers(5)}', r.uniform(.15, .4) * (1 - i / n * .6), r.uniform(.8, 1.15), d * (i / n) ** .8 + r.uniform(0, .03), lo=160, hi=2200) for i in range(n)]
-shimmer = lambda p, seed, up=1.5, d=.6: tones(d, [(520 * p, 1, .6), (783 * p, .7, .8), (1046 * p, .6, 1), (1568 * p, .4, 1.3), (2093 * p, .25, 1.8)], up, .02, 5) * np.minimum(1, T(d) / .03)
-S = {
- 'swing': [mix(raw(sweep(.24, f, .55, i) * np.hanning(int(.24 * RATE)) ** 1.4, 1), raw(steel(p), .10, .05), level=.075, room=.12) for i, (f, p) in enumerate((([420, 1500, 2300, 800], 1.), ([380, 1250, 2000, 700], .9), ([500, 1700, 2500, 900], 1.08)))],
- 'heavy': [mix(raw(sweep(.36, f, .6, i + 5) * np.hanning(int(.36 * RATE)) ** 1.3, 1), raw(steel(.72), .14, .08), layer(R + 'cloth1', .3, .9, cut=.3), level=.10, room=.15) for i, f in enumerate(([240, 800, 1700, 420], [220, 700, 1500, 380]))],
- 'hit': [mix(*cut_(i, p, .9), layer(f'{O}squish-{q}', .5, .85, hi=3800), layer(f'{I}impactPunch_medium_00{i}', .55, .9, hi=900), raw(steel(1.1 * p, 16), .12, .01), level=.15, room=.12) for i, (p, q) in enumerate(((1, 3), (.88, 5), (1.1, 1), (.95, 3)))],
- 'crush': [mix(*cut_(i + 20, .72, 1.1), layer(f'{O}squish-{q}', .7, .65, hi=3000), layer(f'{I}impactPunch_heavy_00{i}', .9, .75, hi=700), raw(tones(.3, [(95, 1, 1)], .5, k=11), .8), level=.22, room=.18) for i, q in enumerate((1, 3, 5))],
- 'stick': [mix(raw(sweep(.06, [3200, 900], .7, i) * env(.06, .002, 50), .8), layer(f'{I}impactPunch_medium_00{i}', .8, 1.25, hi=1300), layer(O + 'twig_snap-1', .2, 1.1, cut=.3, hi=4500), level=.12, room=.12) for i in range(3)],
- 'block': [mix(layer(O + 'clang-1', .7, 1.2, cut=.5, hi=2600), layer(f'{I}impactPunch_medium_00{i}', 1, .8, hi=1200), level=.10, room=.2) for i in range(2)],
- 'shot': [mix(raw(tones(.16, [(150 * p, 1, 1), (301 * p, .6, 1.3), (455 * p, .4, 1.8)], .8, .03, 26), 1), raw(sweep(.2, [900, 2600, 1200], .5, i) * env(.2, .03, 16), .55, .01), layer(R + 'cloth4', .2, 1.4, cut=.1), level=.09) for i, p in enumerate((1., 1.12, .9))],
- 'magic': [mix(raw(shimmer(p, i), .8), raw(sweep(.5, [300, 900, 2400], .4, i) * env(.5, .12, 7), .6), layer(f'{O}magic-{q}', .55, 1.1, cut=.7, hi=4000), raw(tones(.35, [(110 * p, 1, 1), (165 * p, .6, 1)], 1.6, k=8), .5), level=.085, room=.5, tail=1.1) for i, (p, q) in enumerate(((1, 2), (1.122, 3), (.891, 4)))],
- 'boom': [mix(raw(tones(.6, [(130, 1, 1), (196, .4, 1.5)], .32, k=6), 1), layer(O + 'portal-4', .6, .9), raw(shimmer(p, i, .7, .8), .4, .03), raw(sweep(.5, [2400, 900, 300], .7, i) * env(.5, .01, 8), .5), level=.13, room=.45, tail=1.2) for i, p in enumerate((1.5, 1.33))],
- 'dash': [mix(raw(sweep(.3, [250, 900, 500], .6, i) * np.hanning(int(.3 * RATE)), 1), layer(R + c, .5, 1.1, cut=.3, hi=3000), level=.065) for i, c in enumerate(('cloth1', 'cloth3'))],
- 'step': [mix(layer(f'{I}footstep_carpet_00{i}', 1, .85, hi=420), level=.010, room=.1, tail=.2) for i in range(5)],
- 'hurt': [mix(layer(f'{I}impactPunch_heavy_00{i}', 1, .75, hi=1400), layer(f'{O}squish-{q}', .4, .7, hi=2500), raw(tones(.4, [(82, 1, 1)], .6, k=8), .8), raw(voice(.3, [150, 105], 'oa', .45, i) * env(.3, .02, 9), .45), level=.22) for i, q in ((0, 1), (3, 5))],
- 'bone': [mix(*tumble(s, 6, .4), raw(voice(.8, [62, 80, 70], 'uo', .6, s) * np.hanning(int(.8 * RATE)), .5), level=.07, room=.4) for s in (1, 2, 3)],
- 'collapse': [mix(layer(f'{O}zombie-{z}', .9, p, hi=1700, attack=.02), *tumble(s, 7, .5), ash(s), raw(tones(.3, [(75, 1, 1)], .6, k=10), .5), level=.10, room=.35, tail=.9) for s, z, p in ((4, 3, .72), (5, 5, .66), (6, 4, .7), (7, 3, .6))],
- 'fade': [mix(raw(voice(1.1, f, v, .55, s) * np.sin(np.linspace(0, np.pi, int(1.1 * RATE)) ** .7), 1), ash(s, .9), level=.075, room=.7, tail=1.8) for s, f, v in ((1, [330, 300, 170], 'uoa'), (2, [290, 310, 150], 'oau'))],
- 'groan': [mix(layer(f'{O}zombie-{z}', 1, p, hi=2000, attack=.04), level=.06, room=.6, tail=1.5) for z, p in ((1, .78), (2, .7), (3, .62), (4, .75), (5, .6))],
- 'rattle': [mix(*[layer(f'{I}impactWood_light_00{r.integers(5)}', r.uniform(.3, 1), r.uniform(1.0, 1.35), k * .075 + r.uniform(0, .03), cut=.07, lo=300, hi=3000) for k in range(int(r.integers(4, 9)))], raw(voice(.9, [58, 70, 52], 'oe', .7, s) * np.hanning(int(.9 * RATE)), .8), level=.045, room=.6, tail=1.3) for s in (1, 2, 3) for r in [np.random.default_rng(s)]],
- 'whisper': [mix(raw(voice(1.6, f, v, .92, s) * (.55 + .45 * np.sin(T(1.6) * w)) * np.hanning(int(1.6 * RATE)), 1), level=.05, room=.8, tail=2.) for s, f, v, w in ((1, [210, 240, 190], 'eaoue', 19), (2, [250, 200, 180], 'uaeo', 23))],
- 'soul': [mix(raw(shimmer(p * 1.2, 1, 1.12, .5), 1), raw(voice(.5, [330 * p, 390 * p], 'ua', .5) * np.hanning(int(.5 * RATE)), .4), level=.04, room=.6, tail=1.2) for p in (1, 1.122, 1.26)],
- 'bell': [mix(layer(I + 'impactBell_heavy_001', 1, .42, hi=2600), layer(I + 'impactBell_heavy_000', .4, .33, hi=1800), level=.2, room=.5, tail=1.6)],
- 'candle': [mix(raw(sweep(.5, [300, 1200, 500], .7, 3) * env(.5, .08, 6), 1), raw(shimmer(.75, 1, 1.05, 1.), .5, .08), level=.08, room=.5, tail=1.2)],
- 'gate': [mix(layer('freesound__gate-3', 1, .62, cut=2.6, hi=1100), layer(O + 'chain-1', .30, .8, hi=3800), layer(R + 'creak2', .5, .5, .5, hi=1500), layer('sci-fi-sounds__lowFrequency_explosion_000', 1., .9, 1.9), raw(voice(2.6, [98, 98, 110], 'uoa', .3) * np.hanning(int(2.6 * RATE)), .35, .6), level=.15, room=.5, tail=1.8)],
- 'locked': [mix(layer(O + 'chain-3', .8, .75, hi=4200), layer(I + 'impactWood_heavy_000', 1, .9), layer(O + 'unlock-4', .4, .8, .06, hi=3500), level=.09, room=.3)],
- 'unlock': [mix(layer(O + 'unlock-3', .8, .8, hi=3800), layer(O + 'chain-1', .6, .85, .25, hi=4200), layer(O + 'clang-3', .5, .7, .45, hi=1600), raw(shimmer(1, 1, 1.05, 1.2), .3, .5), level=.13, room=.5, tail=1.4)],
- 'learn': [mix(raw(shimmer(.75, 1, 1.0, 1.4), 1), raw(shimmer(1.12, 2, 1.0, 1.2), .7, .14), raw(voice(1.6, [220, 220, 330], 'uoa', .25) * np.hanning(int(1.6 * RATE)), .7), level=.09, room=.7, tail=2.)],
- 'death': [mix(layer(I + 'impactSoft_heavy_003', 1, .6), layer(I + 'impactBell_heavy_001', .6, .3, .1, hi=1500), raw(voice(2.2, [110, 98, 73], 'aou', .4) * env(2.2, .3, 1.6), .7, .1), level=.24, room=.6, tail=2.2)],
- 'roar': [mix(layer(f'{O}roar-{i}', 1, .75, hi=2200), raw(tones(.6, [(70, 1, 1)], .7, k=5), .5), level=.16, room=.6, tail=1.8) for i in (4, 5)],
- 'click': [mix(layer('interface-sounds__click_002', 1, .9, hi=5000), level=.05, room=.05, tail=.1)],
-}
-def ambience(d=56):
-    """Bakgrunnen: lav drone, kor uten ord, vind og fjerne lyder i en stor hall. Går i ring."""
-    r = np.random.default_rng(12); n = d * RATE; L = np.zeros(n); t = np.arange(n) / RATE; c = lambda f: np.round(f * d) / d
-    def add(a, at, g): a = a * g / (loud(a) + 1e-9); np.add.at(L, (np.arange(a.size) + int(at * RATE)) % n, a)
-    for f, g, m in ((55, 1, 3), (55.3, .8, 4), (82.4, .5, 5), (110.2, .35, 7), (58.27, .22, 2), (164.8, .10, 9)): L += .016 * g * np.sin(2 * np.pi * c(f) * t) * (.6 + .4 * np.sin(2 * np.pi * m * t / d + f))
-    for i, ch in enumerate(((220, 261.6, 329.6), (174.6, 220, 261.6), (146.8, 220, 233.1), (164.8, 207.7, 246.9))):
-        for f in ch: q = 17; add(voice(q, [f * .995, f, f * 1.004], 'uoau', .22, int(f)) * np.hanning(q * RATE), i * 14, .0105)
-    w = load(O + 'wind-4')[:RATE * 14]
-    for i in range(6): add(band(w, 60, 700) * np.hanning(w.size), i * d / 6, .014)
-    far = lambda a, k=1500: np.r_[band(a, 90, k), np.zeros(RATE)]
-    for at, a, g in ((6, layer('freesound__wolf_howl-1', 1, .55)[0], .010), (19, layer(O + 'zombie-1', 1, .5)[0], .011), (26, layer(O + 'chain-1', 1, .6)[0], .006), (31, layer(I + 'impactBell_heavy_001', 1, .36)[0], .014), (38, layer(O + 'laugh-1', 1, .55)[0], .008), (44, layer(R + 'creak2', 1, .45)[0], .010), (50, layer(O + 'roar-5', 1, .5)[0], .012)): add(far(a), at, g)
-    for at in np.sort(r.uniform(0, d, 9)): add(far(layer('freesound__drip-2', 1, r.uniform(.8, 1.2), cut=.35)[0], 3500), at, r.uniform(.003, .007))
-    for at in (13, 35): add(voice(3.2, [190, 220, 170], 'eaoue', .95, int(at)) * (.5 + .5 * np.sin(T(3.2) * 21)) * np.hanning(int(3.2 * RATE)), at, .009)
-    k = RATE * 4; ir = band(np.random.default_rng(5).normal(size=k) * np.exp(-np.arange(k) / RATE * 1.9), 120, 2600); ir /= np.sqrt((ir ** 2).sum()); return .75 * L + .65 * np.fft.irfft(np.fft.rfft(L) * np.fft.rfft(ir, n), n)
-S['ambience'] = [ambience()]
-out = {f'{n}_{i}': np.round(a * 32767).astype(np.int16) for n, l in S.items() for i, a in enumerate(l)}
-np.savez_compressed(f'{HERE}/../../assets/sounds.npz', **out)
-for n, a in out.items():
-    f = a / 32768; q = abs(np.fft.rfft(f)) ** 2; print(f'{n:12}{f.size / RATE:5.2f} s  styrke {loud(f):.3f}  topp {abs(f).max():.2f}  midt {(q * np.fft.rfftfreq(f.size, 1 / RATE)).sum() / q.sum():5.0f} Hz')
+    t = np.linspace(0, 1, n); e = np.where(t < peak, np.sin(t / peak * np.pi / 2) ** 2, np.cos((t - peak) / (1 - peak) * np.pi / 2) ** 2); return level(o[N // 2:N // 2 + n] * e, gain), at
+def tone(d, l, gain=0., at=0., glide=1., up=.004, k=5.):
+    """Klokkeaktig klang: l er (frekvens, styrke, hvor fort den dør)."""
+    t = T(d); g = np.cumsum(glide ** (t / d)) / RATE; x = sum(a * np.sin(2 * np.pi * f * g + i * 1.7) * np.exp(-t * k * q) for i, (f, a, q) in enumerate(l)); return level(fade(x, up, .05), gain), at
+def thump(f, d=.18, gain=0., at=0., drop=.6): return tone(d, [(f, 1, 1), (f * 1.5, .25, 1.6)], gain, at, drop, .003, 14)
+def glow(p, gain=0., at=0., d=1.2, up=.09, seed=0):
+    """Magisk glød: to tette toner per stemme svever mot hverandre. Holder seg under 1,6 kHz, så den ikke piper."""
+    r = np.random.default_rng(seed); t = T(d); x = sum(a * np.sin(2 * np.pi * f * p * t * (1 + s * .0022) + r.uniform(0, 6)) * np.exp(-t * q) for f, a, q in ((220, .8, 2.2), (330, 1, 2.6), (440, .6, 3), (587, .4, 3.6), (880, .16, 5)) for s in (-1, 1)); return level(fade(x, up, .2), gain), at
+def grain(seed, names, n, d, gain=0., p=(.8, 1.2), hi=2600, lo=140, thin=.7):
+    """Mange små lyder etter hverandre: bein som faller, skår som spres."""
+    r = np.random.default_rng(seed); o = np.zeros(int((d + .6) * RATE))
+    for i in range(n):
+        x, at = rec(names[int(r.integers(len(names)))], r.uniform(-7, 0) - 9 * thin * i / n, r.uniform(*p), d * (i / n) ** 1.25 + r.uniform(0, .02), lo=lo, hi=hi); x = x[:o.size - int(at * RATE)]; o[int(at * RATE):int(at * RATE) + x.size] += x
+    return level(o, gain), 0.
+def mix(lufs, *ls, top=9500, drop=9):
+    n = max(x.size + int(at * RATE) for x, at in ls); a = np.zeros(n)
+    for x, at in ls: a[int(at * RATE):int(at * RATE) + x.size] += x
+    a = bell(band(tame(a, drop), 45, top * BRIGHT), 3300, -4.5, .8); q = np.flatnonzero(abs(a) > abs(a).max() * .003); return level(fade(a[:q[-1] + 1], .0015, .03), lufs)
+
+I, O, R, F, K, S_ = 'impact-sounds__', 'opengameart__', 'rpg-audio__', 'freesound__', 'sfx-kit__', 'sci-fi-sounds__'
+WOOD = [f'{I}impactWood_light_00{i}' for i in range(5)]; BONE = [*WOOD, O + 'wood_chop-2', R + 'chop', O + 'wood_chop-4']; PUNCH = [f'{I}impactPunch_medium_00{i}' for i in range(4)]; HARD = [f'{I}impactPunch_heavy_00{i}' for i in range(4)]
+# Enkeltskuddene i de to opptakene av ekte piler
+ARROW = [(O + 'arrow-1', .50, .40), (O + 'arrow-1', 1.08, .42), (O + 'arrow-1', 2.15, .32), (O + 'arrow-2', .60, .40), (O + 'arrow-2', 1.78, .30)]
+SWISH = [K + 'swish-soft', K + 'swish-medium', K + 'whoosh-fast-soft', K + 'whoosh-fast-medium']
+def sfx():
+    S = {}
+    # Sverd: luft og klær, med et svakt drag av stål. Ingen metallklang når det ikke treffer noe.
+    S['swing'] = [mix(-28, air(.24, f, 0, 0, .9, .4, i), rec(SWISH[i % 4], -5, p, .02, hi=3200), rec(R + 'cloth4', -13, 1.1, cut=.2, hi=2200), rec(R + 'knifeSlice', -17, p * .8, a=.10, cut=.18, lo=900, hi=4200), top=5200) for i, (f, p) in enumerate((([260, 900, 420], .9), ([230, 780, 360], .8), ([300, 1000, 460], 1.), ([250, 860, 330], .85), ([280, 940, 500], .95)))]
+    S['heavy'] = [mix(-25, air(.38, f, 0, 0, 1., .45, i + 9), rec(K + 'whoosh-medium-medium', -4, .8, 0, hi=2600), rec(R + 'cloth1', -10, .8, hi=1600), top=4200) for i, f in enumerate(([170, 620, 240], [150, 540, 210], [185, 680, 260]))]
+    S['lunge'] = [mix(-30, air(.3, f, 0, 0, 1., .5, i + 20), rec(R + 'cloth2', -7, .75, hi=1500), top=2600) for i, f in enumerate(([190, 520, 230], [160, 460, 200], [210, 580, 260], [180, 490, 180]))]
+    S['hit'] = [mix(-22, rec(PUNCH[i % 4], 0, .85 + .05 * i, hi=1900), rec(R + 'chop', -7, .75 + .04 * i, hi=3600), rec(f'{O}squish-{(1, 3, 4, 5)[i % 4]}', -11, .7, hi=2400), thump(88 - 4 * i, .16, -7), top=5200) for i in range(5)]
+    S['crush'] = [mix(-19, rec(HARD[i], 0, .7, hi=1500), rec(O + 'wood_chop-3', -4, .8, .005, hi=1800), rec(f'{O}squish-{q}', -10, .6, .01, hi=2200), thump(66, .3, -3), rec(K + 'impact-deep-soft', -3, 1.1, cut=.6, hi=900), top=4500) for i, q in enumerate((1, 3, 4))]
+    S['stick'] = [mix(-24, rec(O + 'wood_chop-5', 0, .9 + .07 * i, hi=2200), rec(PUNCH[i], -4, 1.05, hi=1500), rec(ARROW[i][0], -12, .8, 0, .1, ARROW[i][1] + .02, hi=3000), thump(110, .1, -5), top=4200) for i in range(4)]
+    S['block'] = [mix(-24, rec(f'{O}clang-{c}', -2, .9, cut=.5, hi=1900, down=.35), rec(HARD[i], 0, .9, hi=1200), rec(I + 'impactPlate_medium_000', -12, .7, hi=2400), top=3800) for i, c in enumerate((1, 2, 3))]
+    # Bue: skinn og tre som strekkes, et mykt slag i strengen og pila gjennom luften
+    S['draw'] = [mix(-37, rec(R + c, 0, p, cut=.3, hi=1700, up=.03), rec(R + 'creak3', -9, .6 * p, .05, hi=1300, up=.03), top=2400) for c, p in (('handleSmallLeather', .8), ('handleSmallLeather2', .7), ('handleSmallLeather', .7))]
+    S['shot'] = [mix(-27, rec(n, 0, .82, 0, cut, a, hi=3000, down=.14), thump(92 + 5 * i, .12, -7, 0, .75), rec(O + 'wing_flap-2', -9, .9, 0, .2, .08, hi=1500), air(.22, [700, 420, 240], -9, .03, .9, .25, i), top=4000) for i, (n, a, cut) in enumerate(ARROW)]
+    # Magi: varm glød med et pust, ulik tone hver gang (alle passer til musikken i d-moll)
+    S['magic'] = [mix(-27, glow(p, 0, 0, 1.1, .05, i), air(.5, [240, 760, 380], -4, 0, 1., .3, i), air(.3, [900, 2500, 1300], -11, 0, .8, .25, i + 60), thump(73 * p, .3, -12), rec(f'{O}magic-{q}', -13, .6, 0, 1., hi=1600, down=.4), top=3600) for i, (p, q) in enumerate(((1, 1), (1.189, 4), (1.335, 3), (.891, 4), (1.059 * 1.26, 1)))]
+    S['hex'] = [mix(-29, glow(p, 0, 0, .9, .10, i + 7), glow(p * 1.06, -5, .02, .8, .1, i + 8), air(.6, [500, 260, 150], -2, 0, 1., .4, i + 3), top=2400) for i, p in enumerate((.5, .595, .445))]
+    S['boom'] = [mix(-22, rec(K + 'impact-deep-soft', 0, .9 + .1 * i, hi=700), air(.7, [900, 420, 170], -3, 0, 1.2, .08, i + 5), glow(.75 + .09 * i, -8, .02, 1.2, .03, i), rec(S_ + 'lowFrequency_explosion_001', -10, 1., hi=500), air(.35, [2400, 1200], -10, 0, 1., .06, i + 70), top=3600) for i in range(3)]
+    S['dash'] = [mix(-31, air(.32, f, 0, 0, 1., .35, i + 40), rec(R + c, -3, .9, hi=1800), top=3000) for i, (c, f) in enumerate((('cloth1', [200, 600, 260]), ('cloth3', [180, 540, 230]), ('cloth2', [220, 660, 300])))]
+    S['hurt'] = [mix(-21, rec(HARD[i], 0, .72, hi=1300), rec(f'{F}gasp-{g}', -8, p, .02, .5, hi=1500), thump(62, .3, -1), top=3200) for i, (g, p) in enumerate(((1, .8), (2, .78), (1, .72)))]
+    # Skjeletter er tørt tre, de kjøttfulle er stønn og tyngde
+    S['bone'] = [mix(-27, grain(i, BONE, 8, .45, 0, (.75, 1.1), 2800), rec(S_ + 'slime_000', -18, .6, hi=900), top=3200) for i in range(4)]
+    S['collapse'] = [mix(-24, grain(10 + i, BONE, 12, .7, 0, (.6, 1.), 2600), rec(O + 'wood_chop-3', -2, .75, 0, hi=1200), rec(PUNCH[i % 4], -4, .7, .12, hi=900), air(.7, [600, 300, 160], -9, .1, 1., .3, i), top=3200) for i in range(5)]
+    S['slump'] = [mix(-24, rec(f'{O}zombie-{z}', 0, p, 0, hi=1100, up=.03, down=.3), rec(HARD[i % 4], -4, .6, .38, hi=700), rec(R + 'dropLeather', -5, .7, .4, hi=900), rec(O + 'squish-3', -14, .55, .4, hi=1500), top=2400) for i, (z, p) in enumerate(((3, .62), (4, .58), (5, .55), (3, .52)))]
+    S['fade'] = [mix(-28, rec(f'{F}wolf_howl-2', 0, p, 0, 1.6, .0, hi=1000, up=.15, down=1.), air(1.4, [700, 380, 180], -3, 0, .9, .25, i), glow(.5 * p, -8, 0, 1.6, .2, i), top=2200) for i, p in enumerate((.62, .7, .55))]
+    S['groan'] = [mix(-30, rec(f'{O}zombie-{z}', 0, p, hi=1000, up=.08, down=.35), top=2000) for z, p in ((1, .62), (2, .55), (4, .6), (3, .7), (2, .66), (5, .5))]
+    S['rattle'] = [mix(-32, *[rec(BONE[int(r.integers(7))], r.uniform(-8, 0), r.uniform(.8, 1.05), k * r.uniform(.07, .1), cut=.09, lo=200, hi=1900) for k in range(int(r.integers(4, 8)))], rec(O + 'roar-1', -9, .8, 0, .9, .2, hi=600, up=.1, down=.4), top=2600) for s in range(5) for r in [np.random.default_rng(s)]]
+    S['whisper'] = [mix(-33, rec(O + 'breath-3', 0, p, 0, .8, a, hi=1500, up=.15, down=.4), air(1.4, [320, 700, 280], -4, 0, .6, .5, i), top=2400) for i, (p, a) in enumerate(((.7, .1), (.62, 1.25), (.75, 2.35)))]
+    S['soul'] = [mix(-33, glow(p, 0, 0, .9, .03, i), glow(p * 1.498, -5, .07, .8, .03, i + 3), top=2400) for i, p in enumerate((1.335, 1.498, 1.782, 1.587))]
+    S['bell'] = [mix(-21, rec(I + 'impactBell_heavy_001', 0, .42, hi=1500, down=.5), rec(I + 'impactBell_heavy_000', -6, .33, hi=1100, down=.5), tone(3.2, [(73.4, 1, .25), (146.8, .7, .4), (174.6, .5, .5), (220, .4, .7), (293.7, .25, 1)], -2, 0, 1, .004, 4), top=2600)]
+    S['candle'] = [mix(-29, air(.55, [260, 900, 420], 0, 0, 1., .2, i), rec(O + 'campfire-2', -7, 1, .1, .5, .9 + i * .7, hi=2600), glow(1.335, -4, .06, 1.2, .05, i), top=3200) for i in range(2)]
+    S['gate'] = [mix(-24, rec(F + 'gate-2', 0, .72, 0, 2.6, .1, hi=1100, up=.05, down=.5), rec(R + 'doorOpen_2', -5, .6, 0, hi=1200), rec(S_ + 'lowFrequency_explosion_000', -4, .9, 1.7, hi=300), top=2600)]
+    S['locked'] = [mix(-28, rec(O + 'unlock-4', -5, .7, 0, hi=2200), rec(I + 'impactWood_heavy_000', 0, .8, hi=1200), rec(O + 'chain-3', -15, .5, .02, hi=3000), top=3200), mix(-28, rec(O + 'lever-1', -4, .7, 0, hi=2000), rec(I + 'impactWood_heavy_001', 0, .75, hi=1200), top=3200)]
+    S['unlock'] = [mix(-24, rec(O + 'unlock-3', 0, .72, hi=2400), rec(O + 'chain-1', -12, .5, .3, 1.4, hi=3000), rec(O + 'clang-3', -6, .7, .5, 1.2, hi=900, down=.6), glow(1., -5, .45, 1.6, .1, 1), top=3600)]
+    S['learn'] = [mix(-24, *[glow(p, -i, .13 * i, 2.2, .04, i) for i, p in enumerate((.668, 1, 1.189, 1.498))], air(1.6, [200, 600, 300], -8, 0, 1., .35, 2), top=3000)]
+    S['death'] = [mix(-20, rec(K + 'cinematic-drum-big', 0, .8, hi=900), rec(I + 'impactBell_heavy_001', -5, .3, .1, hi=900, down=.8), tone(3.4, [(73.4, 1, .3), (87.3, .6, .4), (110, .5, .6)], -3, .1, .97, .1, 2.5), air(2., [500, 200, 120], -10, 0, 1., .2, 3), top=2200)]
+    S['roar'] = [mix(-20, rec(f'{O}roar-{i}', 0, p, hi=1200, up=.03, down=.6), rec(O + 'roar-4', -5, .6, hi=900), thump(48, .8, -2, .05, .8), top=2400) for i, p in ((3, .8), (1, .7), (3, .68))]
+    S['click'] = [mix(-37, rec(R + c, 0, p, cut=.12, hi=2400), top=3000) for c, p in (('bookPlace1', 1.3), ('bookPlace2', 1.3), ('bookPlace3', 1.2))]
+    # Nye
+    S['smash'] = [mix(-24, rec(f'{F}porcelain-{q}', -3, .72, 0, .3, a, hi=2600), grain(30 + i, [F + 'porcelain-1', I + 'impactGlass_light_000', *WOOD], 9, .5, -5, (.6, .95), 2600), rec(O + 'wood_chop-4', 0, .7, hi=1500), thump(85, .14, -4), top=3800) for i, (q, a) in enumerate(((2, .42), (3, .23), (4, .49), (5, 0)))]
+    S['freeze'] = [mix(-25, rec(f'{O}ice-{q}', 0, .72, 0, 1., a, hi=2600, down=.4), rec(I + 'impactGlass_light_002', -12, .6, .05, hi=2400), glow(1.498, -7, .02, 1.4, .02, i), air(.8, [900, 500, 260], -7, 0, 1., .1, i), top=3600) for i, (q, a) in enumerate(((2, .35), (4, .1)))]
+    S['slam'] = [mix(-18, rec(f'{O}ground_slam-{q}', 0, .75, hi=1100), rec(K + 'impact-deep-hard', 0, .9, hi=700), grain(50 + i, [I + 'impactMining_000', I + 'impactMining_001'], 6, .5, -10, (.5, .7), 1500), thump(50, .4, 1), top=3000) for i, q in enumerate((4, 3))]
+    S['vanish'] = [mix(-28, rec(K + 'reverse-whoosh-medium-soft', 0, 1.2, 0, hi=1600), air(.7, [700, 300, 150], -3, .5, 1., .05, i), glow(.75, -7, .4, 1., .05, i), top=2600) for i in range(2)]
+    return S
+
+def far():
+    """Fjerne lyder i tårnet. Spillet trekker en tilfeldig av dem nå og da."""
+    x = [rec(O + 'chain-1', 0, .45, hi=1500), rec(R + 'creak2', 0, .45, hi=900), rec(O + 'clang-3', 0, .5, hi=700), rec(O + 'zombie-2', 0, .5, hi=650, up=.2, down=.6), rec(O + 'thunder-1', 0, .8, hi=300, up=.3, down=1.), rec(F + 'gate-2', 0, .5, 0, 2.2, .1, hi=600, up=.1, down=.6), rec(I + 'impactBell_heavy_001', 0, .3, hi=700, down=.8), rec(F + 'owl-2', 0, .5, 0, 1., .2, hi=500, up=.1, down=.4)]
+    return [mix(-30, q, top=1600) for q in x]
+def drip(): return [mix(-34, rec(f'{F}drip-{i}', 0, p, cut=.4, hi=2400), top=3000) for i, p in ((1, .8), (2, .75), (3, .8), (2, .95), (4, .7))]
+def ring(x, n):
+    """Gjør x (stereo) til en ring på n prøver: slutten tones over i starten."""
+    k = x.shape[-1] - n; o = x[..., :n].copy(); w = np.linspace(0, np.pi / 2, k); o[..., :k] = x[..., :k] * np.sin(w) + x[..., n:] * np.cos(w); return o
+def bed(n_, p, lo, hi, lufs, sec):
+    a = read(src(n_)); m = a.size; k = int(1.5 * RATE); body = np.arange(m); r = np.random.default_rng(3); o = []
+    for q in range(2):
+        L = np.zeros(int((sec + 4) * RATE)); at = -r.integers(0, m // 2)
+        while at < L.size:
+            y = fade(pitch(a, p * r.uniform(.96, 1.04)), 1.5, 1.5); i = max(0, -at); e = min(y.size, L.size - at); L[at + i:at + e] += y[i:e]; at += y.size - k
+        o.append(L)
+    return level(ring(band(np.array(o), lo, hi), int(sec * RATE)), lufs, 3)
+def ambience():
+    wind = bed(O + 'wind-4', .6, 70, 480, -40, 30); return [bed(O + 'campfire-1', 1, 60, 2600, -38, 30) + .4 * wind, wind]
+
+def write(path, groups):
+    """sound.bin: TWS1, antall klipp, og for hvert klipp navn, kanaler, lengde og 16-bits prøver."""
+    clips = [(n, a) for n, l in groups.items() for a in l]
+    with open(path, 'wb') as f:
+        f.write(b'TWS1' + struct.pack('<H', len(clips)))
+        for n, a in clips:
+            a = np.atleast_2d(a); assert abs(a).max() < 1, f'{n} klipper'; r = np.random.default_rng(1); q = np.round(a * 32767 + r.uniform(-.5, .5, a.shape) + r.uniform(-.5, .5, a.shape)).clip(-32767, 32767).astype('<i2')
+            f.write(struct.pack('<B', len(n)) + n.encode() + struct.pack('<BI', a.shape[0], a.shape[1]) + q.T.tobytes())
+    print(path, os.path.getsize(path) // 1024, 'kB,', len(clips), 'klipp')
+
+if __name__ == '__main__':
+    import music
+    G = {**sfx(), 'far': far(), 'drip': drip(), 'ambience': ambience(), **music.tracks()}
+    write(os.path.join(HERE, '..', '..', 'unreal', 'Content', 'Tower', 'sound.bin'), G)

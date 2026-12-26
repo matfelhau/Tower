@@ -149,6 +149,12 @@ void ATowerController::BeginPlay()
 		UE_LOG(LogTower, Error, TEXT("Kunne ikke lese %s"), *DataPath);
 		return;
 	}
+	const FString SoundPath = FPaths::ProjectContentDir() / TEXT("Tower/sound.bin");
+	TArray<uint8> Sound;
+	if (!FFileHelper::LoadFileToArray(Sound, *SoundPath) || !NewGame->audio.load(Sound.GetData(), static_cast<size_t>(Sound.Num())))
+	{
+		UE_LOG(LogTower, Error, TEXT("Kunne ikke lese %s, spillet går uten lyd"), *SoundPath);
+	}
 	Game = NewGame;
 	Synth->Game = NewGame;
 	Synth->Start();

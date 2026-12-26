@@ -8,6 +8,8 @@ namespace
 /** Så mye av slaget er igjen når pilen slippes. Før det spenner Hunter buen. */
 constexpr double DrawBow = .46;
 const u32 Fire0 = hexColor("#fffbe0"), Fire1 = hexColor("#ffd36a"), Fire2 = hexColor("#e0702c"), BoneCol = hexColor("#f4e8cc");
+/** De som stønner og faller tungt, i stedet for å rasle som bein. */
+bool fleshy(Foe t) { return t == Foe::Gast || t == Foe::Druknet || t == Foe::Kaller; }
 }
 
 bool Game::init(const u8* data, size_t size, u32 seed)
@@ -18,7 +20,6 @@ bool Game::init(const u8* data, size_t size, u32 seed)
 	U.A = &assets;
 	for (int i = 0; i < 46; i++) { const double a = rand(), b = rand(); motes.push_back({a, b, .3 + rand()}); }
 	resize(1280, 720);
-	audio.load(assets.sounds);
 	volumes();
 	showMenu();
 	return true;
@@ -50,6 +51,17 @@ void Game::tick(double dt, const Input& in)
 	step(dt);
 	save.pending = run.lab || run.paid ? 0 : run.souls;
 	draw(mode == Mode::Pause || fromPause ? 0 : dt);
+}
+
+/** Velger musikk etter hvor vi er, og hvor mange fiender som er våkne i nærheten. */
+void Game::score()
+{
+	const bool outside = mode != Mode::Play && mode != Mode::Pause && !fromPause && !fromHub, home = F.spec.hub || outside;
+	double n = 0;
+	if (mode == Mode::Play && !home) for (const Actor& f : foes) if (f.alive() && f.st != St::Idle && f.st != St::Pile && f.type != Foe::Dukke) n += near(f.x, f.z).volume;
+	const bool dead = p.hp <= 0 && (over > 0 || mode == Mode::End);
+	audio.setMusic(dead ? Audio::Silence : home ? Audio::Hearth : F.spec.goal == Goal::Boss && !open ? Audio::Boss : Audio::Floors);
+	audio.setTension(n / 2.5);
 }
 
 // ---------------------------------------------------------------- etasjen
@@ -206,7 +218,7 @@ void Game::kill(Actor& f)
 	f.st = St::Dead;
 	f.t = f.type == Foe::Klokkeren ? 1.5 : .5;
 	if (f.type != Foe::Klokkeren) burst(f.x, f.y + .6, f.z, BoneCol, 22, 5);
-	audio.play(F.spec.goal == Goal::Boss && f.type == F.spec.boss ? Sfx::Roar : f.D->fly ? Sfx::Fade : Sfx::Collapse, near(f.x, f.z));
+	audio.play(F.spec.goal == Goal::Boss && f.type == F.spec.boss ? Sfx::Roar : f.D->fly ? Sfx::Fade : fleshy(f.type) ? Sfx::Slump : Sfx::Collapse, near(f.x, f.z));
 	if (skill(Skill::Blod) && ++run.blood % 12 == 0 && p.hp < p.max) { p.hp++; burst(p.x, p.y + 1, p.z, hexColor("#ff5038"), 18, 3); }
 	dropped(f);
 }
@@ -279,6 +291,7 @@ void Game::attack()
 	p.hit = 1; p.side = p.combo % 2 ? -1 : 1; p.land = true; p.want = 0;
 	tally(C.melee ? "swings" : p.cls == Cls::Wizard ? "bolts" : "arrows");
 	if (C.melee) audio.play(p.heavy ? Sfx::Heavy : Sfx::Swing);
+	else if (p.cls == Cls::Hunter) audio.play(Sfx::Draw);
 }
 
 void Game::release()
@@ -344,7 +357,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 		const double a = rand() * Tau, s = rand() * 2.2, u = rand(), up = 1.2 + rand() * 2.6, l = .5 + rand() * .5;
 		bits.push_back({q.x + std::cos(a) * .15, .15 + u * .6, q.z + std::sin(a) * .15, std::cos(a) * s + dx * 1.6, up, std::sin(a) * s + dz * 1.6, l, hexColor(Shard[q.kind][i % 3 == 0]), 1 + rand(), false});
 	}
-	audio.play(Sfx::Bone, near(q.x, q.z));
+	audio.play(Sfx::Smash, near(q.x, q.z));
 	kick(.05, 0);
 	if (!mine) return;
 	tally("broken");
@@ -497,7 +510,7 @@ void Game::foe(Actor& f, double dt)
 	{
 		// De døde lager lyd når du er i nærheten, oftere når de jakter
 		f.voice = (f.st == St::Idle ? 9 : 5) + rand() * 9;
-		audio.play(f.D->fly ? Sfx::Whisper : f.type == Foe::Gast || f.type == Foe::Druknet || f.type == Foe::Kaller ? Sfx::Groan : Sfx::Rattle, near(f.x, f.z) * .8);
+		audio.play(f.D->fly ? Sfx::Whisper : fleshy(f.type) ? Sfx::Groan : Sfx::Rattle, near(f.x, f.z) * .8);
 	}
 	// Tilbakeslag. Kanten av gulvet stopper dem, så ingen faller ut.
 	if (hyp(f.kx, f.kz) > .4)
@@ -596,8 +609,8 @@ void Game::strike(Actor& f, double d, double face)
 	s.dmg = 1; s.why = D.name; s.life = 2; s.kind = f.cls == 1 || f.type == Foe::Kaller ? 1 : f.cls == 2 ? 2 : 0;
 	switch (f.move)
 	{
-	case Move::Hugg: audio.play(f.sz > 1.3 ? Sfx::Heavy : Sfx::Swing, near(f.x, f.z) * .8); if (d < f.reach + .3 && std::fabs(wrapAngle(face - f.dir)) < 1.15) hurt(1, D.name); break;
-	case Move::Skudd: audio.play(f.cls == 1 ? Sfx::Magic : Sfx::Shot, near(f.x, f.z) * .8); shoot(f.x + dx * .5, f.z + dz * .5, f.dir, f.shot, s); break;
+	case Move::Hugg: audio.play(f.sz > 1.3 ? Sfx::Heavy : Sfx::Lunge, near(f.x, f.z) * .8); if (d < f.reach + .3 && std::fabs(wrapAngle(face - f.dir)) < 1.15) hurt(1, D.name); break;
+	case Move::Skudd: audio.play(f.cls == 1 ? Sfx::Hex : Sfx::Shot, near(f.x, f.z) * .8); shoot(f.x + dx * .5, f.z + dz * .5, f.dir, f.shot, s); break;
 	case Move::Sprang: f.st = St::Leap; f.t = .42; audio.play(Sfx::Dash, near(f.x, f.z) * .8); break;
 	case Move::Bolge:
 		audio.play(Sfx::Bell);
@@ -614,7 +627,7 @@ void Game::strike(Actor& f, double d, double face)
 		for (int i = 0; i < n; i++) shoot(f.x + dx, f.z + dz, f.dir + (i - (n - 1) / 2.) * .27, 5.4, s);
 		break;
 	}
-	case Move::Krans: audio.play(Sfx::Magic, near(f.x, f.z) * .8); s.life = 2.6; for (int i = -1; i <= 1; i++) shoot(f.x + dx * .5, f.z + dz * .5, f.dir + i * .32, f.shot, s); break;
+	case Move::Krans: audio.play(Sfx::Hex, near(f.x, f.z) * .8); s.life = 2.6; for (int i = -1; i <= 1; i++) shoot(f.x + dx * .5, f.z + dz * .5, f.dir + i * .32, f.shot, s); break;
 	case Move::Vekk:
 	{
 		audio.play(Sfx::Bell);
@@ -784,6 +797,7 @@ bool Game::target(double& x, double& z)
 
 void Game::step(double dt)
 {
+	score();
 	uiT += dt;
 	if (cardT > 0) cardT -= dt;
 	fade = std::max(0., fade - dt * 2.6);

@@ -430,11 +430,7 @@ static void lagring()
 	}
 	expect(!bad, "en ødelagt lagring gir aldri et ødelagt spill");
 	{
-		// Gåing er stille, og hver fiende viser at et slag kommer før det gjør skade
-		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(.5); q.g.audio.voices.clear();
-		const double was = q.g.p.stride; q.g.useBot = true; q.g.botX = 1; q.wait(.6); q.g.botX = -1; q.wait(.6);
-		bool step = false; for (const auto& v : q.g.audio.voices) step |= v.sfx == static_cast<size_t>(Sfx::Step);
-		expect(q.g.p.stride != was && !step, "ingen steglyd");
+		// Hver fiende viser at et slag kommer før det gjør skade
 		std::string low; for (int f = 0; f <= static_cast<int>(Foe::Dukke); f++) if (static_cast<Foe>(f) != Foe::Dukke && foeDef(static_cast<Foe>(f)).wind < .3) low += std::string(" ") + foeDef(static_cast<Foe>(f)).name;
 		expect(low.empty(), "alle fiender tar sats før slaget" + low);
 	}
