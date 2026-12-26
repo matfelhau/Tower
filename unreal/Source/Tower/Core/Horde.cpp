@@ -143,7 +143,7 @@ void Game::drawHorde()
 
 void Game::drawGlow()
 {
-	for (const Pot& q : pots) if (q.glow) R.ground(q.x, q.z, groundH(q.x, q.z), 1.3, [&](double a, double b, int X, int Y) { return Ink{q.glow, 1 - hyp(a, b) / (1.15 + .1 * std::sin(t * 3)) > .1 + R.dither(X, Y) * .8 ? 1 : 0}; });
+	for (const Pot& q : pots) if (q.glow && !q.gone) R.ground(q.x, q.z, groundH(q.x, q.z), 1.3, [&](double a, double b, int X, int Y) { return Ink{q.glow, 1 - hyp(a, b) / (1.15 + .1 * std::sin(t * 3)) > .1 + R.dither(X, Y) * .8 ? 1 : 0}; });
 }
 
 /** Skiltet øverst mens det står på. */

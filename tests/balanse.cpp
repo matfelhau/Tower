@@ -1,6 +1,7 @@
 // Måler vanskelighetsgraden med en bot. Boten er ikke et menneske: den ser alle angrep i det de starter, siden den leser tilstanden
 // og ikke bildet. Tallene er bare nyttige for å sammenligne utgaver, helter og dører, ikke for å si hvor vanskelig spillet føles.
-//   balanse <warrior|wizard|hunter> <dør 1-3> <ingen|alle ferdigheter> <antall runder>
+//   balanse <warrior|wizard|hunter> <dør 1-3> <ingen|alle ferdigheter> <antall runder> [farlig]
+// Boten går den trygge veien når det er to dører, eller den farlige hvis det er bedt om.
 // Kjør tests/balanse.sh for hele tabellen. Bygges med -fno-access-control.
 #include "Bot.h"
 #include <cstdio>
@@ -32,7 +33,7 @@ int main(int c, char** v)
 		g.rng = Rng(static_cast<u32>(n) * 7919u + 1); // samme runder i alle utgaver så lenge spillet trekker likt
 		g.startRun(door);
 		Bot b{g, Rng(static_cast<u32>(n) + 5), {}};
-		for (int t = 0; g.mode == Mode::Play && t < 900 * 30; t++) { b.act(); g.step(1 / 30.); }
+		for (int t = 0; g.mode == Mode::Play && t < 900 * 30; t++) { if (c > 5 && g.F.doors.size() == 2) g.F.gate = g.F.doors[1].front; b.act(); g.step(1 / 30.); }
 		wins += g.mode == Mode::End && g.won; stuck += g.mode != Mode::End;
 		floors += g.run.i + 1; time += g.run.time; hits += g.save.stats.count["hits taken"]; souls += g.run.souls;
 		if (g.mode == Mode::End && !g.won) cause[g.cause]++;

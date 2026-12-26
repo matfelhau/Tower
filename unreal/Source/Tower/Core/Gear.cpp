@@ -360,8 +360,8 @@ bool Gear::read(const std::string& k, int n, const std::string& rest)
 		else if (power(w, q)) it.powers.push_back(q);
 		else it.extra += " " + w;
 	}
-	if (k == "sold") { if (sold.size() < 500) sold.push_back(it); return true; }
 	auto same = [&](const Item& o) { return o.base == it.base && o.rarity == it.rarity && o.powers == it.powers && o.level == it.level && o.turned == it.turned && o.extra == it.extra; };
+	if (k == "sold") { if (sold.size() < 500 && std::none_of(sold.begin(), sold.end(), [&](const Item& o) { return o.id == n && same(o); })) sold.push_back(it); return true; }
 	const Item* had = find(n);
 	if (had && same(*had)) return true; // samme linje to ganger er samme gjenstand
 	if (had || n >= TopId) { if (std::none_of(spare.begin(), spare.end(), [&](const Item& o) { return o.id == n && same(o); })) spare.push_back(it); }

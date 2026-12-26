@@ -128,7 +128,7 @@ void Game::christen()
 {
 	const FloorSpec& s = F.spec;
 	const bool stair = run.endless;
-	if (s.hub || F.theme().boss || s.goal == Goal::Boss || (stair ? run.i < 5 : s.grade < 1 || !run.i)) return;
+	if (s.hub || F.theme().boss || s.goal == Goal::Boss || (stair ? run.i < 5 : s.grade < 1 || !run.i || s.road == Road::Gear)) return; // veien til gear har flere og sterkere fiender fra før
 	Rng r{s.seed ^ 0x4e414d45u};
 	const bool high = stair ? run.i >= 24 : s.grade > 1 && s.depth > 2 && run.loop > 0;
 	int many = r.next() < (stair ? std::min(.6, .25 + run.i * .01) : .4);

@@ -51,7 +51,8 @@ struct Keys
 		if (q != of.end()) for (size_t i = 0; i < in.digit.size(); i++) if (q->second.count("digit[" + std::to_string(i) + "]")) in.digit[i] = true;
 		if (k.size() == 1 && k[0] >= 'A' && k[0] <= 'Z') in.typed = std::string(1, static_cast<char>(k[0] - 'A' + 'a')); // bokstavene til navn står i en egen tabell
 		if (k == "SpaceBar") in.typed = " ";
-		if (q == of.end()) return !in.typed.empty() && letters.count(k);
+		if (k == "Hyphen" || k == "Apostrophe") in.typed = k == "Hyphen" ? "-" : "'";
+		if (q == of.end()) return !in.typed.empty() && (letters.count(k) || k.size() > 1);
 		for (const std::string& f : q->second) if (field.count(f)) in.*field.at(f) = true;
 		return true;
 	}
@@ -271,6 +272,73 @@ static void utgang()
 		const int hp = q.g.p.hp; q.g.hurt(q.g.p, 1, "test"); expect(q.g.p.hp == hp, "helten tar ikke skade på vei ut");
 		q.key("P"); expect(q.g.mode == Mode::Pause, "pause på vei gjennom døren"); q.key("P"); q.wait(3);
 		expect(q.g.run.i == 1, "neste etasje kommer etter pausen");
+	}
+}
+
+// ---------------------------------------------------------------- to utganger
+static void veier()
+{
+	{
+		// Etasjene: hvor det er to dører, og at begge veiene alltid kan fullføres
+		int forks = 0, wrong = 0, far = 0, close_ = 0, stuck = 0, chests = 0, swapped = 0, n = 0; std::array<double, 3> foes{};
+		for (u32 s = 1; s <= 40; s++) for (const DoorDef& d : doorDefs())
+		{
+			const std::vector<FloorSpec> plan = planDoor(d, s * 41);
+			for (size_t i = 0; i < plan.size(); i++)
+			{
+				const bool boss = plan[i].goal == Goal::Boss, want = d.grade && !boss && i + 1 < plan.size() && plan[i + 1].goal != Goal::Boss;
+				wrong += plan[i].fork != want && (i + 1 < plan.size() || !d.endless); forks += want;
+				if (boss) continue;
+				for (const Road r : {Road::None, Road::Souls, Road::Gear})
+				{
+					FloorSpec q = plan[i]; q.road = r; Floor F = buildFloor(q); n++; const std::vector<int> way = flood(unbarred(F, false), F.start); foes[static_cast<size_t>(r)] += static_cast<double>(F.foes.size());
+					wrong += F.spec.seed != q.seed || F.doors.size() != (q.fork ? 2u : 1u);
+					for (const Doorway& w : F.doors) { stuck += way[static_cast<size_t>(w.front)] < 0; wrong += (w.road != Road::None) != q.fork; }
+					if (q.fork)
+					{
+						const Cell &a = F.cells[static_cast<size_t>(F.doors[0].front)], &b = F.cells[static_cast<size_t>(F.doors[1].front)]; const double gap = hyp(a.i - b.i, a.j - b.j);
+						wrong += a.room != b.room || F.doors[0].road != Road::Souls || F.doors[1].road != Road::Gear; far += gap > 9; close_ += gap < 4; swapped += a.i - a.j < b.i - b.j;
+					}
+					int here = 0; const std::vector<int> all = flood(unbarred(F, true), F.start);
+					for (const Pot& o : F.pots) if (o.road != Road::None)
+					{
+						here++; const Cell& c = F.cells[static_cast<size_t>(at(rnd(o.x), rnd(o.z)))]; wrong += o.road != r || c.room != F.gate_().room || o.kind < 3;
+						stuck += way[static_cast<size_t>(at(c.i, c.j))] < 0; for (const Doorway& w : F.doors) wrong += hyp(w.x() - o.x, w.z() - o.z) < 1.2;
+					}
+					chests += here != (r != Road::None);
+				}
+			}
+		}
+		expect(forks > 300 && !wrong, "to dører i samme rom når neste etasje ikke er sjefens, aldri i The First Steps: " + std::to_string(wrong) + " feil av " + std::to_string(n));
+		expect(!stuck, "begge dørene og kisten kan alltid nås"); expect(!chests, "veien har akkurat én kiste med det som ble lovet"); expect(!close_ && far < forks * 3 / 5, "dørene står hver for seg, men nær nok: " + std::to_string(far) + " av " + std::to_string(forks * 3) + " er lenger fra hverandre enn 9 ruter"); expect(swapped > forks / 2 && swapped < forks * 5 / 2, "hvilken side som er trygg, varierer");
+		expect(foes[1] < foes[0] * .9 && foes[2] > foes[0] * 1.15, "færre fiender på den trygge veien og flere på den farlige");
+	}
+	for (const int door : {1, 3}) for (const Road r : {Road::Souls, Road::Gear})
+	{
+		// Hele veien: velge dør, komme fram, og få det skiltet lovet
+		Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.startRun(door); const std::string at_ = std::string(door > 2 ? "The Endless Stair" : "The Bell Tower") + (r == Road::Gear ? ", farlig: " : ", trygg: "); q.g.foes.clear(); q.g.p.inv = 1e9;
+		const size_t k = r == Road::Gear; q.wait(.1); expect(q.g.F.doors.size() == 2 && q.g.F.doors[k].road == r, at_ + "første etasje har to dører");
+		const Doorway d = q.g.F.doors[k]; auto stand_ = [&](double o) { q.g.p.x = d.x() + (d.fx ? o : 0); q.g.p.z = d.z() + (d.fx ? 0 : o); };
+		stand_(1.4); q.wait(.2); expect(q.g.nearWay() == static_cast<int>(k) && q.g.signBox[2] > 0, at_ + "skiltet vises før dørene er åpne"); stand_(.5); q.wait(.5); expect(q.g.leaving < 0 && q.g.run.i == 0, at_ + "en stengt dør slipper ingen inn");
+		q.g.F.need = 0; q.wait(2.5); for (int i = 0; i < 4 && q.g.mode != Mode::Play; i++) { q.key("One"); q.wait(1.5); q.key("Enter"); q.wait(1.5); } expect(q.g.run.i == 1 && q.g.F.spec.road == r && q.g.run.plan[1].road == r, at_ + "neste etasje er den man valgte");
+		int found = 0; for (Pot& o : q.g.pots) if (o.road == r) { found++; const int souls = static_cast<int>(q.g.souls.size()); const size_t drops = q.g.drops.size(); q.g.smash(o, 0, 1); expect(r == Road::Souls ? static_cast<int>(q.g.souls.size()) == souls + roadSouls(1) && q.g.drops.size() == drops : q.g.drops.size() == drops + 1 && q.g.drops.back().it.rarity >= Rarity::Rare, at_ + "kisten gir det skiltet lovet"); }
+		expect(found == 1 && q.g.save.stats.count[r == Road::Gear ? "roads.gear" : "roads.souls"] == 1, at_ + "og valget telles");
+	}
+	{
+		// Skiltet i ulike størrelser: innenfor skjermen og aldri over helten
+		int seen_ = 0, over_ = 0, out = 0, map_ = 0;
+		for (const auto& z : {std::pair<int, int>{1280, 720}, {1920, 1080}, {2560, 1440}}) for (u32 s = 1; s <= 12; s++)
+		{
+			Play q(s); q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.resize(z.first, z.second); q.g.startRun(s % 3 ? 1 : 3); q.g.foes.clear(); q.g.p.inv = 1e9; if (s % 2) { q.g.F.need = 0; }
+			for (const Doorway& d : std::vector<Doorway>(q.g.F.doors)) for (const auto& o : {std::pair<double, double>{1.2, 0}, {1.6, 1.4}, {1.6, -1.4}, {2.6, 0}})
+			{
+				const double x = d.x() + (d.fx ? o.first : o.second), y = d.z() + (d.fx ? o.second : o.first); if (!q.g.stand(x, y)) continue;
+				q.g.p.x = x; q.g.p.z = y; q.wait(1.2); const auto b = q.g.signBox, h = q.g.heroBox; if (!b[2]) { out += q.g.leaving < 0; continue; }
+				const auto m = q.g.mapBox(); map_ += b[0] + b[2] > m[0] && b[1] < m[3]; seen_++; over_ += b[0] < h[0] + h[2] && h[0] < b[0] + b[2] && b[1] < h[1] + h[3] && h[1] < b[1] + b[3]; out += b[0] < 0 || b[1] < 0 || b[0] + b[2] > q.g.shownW() || b[1] + b[3] > q.g.shownH();
+			}
+		}
+		expect(!map_, "skiltet ligger aldri over kartet eller teksten under det (" + std::to_string(map_) + ")");
+		expect(seen_ > 100 && !over_ && !out, "skiltet dekker aldri helten og er alltid på skjermen (" + std::to_string(seen_) + " plasser, " + std::to_string(over_) + " over helten, " + std::to_string(out) + " utenfor)");
 	}
 }
 
@@ -1675,6 +1743,13 @@ static void gear()
 		Save b; b.read("build=7 warrior\nbuild=1 knight\nbuildname=0 wizard " + std::string(300, 'x') + "\nbuildname=1 wizard \x01\x02\ntalent2=5 warrior nothing\nwear2=999 warrior head\nwear2=x\nslot2=9 warrior slam\n"); expect(b.build(Cls::Wizard).title(0).size() == 16 && b.build(Cls::Wizard).title(1) == "Second Build" && b.write().find("knight") != std::string::npos, "skadede linjer krasjer ikke"); b.changeBuild(Cls::Warrior); expect(!b.gear.on(Cls::Warrior, GearSpot::Head), "og gir ikke gear som ikke finnes");
 	}
 	{
+		// Å selge og kjøpe tilbake er ikke å tjene gull, og en linje som står to ganger, er én ting
+		Play q; q.g.save.cleared = {"steps"}; Gear& G = q.g.save.gear; const int ring = G.add(make("ring", Rarity::Rare, {{"crit", 1}})); q.g.enterHub(); q.wait(.3); q.g.openWindow(Mode::Forge); q.g.openForge(0); q.wait(.1); const int had = q.g.save.stats.count["gold"];
+		q.g.press(ForgeCell); q.g.press(ForgeDo); expect(!G.find(ring) && q.g.save.stats.count["gold"] > had, "solgt gear teller som tjent gull"); q.g.press(ForgeSold); expect(G.items.size() == 1 && q.g.save.stats.count["gold"] == had, "men ikke når det kjøpes tilbake");
+		q.g.press(ForgeCell); q.g.press(ForgeDo); std::string w = q.g.save.write(); const size_t a = w.find("sold="), b = w.find('\n', a); w += w.substr(a, b - a + 1); Save t; t.read(w); expect(a != std::string::npos && t.gear.sold.size() == 1, "samme sold-linje to ganger kan bare kjøpes tilbake én gang");
+		q.g.openWindow(Mode::Builds); q.g.press(BuildName); for (const char* k : {"R", "Hyphen", "Apostrophe", "S"}) q.key(k); expect(q.g.draft == "R-'s", "navn kan ha apostrof og bindestrek: " + q.g.draft);
+	}
+	{
 		Play q; q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.save.souls = 1000; Gear& G = q.g.save.gear; const int stout = G.add(make("ring", Rarity::Common, {{"hearts", 1}})), helm = G.add(make("helm", Rarity::Common, {{"crit", 1}})); G.wear(Cls::Warrior, GearSpot::Ring1, stout); q.g.save.learn(Cls::Warrior, 0);
 		q.g.enterHub(); q.wait(.3); const Cell& c = q.g.F.cells[static_cast<size_t>(q.g.F.stone)]; q.g.p.x = c.i + 1; q.g.p.z = c.j; q.wait(.6); q.key("E"); q.wait(.1); expect(q.g.mode == Mode::Builds, "E ved The Stone of Deeds åpner oppsettene");
 		const int max = q.g.p.max, souls = q.g.save.souls, spent = q.g.save.tree(Cls::Warrior).spent(); q.g.press(BuildSwap); expect(!q.g.save.build(Cls::Warrior).active, "uten et andre oppsett er det ingenting å bytte til");
@@ -1811,7 +1886,7 @@ int main(int c, char** v)
 {
 	const std::string only = c > 1 ? v[1] : "";
 	if (only == "bilder") { bilder(c > 2 ? v[2] : "."); return 0; }
-	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"vindu", vindu}, {"journal", journal}, {"gear", gear}, {"lagring", lagring}, {"evner", evner}, {"echoes", echoes}, {"stair", stair}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
+	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"veier", veier}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"vindu", vindu}, {"journal", journal}, {"gear", gear}, {"lagring", lagring}, {"evner", evner}, {"echoes", echoes}, {"stair", stair}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
 	int ran = 0;
 	for (const auto& q : groups) if (only.empty() || only == q.first) { std::printf("-- %s\n", q.first); q.second(); ran++; }
 	if (!ran) { std::printf("Ukjent gruppe: %s\n", only.c_str()); return 2; }

@@ -576,23 +576,49 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		}
 		if (bd > 1e8) return false;
 		F.doors.push_back(best);
-		F.gate = best.front;
-		for (int o = -1; o <= 1; o++) { const int n = best.fx ? at(best.i + 1, best.j + o) : at(best.i + o, best.j + 1); F.cells[static_cast<size_t>(n)].keep = true; used[static_cast<size_t>(n)] = 1; }
+		if (spec.fork)
+		{
+			// Den andre døren står i samme rom, helst i den andre veggen og så nær at begge er på skjermen
+			Doorway other; double od = 1e9;
+			for (const Wall& w : F.walls)
+			{
+				Doorway d;
+				if (w.fx == w.fz || !doorAt(F, w.i, w.j, w.fx, d)) continue;
+				const Cell &f = F.cells[static_cast<size_t>(d.front)], &g = F.cells[static_cast<size_t>(best.front)]; const double gap = hyp(f.i - g.i, f.j - g.j);
+				if (f.room != g.room || gap < 4 || reach[static_cast<size_t>(d.front)] <= 7) continue;
+				if (const double q = gap + (d.fx == best.fx ? 5 : 0); q < od) { od = q; other = d; }
+			}
+			if (od > 1e8) return false;
+			F.doors.push_back(other);
+			if (Rng(spec.seed * 53u + 5u).next() < .5) std::swap(F.doors[0], F.doors[1]); // hvilken side som er trygg, varierer
+			F.doors[0].road = Road::Souls; F.doors[1].road = Road::Gear;
+		}
+		F.gate = F.doors[0].front;
+		for (const Doorway& d : F.doors) for (int o = -1; o <= 1; o++) { const int n = d.fx ? at(d.i + 1, d.j + o) : at(d.i + o, d.j + 1); F.cells[static_cast<size_t>(n)].keep = true; used[static_cast<size_t>(n)] = 1; }
 	}
 	if (cages) { if (!raisePorts(F, r, sr, er, used)) return false; fillCages(F, r); }
-	if (F.horde >= 0)
+	// En kiste inntil veggen i et rom, så nær punktet som mulig
+	auto chest = [&](int id, double x, double z, Pot& out)
 	{
-		// Kisten får plass inntil veggen, nær midten av rommet
-		const Room& m = F.rooms[static_cast<size_t>(F.horde)]; double best = 1e9; int spot = -1; bool side = false;
-		for (const int n : roomCells(m.id)) for (const bool fx : {false, true})
+		double best = 1e9; int spot = -1; bool side = false;
+		for (const int n : roomCells(id)) for (const bool fx : {false, true})
 		{
 			const Cell& c = F.cells[static_cast<size_t>(n)]; const int a = fx ? c.i - 1 : c.i, e = fx ? c.j : c.j - 1;
 			if (std::none_of(F.walls.begin(), F.walls.end(), [&](const Wall& w) { return w.i == a && w.j == e && (fx ? w.fx : w.fz); })) continue;
-			if (const double d = hyp(c.i - m.cx, c.j - m.cz) + fx * .1; d < best) { best = d; spot = n; side = fx; }
+			if (const double d = hyp(c.i - x, c.j - z) + fx * .1; d < best) { best = d; spot = n; side = fx; }
 		}
 		if (spot < 0) return false;
 		used[static_cast<size_t>(spot)] = 1; F.cells[static_cast<size_t>(spot)].keep = true;
-		F.prize = {spot / GridN - (side ? .2 : 0), spot % GridN - (side ? 0 : .2), side ? 4 : 3};
+		out.x = spot / GridN - (side ? .2 : 0); out.z = spot % GridN - (side ? 0 : .2); out.kind = side ? 4 : 3;
+		return true;
+	};
+	if (F.horde >= 0) { const Room& m = F.rooms[static_cast<size_t>(F.horde)]; if (!chest(m.id, m.cx, m.cz, F.prize)) return false; }
+	if (spec.road != Road::None && !T.boss)
+	{
+		// Det veien lovet, står ved utgangen, så ingen går forbi det uten å se det
+		Pot c{0, 0, 3}; const bool gear = spec.road == Road::Gear; c.road = spec.road; c.glow = hexColor(gear ? "#ff9a3c" : "#3cc4ae"); c.loot = gear ? 1 : roadSouls(spec.depth);
+		if (!chest(F.gate_().room, F.gate_().i, F.gate_().j, c)) return false;
+		F.pots.push_back(c);
 	}
 	// Sangerne og lysene i salen til The Choirmaster. Hver sanger har et lys i nærheten
 	constexpr int Singers[][2] = {{-5, 1}, {5, -3}, {0, -6}}, Lamps[][2] = {{-7, 3}, {7, -1}, {-3, -7}, {4, 5}};
@@ -616,7 +642,7 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		std::map<int, int> crowd;
 		for (const int id : others)
 		{
-			const int full = 4 + (r.next() < .35 + spec.depth * .12 ? 1 : 0) + std::min(2, spec.loop), n = std::max(1, rnd(full * spec.crowd));
+			const int full = 4 + (r.next() < .35 + spec.depth * .12 ? 1 : 0) + std::min(2, spec.loop), n = std::max(1, rnd(full * spec.crowd * (spec.road == Road::Souls ? .8 : spec.road == Road::Gear ? 1.3 : 1)));
 			crowd[id] = n;
 		}
 		// I det rolige rommet er det ingen, og skatten har høyst tre vakter. Hvert kamprom får høyst én av dem som blir til overs
@@ -810,6 +836,7 @@ FloorSpec stairFloor(u32 seed, int i)
 	if (part > 1 && !T.boss) if (const Rule more = mixed[static_cast<size_t>((n + 1) % 4)]; !s.has(more)) s.rules.push_back(more);
 	s.goal = T.boss ? Goal::Boss : s.has(Rule::Morke) ? Goal::Lys : q.pick(T.goals);
 	s.boss = part % 2 ? Foe::Klokkeren : Foe::Vokter;
+	s.fork = n < 3; // etasjen under sjefen har én dør, og sjefen også
 	s.grade = part ? 2 : 1; s.depth = i; s.crowd = std::min(2.2, .9 + .06 * i);
 	s.seed = static_cast<u32>(q.range(1, 1000000000));
 	return s;
@@ -838,6 +865,8 @@ std::vector<FloorSpec> planDoor(const DoorDef& d, u32 seed)
 		if (q < 1 / 3.) { s.theme = Theme::Koret; s.boss = Foe::Kormester; s.rules = {Rule::Morke}; }
 		else if (q < 2 / 3.) { s.theme = Theme::Hoffet; s.boss = Foe::Dronning; s.rules = {Rule::Tidevann}; }
 	}
+	// To utganger når neste etasje ikke er sjefens. The First Steps har én dør hele veien
+	if (d.grade) for (size_t i = 0; i + 1 < plan.size(); i++) plan[i].fork = plan[i].goal != Goal::Boss && plan[i + 1].goal != Goal::Boss;
 	// The Horde kommer i to av tre runder. Egen trekning, så resten av runden er den samme
 	Rng h(seed * 97u + 13u); std::vector<size_t> fit;
 	for (size_t i = 1; i < plan.size(); i++) if (d.grade && plan[i].theme != Theme::Celler && plan[i].goal != Goal::Boss) fit.push_back(i);

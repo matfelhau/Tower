@@ -45,6 +45,8 @@ struct Bot
 		for (const Actor& f : g.foes) { const double d = hyp(f.x - p.x, f.z - p.z); if (f.inReach() && f.st != St::Idle && d < nd && sees(f)) { nd = d; foe = &f; } }
 		double x = 0, z = 0;
 		const bool aim = g.target(x, z);
+		// Alltid den samme av to dører, så boten ikke snur fram og tilbake. Er målet en spak, står det
+		if (g.open) for (const Doorway& d : g.F.doors) if (const Cell& q = g.F.cells[static_cast<size_t>(d.front)]; q.i == x && q.j == z) { x = g.F.gate_().i; z = g.F.gate_().j; break; }
 		if (aim && !g.open)
 		{
 			// Nærmest å gå til, ikke i luftlinje. Ellers kan boten snu fram og tilbake mellom to mål
