@@ -69,6 +69,8 @@ private:
 	bool AdoptOldSave() const;
 	/** Lagringen finnes, men kunne ikke leses. Da skrives det aldri til den i denne økten. */
 	bool bKeepSave = false;
+	/** Når en mislykket lagring skal prøves igjen, i sekunder. 0 er aldri. */
+	double StoreAgain = 0;
 	void Store();
 	static void Upload(TObjectPtr<UTexture2D>& Texture, int32 Width, int32 Height, const uint32* Pixels);
 };

@@ -71,6 +71,17 @@ bool ATowerController::AdoptOldSave() const
 	{
 		return true;
 	}
+	// Stoppet maskinen midt i et bytte, ligger fremgangen i en av disse
+	for (const TCHAR* Ending : {TEXT(".new"), TEXT(".bak")})
+	{
+		FString Text;
+		if (FFileHelper::LoadFileToString(Text, *(Target + Ending)) && Text.Contains(TEXT("souls=")))
+		{
+			const bool bSaved = Files.Copy(*Target, *(Target + Ending), false) == COPY_OK;
+			UE_LOG(LogTower, Warning, TEXT("Lagring hentet fra %s: %s"), Ending, bSaved ? TEXT("ja") : TEXT("nei"));
+			return bSaved;
+		}
+	}
 	const FString Name = FPaths::GetCleanFilename(Target);
 	TArray<FString> Found;
 	Found.Add(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / Name));
@@ -177,11 +188,19 @@ void ATowerController::Store()
 		{
 			return;
 		}
-		// Skriv ved siden av og bytt til slutt, så et avbrudd aldri ødelegger lagringen
+		// Skriv ved siden av og bytt til slutt. Forrige lagring beholdes som .bak, så det alltid finnes en hel fil.
+		IFileManager& Files = IFileManager::Get();
 		const FString Path = SavePath(), Fresh = Path + TEXT(".new");
-		if (FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Game->save.write().c_str())), *Fresh, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+		bool bStored = FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Game->save.write().c_str())), *Fresh, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		if (bStored && Files.FileExists(*Path))
 		{
-			IFileManager::Get().Move(*Path, *Fresh, true);
+			bStored = Files.Copy(*(Path + TEXT(".bak")), *Path, true) == COPY_OK;
+		}
+		bStored = bStored && Files.Move(*Path, *Fresh, true);
+		if (!bStored)
+		{
+			UE_LOG(LogTower, Warning, TEXT("Kunne ikke lagre, prøver igjen"));
+			StoreAgain = FPlatformTime::Seconds() + 5;
 		}
 	}
 }
@@ -248,6 +267,11 @@ void ATowerController::PlayerTick(float DeltaTime)
 	bHadFocus = bFocus;
 
 	Game->tick(DeltaTime, In);
+	if (StoreAgain > 0 && FPlatformTime::Seconds() > StoreAgain)
+	{
+		StoreAgain = 0;
+		Game->saveDirty = true;
+	}
 	if (Game->saveDirty)
 	{
 		Store();
