@@ -718,7 +718,7 @@ private:
 	void outlines();
 	/** Finner det helten står ved. */
 	void reachFor(const std::vector<Thing>& l);
-	void hearth(); /** To utganger (Ways.cpp). */ void takeRoad(Road r); int nearWay() const; void waySign();
+	void hearth(); /** To utganger (Ways.cpp). */ void takeRoad(Road r); int nearWay() const; void waySign(); /** Kartet øverst til høyre med teksten under: venstre kant, topp, høyre kant og bunn. */ std::array<int, 4> mapBox();
 	void sign(const Thing& a, bool near_);
 	void ask();
 	int keycap(int x, int y, const std::string& s, bool show = true);

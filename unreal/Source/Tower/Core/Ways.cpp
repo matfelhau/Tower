@@ -79,6 +79,13 @@ int Game::nearWay() const
 	return n;
 }
 
+std::array<int, 4> Game::mapBox()
+{
+	const bool s = tight(); const int M = s ? 12 : 16, W = shownW(); int w = std::max({s ? 124 : 176, U.textWidth(F.name()), U.textWidth(goalLine())}), h = (s ? 78 + 22 : 108 + 27) + 14;
+	if (run.endless) { int n = 0; const std::string a = ahead(n); w = std::max({w, U.textWidth(a), n ? U.textWidth("Boss on the next floor") : 0}); h = (s ? 78 + 40 + 15 : 108 + 52 + 17) + 14; }
+	return {W - M - w - 6, 0, W, M + h};
+}
+
 /** Skiltet: hva som venter, og hva det koster. Det vises også før dørene åpner seg. */
 void Game::waySign()
 {
@@ -93,9 +100,10 @@ void Game::waySign()
 	const int W = shownW(), H = shownH(), w = std::max({U.textWidth(name), U.textWidth(a), U.textWidth(b)}) + 24, h = 60, tip = ux(X);
 	int px, py; R.project(p.x, p.y, p.z, px, py);
 	const int hx0 = ux(px - 20) - 4, hx1 = ux(px + 20) + 4, hy0 = uy(py - 60), hy1 = uy(py + 4), over_ = uy(Y - 16) - h - 10, mid = clampi(tip - w / 2, 6, W - w - 6), top = cardT > 0 ? 110 : horde.wave && horde.wave != Horde::Done ? 72 : 8;
-	auto fits = [&](int q, int v) { return v >= top && v + h + 6 <= H && q >= 6 && q + w + 6 <= W && (q - 3 >= hx1 || q + w + 3 <= hx0 || v - 9 >= hy1 || v + h + 9 <= hy0); };
+	const auto map_ = mapBox();
+	auto fits = [&](int q, int v) { return (q + w + 3 <= map_[0] || v >= map_[3] + 3) && v >= top && v + h + 6 <= H && q >= 6 && q + w + 6 <= W && (q - 3 >= hx1 || q + w + 3 <= hx0 || v - 9 >= hy1 || v + h + 9 <= hy0); };
 	int x = mid, y = std::max(top, over_); bool above = y == over_;
-	if (!fits(mid, over_)) for (const auto& q : {std::pair<int, int>{hx1 + 6, over_}, {hx0 - w - 6, over_}, {hx1 + 6, hy0}, {hx0 - w - 6, hy0}, {mid, hy1 + 12}}) if (fits(q.first, q.second)) { x = q.first; y = q.second; above = y == over_; break; }
+	if (!fits(mid, over_)) for (const auto& q : {std::pair<int, int>{hx1 + 6, over_}, {hx0 - w - 6, over_}, {hx1 + 6, hy0}, {hx0 - w - 6, hy0}, {std::min(hx1 + 6, W - w - 6), std::max(hy0, map_[3] + 3)}, {mid, hy1 + 12}, {std::min(mid, map_[0] - w - 4), hy1 + 12}, {hx0 - w - 6, map_[3] + 3}}) if (fits(q.first, q.second)) { x = q.first; y = q.second; above = y == over_; break; }
 	signBox = {x, y, w, h}; heroBox = {hx0, hy0, hx1 - hx0, hy1 - hy0};
 	U.rect(x - 2, y - 2, w + 4, h + 4, Line); U.rect(x - 1, y - 1, w + 2, h + 2, Edge); U.rect(x, y, w, h, Ground);
 	if (above) { const int cx = clampi(tip, x + 9, x + w - 9); for (int k = 0; k < 6; k++) { U.rect(cx - 7 + k, y + h + 1 + k, 14 - 2 * k, 1, Line); U.rect(cx - 6 + k, y + h + 1 + k, 12 - 2 * k, 1, Edge); } }
