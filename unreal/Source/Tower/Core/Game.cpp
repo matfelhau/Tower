@@ -464,7 +464,10 @@ void Game::release(Player& h)
 	audio.play(h.cls == Cls::Wizard ? Sfx::Magic : Sfx::Shot, near(h.x, h.z));
 	Shot s{};
 	s.mine = true; s.by = who(h); s.dmg = C.dmg + (third && skill(Skill::Egg)); s.pierce = C.pierce; s.splash = C.splash * (skill(Skill::Sprett) ? 1.35 : 1); s.knock = C.knock; s.life = C.range / C.shot * reach(); s.kind = h.cls == Cls::Wizard ? 1 : 2;
-	shoot(h.x + dx * .55, h.z + dz * .55, h.dir, C.shot, s);
+	// Står noen helt oppå helten, starter skuddet i helten selv. Ellers ville det begynt bak fienden.
+	const bool hugged = std::any_of(foes.begin(), foes.end(), [&](const Actor& f) { return f.alive() && hyp(f.x - h.x, f.z - h.z) < .45; });
+	const double out = hugged ? 0 : .55;
+	shoot(h.x + dx * out, h.z + dz * out, h.dir, C.shot, s);
 	h.lx = -dx * 1.8; h.lz = -dz * 1.8;
 	extras(h, third);
 }
