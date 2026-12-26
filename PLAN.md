@@ -183,7 +183,7 @@ Sjekket 26. desember 2026.
 | Next Fest | Med 0.9.0 | [14. til 21. juni 2027](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027): påmelding innen 25. april, demo til godkjenning innen 17. mai for å være med i pressevisningen. Neste er i oktober 2027. [Februar er avlyst](https://www.keengamer.com/articles/news/valve-cancels-the-february-2027-steam-next-fest/). |
 | Opplysning om AI | Med Steam-siden | Steam ber om at [grafikk, kode og lyd laget med AI-hjelp oppgis](https://partner.steamgames.com/doc/gettingstarted/contentsurvey). Det gjelder dette spillet. |
 | Unreal | Etter lansering | [5 % av omsetningen over 1 million dollar](https://www.gamingonlinux.com/2026/12/epic-games-get-more-generous-with-the-new-unreal-engine-5-9-eula/page=1/). |
-| Lisenser | Før 0.9.0 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene er CC0, og forfatter og kilde står i `tools/sound/src/CREDITS.md`. Alle kildesidene er ikke åpnet én for én ennå. |
+| Lisenser | Før 0.9.0 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene er CC0, og forfatter og kilde står i `tools/sound/src/CREDITS.md`. 13 kildesider lot seg ikke lese automatisk og må åpnes i en nettleser. Listen kommer i CREDITS.md med #63. |
 
 [Forslag] Velg juni eller oktober når 0.3.0 er spilt, og senest i midten av april. Er ikke 0.4.0 god da, tar vi oktober.
 
