@@ -425,7 +425,7 @@ void Renderer::build(Floor& floor)
 	{
 		const Cell& e = floor.cells[static_cast<size_t>(q.cell)];
 		const int kind = fl(q.v * 4);
-		addProp(id + "_d" + std::to_string(k == Theme::Kapell && kind == 2 ? 0 : kind), e.i + q.x, e.h, e.j + q.z, q.cell);
+		addProp(id + "_d" + std::to_string((k == Theme::Kapell || k == Theme::Druknet) && kind == 2 ? 0 : kind), e.i + q.x, e.h, e.j + q.z, q.cell);
 	}
 	for (const Doorway& q : floor.doors) addProp(q.fx ? "porX" : "porZ", q.x(), 0, q.z(), -1);
 	for (const Fixture& q : floor.fixtures) { const Cell& e = floor.cells[static_cast<size_t>(q.cell)]; addProp(q.prop, e.i + q.x, e.h, e.j + q.z, -1); }

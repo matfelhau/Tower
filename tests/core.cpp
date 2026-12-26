@@ -300,6 +300,8 @@ static void input(Game& g, const std::string& dir)
 		}
 		int n = 0, bad = 0;
 		for (u32 seed = 1; seed <= 300; seed++) { Floor f = buildFloor(planRun(seed, 0)[seed % 4]); for (const Pot& q : f.pots) { n++; const Cell* c = f.cell(at(rnd(q.x), rnd(q.z))); bad += !c || !c->isFree() || c->keep; } }
+		int chests = 0; for (u32 seed = 1; seed <= 60; seed++) { FloorSpec e; e.theme = Theme::Druknet; e.seed = seed; for (const Pot& q : buildFloor(e).pots) chests += q.kind > 2; }
+		expect(chests > 30, "The Drowned Hall har kister som kan knuses");
 		expect(n > 1500 && !bad, "krukker står på gulvet og ikke i veien");
 	}
 	{

@@ -102,7 +102,7 @@ struct Play
 		return false;
 	}
 	/** Fra ruten foran en dør og rett inn i åpningen, til etasjen skifter. */
-	bool enter(size_t door, double limit = 6)
+	bool enter(size_t door, double limit = 6, bool press = true)
 	{
 		const Doorway d = g.F.doors[door];
 		const int floor = g.run.i; const bool hub = g.F.spec.hub;
@@ -112,6 +112,7 @@ struct Play
 		{
 			const double x = d.x() - (d.fx ? 1 : 0) - g.p.x, z = d.z() - (d.fx ? 0 : 1) - g.p.z, l = std::max(hyp(x, z), 1e-6);
 			Input in; in.moveX = (x - z) / l; in.moveY = -(x + z) / l; in.usesPad = true;
+			in.use = hub && press && t < 1 / 90.;
 			g.tick(1 / 60., in);
 		}
 		return moved();
@@ -330,6 +331,7 @@ static void dorer()
 		q.key("Enter"); q.wait(.5); expect(q.g.F.spec.hub, "Enter tar helten tilbake til The Hearth");
 		q.wait(4);
 	}
+	expect(!q.enter(0, 2, false) && q.g.F.spec.hub && q.g.tipB.find("enter") != std::string::npos, "å gå mot en dør starter ingen runde, men viser knappen");
 	q.enter(0); expect(!q.g.F.spec.hub && q.g.run.door == 0, "en klart dør kan spilles igjen");
 }
 
@@ -594,6 +596,14 @@ static void helter()
 		q.g.hurt(q.g.p, 99, "test"); q.wait(.1);
 		expect(q.g.p.cls == Cls::Hunter && !q.g.p.down && q.g.party[1].down && q.g.over <= 0 && q.g.mode == Mode::Play, "faller den ene, styrer spilleren den andre");
 		q.g.hurt(q.g.p, 99, "test"); q.wait(2); expect(q.g.mode == Mode::End, "runden er tapt når alle er nede");
+	}
+	{
+		// Våpenet er hylstret i The Hearth, men ikke i øvingsrommet og ikke i tårnet
+		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(.5); Input in; in.attack = true;
+		for (int i = 0; i < 30; i++) q.g.tick(1 / 60., in);
+		expect(q.g.p.hit <= 0 && q.g.save.stats.count.empty(), "ingen slag i The Hearth");
+		q.g.p.x = q.g.F.rooms[2].cx; q.g.p.z = q.g.F.rooms[2].cz + 1; q.wait(.2); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i øvingsrommet");
+		q.g.startRun(0); q.wait(.1); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i tårnet");
 	}
 	{
 		// Et trykk går ikke tapt i et bilde som er kortere enn et trinn, og det gjelder bare én gang

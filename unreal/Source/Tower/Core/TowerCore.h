@@ -114,7 +114,7 @@ struct Cell
 	int i = 0, j = 0; double h = 0; bool used = false, solid = false, keep = false, bare = false; int room = -1;
 	bool isFree() const { return used && !solid; }
 };
-/** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne. */
+/** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne, 3 og 4 kiste inntil veggen langs x og z. */
 struct Pot { double x, z; int kind; bool gone = false; };
 struct Room { int id = 0; RoomType type = RoomType::Hall; int cx = 0, cz = 0; bool low = false; std::vector<int> links; };
 struct Wall { int i = 0, j = 0; bool fx = false, fz = false; double h = 0; int dc = -1; };
@@ -407,7 +407,7 @@ public:
 
 private:
 	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Bit> bits; std::vector<Effect> fx; std::vector<std::array<double, 3>> motes;
-	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false; double mouseX = .5, mouseY = .5;
+	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false, padUsed = false; double mouseX = .5, mouseY = .5;
 	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string tip, tipB, opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
@@ -419,6 +419,10 @@ private:
 	/** Tilfeldigheter som bare vises: gnister, støv og risting. */
 	double spark() { return sparks.next(); }
 	void passOn();
+	/** I The Hearth er våpenet hylstret, unntatt i øvingsrommet. */
+	bool peaceful() const { return F.spec.hub && lastRoom != 2; }
+	/** Knappen for å bruke noe, på det spilleren holder i. */
+	std::string useKey() const { return padUsed ? "Y: " : "E: "; }
 	bool stand(double x, double z, double r = .26);
 	bool has(Rule r) const { return F.spec.has(r); }
 	double groundH(double x, double z) { const Cell* c = cellAt(x, z); return c ? c->h : 0; }
