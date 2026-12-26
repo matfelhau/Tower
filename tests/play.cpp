@@ -1714,6 +1714,26 @@ static void gear()
 		Save b; b.read("build=7 warrior\nbuild=1 knight\nbuildname=0 wizard " + std::string(300, 'x') + "\nbuildname=1 wizard \x01\x02\ntalent2=5 warrior nothing\nwear2=999 warrior head\nwear2=x\nslot2=9 warrior slam\n"); expect(b.build(Cls::Wizard).title(0).size() == 16 && b.build(Cls::Wizard).title(1) == "Second Build" && b.write().find("knight") != std::string::npos, "skadede linjer krasjer ikke"); b.changeBuild(Cls::Warrior); expect(!b.gear.on(Cls::Warrior, GearSpot::Head), "og gir ikke gear som ikke finnes");
 	}
 	{
+		// Alt som er solgt, kan kjøpes tilbake: også etter lagring (sak 209), og det eldste uten å kjøpe det nyeste først (sak 210)
+		for (const auto& z : {std::pair<int, int>{1920, 1080}, {1280, 720}})
+		{
+			Play q; q.g.save.cleared = {"steps"}; q.g.resize(z.first, z.second); Gear& G = q.g.save.gear; const std::string at_ = " (" + std::to_string(z.first) + ")"; const int first = G.add(make("ring", Rarity::Common, {{"crit", 1}})); q.g.enterHub(); q.wait(.3); q.g.openWindow(Mode::Forge); q.g.openForge(0); q.wait(.1); q.g.press(ForgeAll); q.g.press(ForgeDo);
+			for (int i = 0; i < 600; i++) G.add(make("ring", Rarity::Common, {{"haste", 1}})); q.g.press(ForgeAll); q.g.press(ForgeDo); expect(G.items.empty() && G.sold.size() == 601 && G.sold[0].id == first, "601 ting er solgt" + at_);
+			Save t; t.read(q.g.save.write()); expect(t.gear.sold.size() == 601 && t.write() == q.g.save.write(), "alle salgene er der etter lagring" + at_);
+			q.g.save.gold = 8; q.g.press(ForgeSwap); q.wait(.1); std::set<int> seen_; int pages = 0;
+			for (; pages < 200; pages++)
+			{
+				for (const Button& b : q.g.buttons) if (b.id >= ForgeSold && b.id < ForgeSold + 9) seen_.insert(static_cast<int>(G.sold.size()) - 1 - q.g.soldPage * q.g.soldRows - (b.id - ForgeSold));
+				if (std::none_of(q.g.buttons.begin(), q.g.buttons.end(), [](const Button& b) { return b.id == ForgeOlder; })) break;
+				q.g.press(ForgeOlder); q.wait(.05);
+			}
+			expect(seen_.size() == 601 && *seen_.begin() == 0, "man kan bla til alt som er solgt" + at_ + ": " + std::to_string(seen_.size()));
+			const int last = 600 - q.g.soldPage * q.g.soldRows; q.g.press(ForgeSold + last); expect(G.items.size() == 1 && G.items[0].name() == make("ring", Rarity::Common, {{"crit", 1}}).name() && !q.g.save.gold && G.sold.size() == 600, "og kjøpe det eldste først" + at_); q.wait(.1); expect(q.g.soldPage * q.g.soldRows < 600, "siden finnes fortsatt" + at_);
+			q.g.press(ForgeNewer); q.g.press(ForgeSwap); q.g.press(ForgeSwap); q.wait(.1); expect(!q.g.soldPage, "listen begynner på det nyeste" + at_);
+		}
+		Gear full; for (int i = 0; i < Gear::MostSold + 3; i++) { const int id = full.add(make("ring", Rarity::Common, {{"haste", 1}})); full.sell(id); } expect(static_cast<int>(full.sold.size()) == Gear::MostSold, "listen har et tak, og det er det eldste som går ut");
+	}
+	{
 		// Å selge og kjøpe tilbake er ikke å tjene gull, og en linje som står to ganger, er én ting
 		Play q; q.g.save.cleared = {"steps"}; Gear& G = q.g.save.gear; const int ring = G.add(make("ring", Rarity::Rare, {{"crit", 1}})); q.g.enterHub(); q.wait(.3); q.g.openWindow(Mode::Forge); q.g.openForge(0); q.wait(.1); const int had = q.g.save.stats.count["gold"];
 		q.g.press(ForgeCell); q.g.press(ForgeDo); expect(!G.find(ring) && q.g.save.stats.count["gold"] > had, "solgt gear teller som tjent gull"); q.g.press(ForgeSold); expect(G.items.size() == 1 && q.g.save.stats.count["gold"] == had, "men ikke når det kjøpes tilbake");
