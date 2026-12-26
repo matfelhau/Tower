@@ -189,6 +189,17 @@ bool Gear::strip(Cls c, GearSpot s)
 	return true;
 }
 
+bool Gear::spared(int id) const { for (const auto& h : kept) if (id && std::find(h.begin(), h.end(), id) != h.end()) return true; return false; }
+
+void Gear::change(Cls c)
+{
+	auto& on_ = worn[static_cast<size_t>(c)]; auto& off = kept[static_cast<size_t>(c)];
+	std::swap(on_, off);
+	const auto want = on_; on_.fill(0); // én om gangen, så samme ting aldri er på to steder
+	for (int i = 0; i < SpotCount; i++) { const Item* it = find(want[static_cast<size_t>(i)]); Cls who; GearSpot s; if (it && fits(*it, c, static_cast<GearSpot>(i)) && !wearer(it->id, who, s)) on_[static_cast<size_t>(i)] = it->id; }
+	count();
+}
+
 void Gear::settle(bool keep, const Worn& before)
 {
 	if (keep) { for (Item& i : items) i.loose = false; return; }
@@ -231,7 +242,7 @@ GearSpot Gear::best(Cls c, const Item& it) const
 int Gear::sell(int id)
 {
 	const Item* it = find(id); Cls c; GearSpot s;
-	if (!it || it->loose || it->rarity == Rarity::Legendary || turn.id == id || wearer(id, c, s)) return 0;
+	if (!it || it->loose || it->rarity == Rarity::Legendary || turn.id == id || spared(id) || wearer(id, c, s)) return 0;
 	const int n = it->price();
 	sold.push_back(*it); items.erase(items.begin() + (it - items.data()));
 	return n;

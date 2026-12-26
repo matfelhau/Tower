@@ -158,7 +158,8 @@ struct Item
 struct Gear
 {
 	using Worn = std::array<std::array<int, SpotCount>, HeroCount>;
-	std::vector<Item> items; int next = 1; /** Id-en til det hver helt har på, 0 er tomt. */ Worn worn{};
+	std::vector<Item> items; int next = 1; /** Id-en til det hver helt har på, 0 er tomt. */ Worn worn{}; /** Det oppsettet som ikke er i bruk, har på. Tingene kan også være på i det andre. */ Worn kept{};
+	/** Bytter det helten har på med det andre oppsettet. Det en annen helt har tatt på, blir hos den. */ void change(Cls c); /** Tingen er med i et oppsett som ikke er i bruk. */ bool spared(int id) const;
 	const Item* find(int id) const;
 	int on(Cls c, GearSpot s) const { return worn[static_cast<size_t>(c)][static_cast<size_t>(s)]; }
 	/** Hvem som har den på, og hvor. */ bool wearer(int id, Cls& c, GearSpot& s) const;
@@ -525,10 +526,10 @@ struct Input
 	bool attack = false, attackByMouse = false, dash = false, pause = false;
 	bool up = false, down = false, left = false, right = false, accept = false, back = false, click = false;
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
-	/** Fanene i vinduet, i rekkefølgen i Ui.h. */ std::array<bool, 5> open{}; bool tabLeft = false, tabRight = false, zoom = false, use = false; std::array<bool, SlotCount> cast{}; /** Tasten 1, 2 eller 3. */ std::array<bool, 3> digit{}; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
+	/** Fanene i vinduet, i rekkefølgen i Ui.h. */ std::array<bool, 5> open{}; bool tabLeft = false, tabRight = false, zoom = false, use = false; std::array<bool, SlotCount> cast{}; /** Tasten 1, 2 eller 3. */ std::array<bool, 3> digit{}; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false; /** Tegn som er skrevet, og om det siste skal slettes. Brukes bare når noe får navn. */ std::string typed; bool erase = false;
 };
 /** Character til og med Settings er faner i det samme vinduet. Forge har sine egne faner i den samme rammen. */
-enum class Mode { Menu, News, Character, Skills, Journal, Map, Records, Settings, Forge, Ask, Echoes, Play, Pause, End };
+enum class Mode { Menu, News, Character, Skills, Journal, Map, Records, Settings, Forge, Builds, Ask, Echoes, Play, Pause, End };
 
 /** Taket for sjeler og alle tellere. En skadet lagring kan ha hvilket som helst tall, og ingen sum skal gå rundt og bli negativ. */
 constexpr int MostCounted = 1000000000;
@@ -539,6 +540,11 @@ struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghos
 	int version = SaveVersion; std::vector<std::string> foreign;
 	/** Ett tre per helt, felles sjeler. */
 	std::array<Talents, 3> trees;
+	/** To oppsett per helt. trees og gear.worn er alltid det som er i bruk, og other er talentene i det andre. active er plassen på skjermen, 0 eller 1. */
+	struct Builds { static constexpr size_t Longest = 16; bool made = false; int active = 0; std::array<std::string, 2> name; Talents other; std::string title(int i) const { return !name[static_cast<size_t>(i)].empty() ? name[static_cast<size_t>(i)] : i ? "Second Build" : "First Build"; } void rename(int i, const std::string& s); };
+	std::array<Builds, 3> builds; Builds& build(Cls c) { return builds[static_cast<size_t>(c)]; } const Builds& build(Cls c) const { return builds[static_cast<size_t>(c)]; }
+	/** Sjelene man har igjen etter å ha byttet oppsett. Under 0 når de er brukt på noe annet i mellomtiden. */ long long leftAfter(Cls c) const { return static_cast<long long>(souls) + tree(c).spent() - build(c).other.spent(); }
+	/** Lager det andre oppsettet, som en kopi eller tomt. */ bool makeBuild(Cls c, bool copy); bool changeBuild(Cls c);
 	Gear gear;
 	Talents& tree(Cls c) { return trees[static_cast<size_t>(c)]; }
 	const Talents& tree(Cls c) const { return trees[static_cast<size_t>(c)]; }
@@ -899,7 +905,7 @@ private:
 	void plate(int w, int h);
 	// vinduet med faner (Window.cpp)
 	/** Det som ligger under vinduet: menyen, spillet eller pausen. */ Mode behind = Mode::Menu;
-	bool windowed() const { return mode >= Mode::Character && mode <= Mode::Forge; }
+	bool windowed() const { return mode >= Mode::Character && mode <= Mode::Builds; }
 	/** Menybildet vises, ikke et spill som står på vent. */
 	bool atMenu() const { return mode == Mode::Menu || mode == Mode::News || (windowed() && behind == Mode::Menu); }
 	bool held() const { return mode == Mode::Pause || mode == Mode::Ask || mode == Mode::Echoes || (windowed() && behind != Mode::Menu); }
@@ -937,6 +943,9 @@ private:
 	/** Fanen, tingen som er valgt, egenskapen som skal byttes, siden i listen og det som er merket for salg. */ int forgeTab = 0, forgeId = 0, forgeLine = 0, forgePage = 0; std::set<int> basket; /** Listen over det som kan kjøpes tilbake, vises. */ bool buying = false;
 	void openForge(int tab); void forge(); void forgeHead(int x, int y, int w, int h); void forgePress(int id); void forgePick(int id); std::vector<int> pieces() const; void ingot(int x, int y, bool on = true);
 	void selling(); void raising(); void turning(); void turnCards(); void shelf(int w); int titled(const Item& it, int x, int y, int w); /** Heltens liv etter at gear har endret seg. was er det gear og talenter ga før. */ void refit(int was);
+	// Two Builds (Builds.cpp)
+	/** Oppsettet som får navn, eller -1, og det som er skrevet. */ int naming = -1; std::string draft; struct Card { std::string key; Sheet s; }; std::array<Card, 2> cards_;
+	void builds(); void buildHead(int x, int y, int w, int h); void buildCard(int i, int x, int y, int w, int h); void buildPress(int id); bool writing(); void buildMark(int right_, int y, int room);
 	void talents();
 	void journal(); void bestiary(); void foePage(); void foundEchoes(); void places(); void turn(int by); void choose(int i); bool met(int i) const; int counted(const std::string& what) const; void statRow(int x, int y, int w, const std::string& what, const std::string& n, int row, u32 c);
 	void mapTab();
