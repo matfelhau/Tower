@@ -51,6 +51,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] Hver etasje genereres av moduler med varianter, som slås sammen så det ser bra ut og gir mening.
 - [Forslag] Grunnarbeidet kommer før 0.1.0 og prøves på de fire etasjetypene som finnes. The Endless Stair trenger variasjonen mest.
 - [Bestemt] Nye etasjetyper bygges først når Mathias har godkjent dem i idépanelet.
+- Tallene til oppslagsverket i 0.1.0 samles inn fra denne utgaven, så historikken finnes når sidene bygges ([sak 70](https://github.com/matfelhau/Tower/issues/70)).
 
 **Hva dagens system har** (lest i koden 26. desember 2026): tema, fire planløsninger, åtte romformer, mål og en regel per etasje. Testene sjekker at alt kan nås.
 
@@ -72,6 +73,8 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] Talenter som gir aktive evner på egne taster.
 - [Bestemt] Et mye større talenttre som forgrener seg, betalt med sjeler. Det skal synes hva som er låst og hva det koster.
 - [Bestemt] Ny UI for statistikk, settings, kart og talenttre, etter skisser Mathias har godkjent. Microbar som kan utvides.
+- [Bestemt] Et oppslagsverk i spillet med statistikk: Bestiary (hver fiende og sjef, hvor mange du har drept, og hvor ofte de har drept deg), Tower notes (steder du har vært) og Records (tall på tvers av alt). Det du ikke har møtt, er skjult.
+- [Forslag] Echoes du har funnet, får egen side. Gear kommer til i 0.2.0 og oppskriftene til Fusions i 0.6.0.
 - [Bestemt] Echoes: krefter du velger underveis, som varer ut runden og kan kombineres.
 - [Bestemt] En egen, evig modus for moro skyld, der du blir så sterk som mulig.
 - [Bestemt] Echoes bygges én gang og prøves i den evige modusen først. Etter spilling avgjør Mathias om en mildere utgave også skal være i de vanlige dørene.
