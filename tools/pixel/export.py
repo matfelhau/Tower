@@ -71,13 +71,13 @@ def job(a):
 def pj(a):
     nm,i=a;f=CAST[nm][0];return raw(hero(f,'idle',i),.62,2.6,300,300,150,230,rad=1.4,hgt=2.4)
 if __name__=='__main__':
-    import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in sys.argv[1:] if a in CAST] or list(CAST)
+    import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in sys.argv[1:] if a in CAST] if len(sys.argv)>1 else list(CAST)
     with Pool(4) as p:
         for nm in names:
             A=CAST[nm][1];J=[(nm,an,d,i) for an,(n,k) in A.items() for d in range(k) for i in range(n)];F=p.map(job,J,chunksize=8);im,meta=pack(F);idx={};c=0
             for an,(n,k) in A.items():idx[an]=[c,n,k];c+=n*k
             print(nm,im.shape,write(nm,im,dict(a=idx,f=meta))//1024,'kB',round(time.time()-t),flush=True)
-        if len(sys.argv)<2:
+        if len(sys.argv)<2 or 'portrett' in sys.argv:
             F=p.map(pj,[(n,i) for n in HER for i in range(6)]);im,meta=pack(F);print('portrett',im.shape,write('portrett',im,dict(f=meta))//1024)
     json.dump
     open(f'{OUT}/palette.js','w').write('(self.ASSETS=self.ASSETS||{}).pal='+json.dumps({k:[int(c[0])|int(c[1])<<8|int(c[2])<<16 for c in v] for k,v in RAMPS.items()},separators=(',',':'))+';\n')
