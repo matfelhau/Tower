@@ -30,7 +30,7 @@ std::string top(const std::map<std::string, int>& m)
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
-		{"0.05", {"New sound effects, and music in every part of the tower.", "The Hunter draws the bow before the arrow flies.", "Pots, crates and barrels can be smashed. Some of them hide a soul.", "Enemies no longer mark their attacks on the floor. Watch how they move.", "Doors and the light behind them are easier to tell apart.", "The view stays still at the Altar of Souls.", "The Stone of Deeds stands against the wall, and the training room is tidier.", "Your progress now follows you from version to version."}},
+		{"0.05", {"The Hunter draws the bow before the arrow flies.", "Pots, crates and barrels can be smashed. Some of them hide a soul.", "Enemies no longer mark their attacks on the floor. Watch how they move.", "Doors and the light behind them are easier to tell apart.", "The view stays still at the Altar of Souls.", "The Stone of Deeds stands against the wall, and the training room is tidier.", "Your progress follows you from version to version, and souls are kept if you quit during a run."}},
 		{"0.04", {"The Altar of Souls: spend souls on twenty skills.", "A larger Hearth with a training room.", "Ghouls, grave callers, grave guards and burning skulls.", "The way out of a floor is a chained door."}},
 		{"0.03", {"The Hearth, a safe floor with three doors.", "The First Steps, a short tower for learning."}},
 		{"0.02", {"Map, statistics and a simpler screen."}},
