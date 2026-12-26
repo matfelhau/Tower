@@ -154,8 +154,8 @@ void Game::hordeSign()
 	U.rect(x - 2, M - 2, w + 4, h + 4, hexColor("#0b080c")); U.rect(x - 1, M - 1, w + 2, h + 2, hexColor("#8a5434")); U.rect(x, M, w, h, hexColor("#17121a"));
 	const std::string a = "The Horde", b = "Wave " + std::to_string(horde.wave) + " of " + std::to_string(Horde::Waves), c = "Slain " + std::to_string(horde.slain);
 	U.text((W - U.textWidth(a, 2)) / 2, M + 4, a, hexColor("#f8c860"), 2, true, true);
-	const int full = U.textWidth(b) + 18 + U.textWidth(c), l = (W - full) / 2;
-	U.text(l, M + 29, b, hexColor("#f4ead0"), 1, true); U.text(l + full - U.textWidth(c), M + 29, c, hexColor("#f4ead0"), 1, true);
+	const int wide = U.textWidth(b) + 18 + U.textWidth(c), l = (W - wide) / 2;
+	U.text(l, M + 29, b, hexColor("#f4ead0"), 1, true); U.text(l + wide - U.textWidth(c), M + 29, c, hexColor("#f4ead0"), 1, true);
 	// Hvor god kisten blir akkurat nå
 	const Prize& q = prizeFor(horde.time); const double from = &q == Prizes ? 0 : (&q)[-1].time, to = std::min(q.time, 90.);
 	U.rect(x, M + h - 3, rnd(w * clampd(1 - (horde.time - from) / (to - from), 0, 1)), 3, hexColor(q.color));
