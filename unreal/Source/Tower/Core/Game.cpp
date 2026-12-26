@@ -464,7 +464,7 @@ void Game::dropped(Actor& f)
 	}
 	else if (f.horde) thinned(f);
 	if (master) take(rollItem(luck, run.cls, tier(), Rarity::Rare)); // etasjen er snart slutt, så helten får den med en gang
-	else if (!f.horde && f.type != Foe::Minne && luck.next() < (f.elite || f.type == Foe::Vokter ? .15 : .05) * scarce()) drop(c.i, c.j);
+	else if (!f.horde && F.spec.goal != Goal::Boss && f.type != Foe::Minne && luck.next() < (f.elite || f.type == Foe::Vokter ? .15 : .05) * scarce()) drop(c.i, c.j);
 	if (!master && !f.horde && f.type != Foe::Minne && f.type != Foe::Vokter) { const double a = rand(), b = rand(); for (int i = 0; i < (f.elite ? 3 : 1); i++) souls.push_back({c.i + (a - .5) * .3 + i * .25, c.j + (b - .5) * .3, -i * .12, false, false}); }
 }
 

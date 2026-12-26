@@ -1524,6 +1524,16 @@ static void gear()
 		expect(q.g.worth(Cls::Wizard, Stat::Haste) == 0, "bare helten som har det på, får det");
 	}
 	{
+		// Sjefer kaller på nye fiender så lenge kampen varer. De slipper ikke gear, ellers kan man stå der og samle
+		size_t n = 0;
+		for (u32 seed = 1; seed <= 12; seed++)
+		{
+			Play b(seed); b.g.save = Save(); Run r = b.g.runFor(2, seed); r.i = static_cast<int>(r.plan.size()) - 1; b.g.begin(r); b.g.arriveT = 2;
+			for (int i = 0; i < 60; i++) { b.g.kill(b.foe(Foe::Druknet, 2)); n += b.g.drops.size(); b.g.drops.clear(); }
+		}
+		expect(n == 0, "fiendene en sjef kaller på, slipper ikke gear: " + std::to_string(n));
+	}
+	{
 		// Fiender, kister og bosser slipper gear, og E plukker det opp
 		int foes = 0, chests = 0, bosses = 0; bool reach = true, apart = true, picked = true, quiet = true;
 		for (u32 seed = 1; seed <= 12; seed++)
