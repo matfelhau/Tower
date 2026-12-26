@@ -10,7 +10,7 @@ using namespace ink;
 const std::vector<Release>& releases()
 {
 	static const std::vector<Release> l = {
-		{"0.1.1", {"The Endless Stair: a tower without a top, behind a door of its own in the Hearth.", "Nine Echoes make you stronger after every floor. Three of a kind wake something greater.", "The Bargain: take a curse, and gain two Echoes for it.", "The higher you climb, the more the dead have learned."}},
+		{"0.1.1", {"The Endless Stair: a tower without a top, behind a door of its own in the Hearth.", "Nine Echoes make you stronger. Three of a kind wake something greater.", "The Bargain: take a curse, and gain two Echoes for it.", "The higher you climb, the more the dead have learned."}},
 		{"0.1.0", {"Nine abilities, three for each hero, on Q, R and F.", "Every hero has a talent tree of their own, with sixty-four talents.", "Souls spent in the old tree are yours to spend again.", "A new window for hero, talents, bestiary, map, records and settings.", "A cleaner screen in the tower, with a map of the rooms around you.", "New settings: full screen, large text, screen shake, flashes and damage numbers."}},
 		{"0.0.9", {"A new floor: The Endless Cells. Levers open cells and gates.", "Prisoners may join you, hide treasure or attack. Listen before you pull.", "The Bell Tower now draws four of five kinds of floor each run."}},
 		{"0.0.8", {"Floors are built from twenty-eight rooms, each furnished in three ways.", "Every full floor hides a treasure room and a quiet room.", "Rooms come in many sizes, and pools lie open in the floor."}},
