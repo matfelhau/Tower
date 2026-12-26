@@ -106,6 +106,7 @@ bool Dev::one(Game& g, const std::string& line)
 			g.save.tree(each) = Talents();
 			if (name == "all") for (int i = 0; i < TalentCount; i++) g.save.tree(each).add(each, i);
 		}
+		g.save.counted();
 		g.p.hp = g.p.max = classDef(g.p.cls).hp + g.save.tree(g.p.cls).stat(Stat::Hearts);
 		return true;
 	}

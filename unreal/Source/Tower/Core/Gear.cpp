@@ -133,28 +133,42 @@ int Gear::capped(Stat s, int n)
 	return n;
 }
 
+int Gear::most(Stat s)
+{
+	switch (s)
+	{
+		case Stat::Haste: return 50;
+		case Stat::Lifesteal: return 4;
+		case Stat::DashCd: case Stat::Cooldown: case Stat::Armor: return 60;
+		case Stat::Crit: case Stat::Greed: return 100;
+		default: return 1 << 30;
+	}
+}
+
 std::vector<std::pair<int, int>> Gear::compare(Cls c, const Item& it, const Item* old) const
 {
 	std::vector<std::pair<int, int>> up, down;
 	for (size_t i = 0; i < powerDefs().size(); i++)
 	{
-		const Stat s = powerDefs()[i].stat; const int now = sum[static_cast<size_t>(c)][static_cast<size_t>(s)], n = capped(s, now + it.stat(s) - (old ? old->stat(s) : 0)) - capped(s, now);
+		const Stat s = powerDefs()[i].stat; const int now = sum[static_cast<size_t>(c)][static_cast<size_t>(s)], n = total(c, s, now + it.stat(s) - (old ? old->stat(s) : 0)) - total(c, s, now);
 		if (n) (n > 0 ? up : down).push_back({static_cast<int>(i), n});
 	}
 	up.insert(up.end(), down.begin(), down.end());
 	return up;
 }
 
+/** Noe blir bedre, og ingenting dårligere. */
+static bool gains(const std::vector<std::pair<int, int>>& l) { return !l.empty() && std::all_of(l.begin(), l.end(), [](const std::pair<int, int>& q) { return q.second > 0; }); }
+
 bool Gear::better(Cls c, const Item& it) const
 {
 	if (it.def().hero >= 0 && it.def().hero != static_cast<int>(c)) return false;
-	const std::vector<std::pair<int, int>> l = compare(c, it, find(on(c, best(c, it))));
-	return !l.empty() && std::all_of(l.begin(), l.end(), [](const std::pair<int, int>& q) { return q.second > 0; });
+	return gains(compare(c, it, find(on(c, best(c, it)))));
 }
 
 const char* Gear::same(Cls c, const Item& it) const
 {
-	for (const auto& q : it.lines()) { const PowerDef& d = powerDefs()[static_cast<size_t>(q.first)]; if (sum[static_cast<size_t>(c)][static_cast<size_t>(d.stat)] >= d.cap) return "At the limit"; }
+	for (const auto& q : it.lines()) { const PowerDef& d = powerDefs()[static_cast<size_t>(q.first)]; if (full(c, d.stat, sum[static_cast<size_t>(c)][static_cast<size_t>(d.stat)])) return "At the limit"; }
 	return "No difference";
 }
 
@@ -226,14 +240,16 @@ void Gear::count()
 
 GearSpot Gear::best(Cls c, const Item& it) const
 {
-	GearSpot to = GearSpot::Weapon; int least = 1 << 30;
+	GearSpot to = GearSpot::Weapon; std::tuple<bool, bool, int, int> most_{false, false, -(1 << 30), -(1 << 30)};
 	for (int i = 0; i < SpotCount; i++)
 	{
 		const GearSpot s = static_cast<GearSpot>(i);
 		if (!fits(it, c, s)) continue;
-		const Item* has = find(on(c, s));
-		const int rank = !has ? -1 : static_cast<int>(has->rarity) * 100 + static_cast<int>(has->powers.size()) * 10 + has->level;
-		if (rank < least) { least = rank; to = s; }
+		// Først en tom plass, så et bytte der ingenting blir dårligere, så det som gir mest. Er det likt, går den enkleste tingen ut
+		const Item* has = find(on(c, s)); const std::vector<std::pair<int, int>> l = compare(c, it, has); int gain = 0;
+		for (const auto& q : l) gain += q.second * 1000 / powerDefs()[static_cast<size_t>(q.first)].hi;
+		const std::tuple<bool, bool, int, int> rank{!has, gains(l), gain, has ? -(static_cast<int>(has->rarity) * 100 + static_cast<int>(has->powers.size()) * 10 + has->level) : 0};
+		if (rank > most_) { most_ = rank; to = s; }
 	}
 	return to;
 }
@@ -380,7 +396,6 @@ void Gear::finish()
 
 int Game::worth(Cls c, Stat s) const
 {
-	const int n = save.tree(c).stat(s) + save.gear.stat(c, s);
-	return s == Stat::Haste ? std::min(n, 50) : s == Stat::Lifesteal ? std::min(n, 4) : n; // evner, dash og unngåtte treff har tak der de brukes
+	return std::min(Gear::most(s), save.tree(c).stat(s) + save.gear.stat(c, s));
 }
 }

@@ -313,6 +313,39 @@ static void veier()
 		expect(!stuck, "begge dørene og kisten kan alltid nås"); expect(!chests, "veien har akkurat én kiste med det som ble lovet"); expect(!close_ && far < forks * 3 / 5, "dørene står hver for seg, men nær nok: " + std::to_string(far) + " av " + std::to_string(forks * 3) + " er lenger fra hverandre enn 9 ruter"); expect(swapped > forks / 2 && swapped < forks * 5 / 2, "hvilken side som er trygg, varierer");
 		expect(foes[1] < foes[0] * .9 && foes[2] > foes[0] * 1.15, "færre fiender på den trygge veien og flere på den farlige");
 	}
+	{
+		// Bare den som står i døråpningen, går videre (sak 219). Hver rute helten kan stå på, på alle slags etasjer
+		int far = 0, dead = 0, floors = 0, sent = 0, missed = 0, tried = 0; std::string where;
+		Play q; q.g.save = Save();
+		for (u32 s = 1; s <= 25; s++) for (int door = 0; door <= 3; door++)
+		{
+			q.g.begin(q.g.runFor(door, s)); q.g.foes.clear(); if (q.g.F.theme().boss) continue;
+			floors++; const std::vector<int> way = flood(unbarred(q.g.F, false), q.g.F.start); double x = q.g.p.x, z = q.g.p.z;
+			for (size_t i = 0; i < way.size(); i++)
+			{
+				const Cell& c = q.g.F.cells[i]; if (way[i] < 0 || !q.g.stand(c.i, c.j)) continue;
+				q.g.p.x = c.i; q.g.p.z = c.j;
+				for (const Doorway& d : q.g.F.doors)
+				{
+					const bool in = q.g.atDoor(d), front = static_cast<int>(i) == d.front; dead += front && !in;
+					if (in && !front) { if (!far++) where = ", frø " + std::to_string(s) + " dør " + std::to_string(door); x = c.i; z = c.j; }
+				}
+			}
+			if (floors % 5) continue;
+			q.g.p.x = x; q.g.p.z = z; q.g.got = q.g.F.need; q.wait(.1); sent += q.g.leaving >= 0 || q.g.run.i;
+		}
+		expect(floors > 90 && !far && !sent, "ingen blir sendt videre langt fra døren: " + std::to_string(far) + " ruter på " + std::to_string(floors) + " etasjer" + where); expect(!dead, "og ruten foran døren virker alltid");
+		// Dash og full fart rett mot døren, også med få bilder i sekundet og litt på skrå
+		for (const double fps : {20., 60., 144.}) for (const double from : {1.2, 2., 3.4}) for (const double skew : {-.3, 0., .3}) for (size_t k = 0; k < 2; k++) for (const bool dash : {false, true})
+		{
+			q.g.botX = q.g.botZ = 0; q.g.begin(q.g.runFor(1, 7)); q.g.foes.clear(); q.g.save.tree(q.g.p.cls).sum[static_cast<size_t>(Stat::Speed)] = 60; q.g.save.tree(q.g.p.cls).sum[static_cast<size_t>(Stat::DashFar)] = 1;
+			q.g.F.need = 0; q.g.p.x = q.g.F.cells[static_cast<size_t>(q.g.F.start)].i; q.wait(1.2); if (q.g.leaving >= 0) { sent++; continue; }
+			const Doorway d = q.g.F.doors[k]; q.g.p.x = d.x() + (d.fx ? from : skew); q.g.p.z = d.z() + (d.fx ? skew : from); q.g.p.dash = q.g.p.dcd = 0; if (!q.g.stand(q.g.p.x, q.g.p.z) || !q.g.stand(q.g.p.x - (d.fx ? .5 : 0), q.g.p.z - (d.fx ? 0 : .5))) continue; tried++; q.g.useBot = true; q.g.botX = d.fx ? -1 : 0; q.g.botZ = d.fx ? 0 : -1;
+			for (int i = 0; i < fps * 1.5 && q.g.leaving < 0; i++) { Input in; in.dash = dash && !i; q.g.tick(1 / fps, in); }
+			missed += q.g.leaving != static_cast<int>(k);
+		}
+		expect(!missed && !sent && tried > 80, "dash og høy fart inn i døren virker fortsatt: " + std::to_string(missed) + " bom av " + std::to_string(tried));
+	}
 	for (const int door : {1, 3}) for (const Road r : {Road::Souls, Road::Gear})
 	{
 		// Hele veien: velge dør, komme fram, og få det skiltet lovet
@@ -1593,6 +1626,40 @@ static void gear()
 			expect(W.better(Cls::Wizard, make("hat", Rarity::Common, {{"crit", 2}})) && !W.better(Cls::Wizard, make("helm", Rarity::Common, {{"crit", 2}})), "pil på det helten kan bruke, ikke på det andre");
 			put2(GearSpot::Head, make("hat", Rarity::Rare, {{"crit", 2}, {"armor", 2}}));
 			expect(W.better(Cls::Wizard, make("hat", Rarity::Rare, {{"crit", 3}, {"armor", 2}})) && !W.better(Cls::Wizard, make("hat", Rarity::Rare, {{"crit", 3}})) && !W.better(Cls::Wizard, make("hat", Rarity::Rare, {{"crit", 2}, {"armor", 2}})), "bare når noe blir bedre og ingenting dårligere");
+		}
+		{
+			// Forslaget om hvilken ring som byttes er alltid det som gir helten mest (sak 202)
+			for (const bool turned : {false, true})
+			{
+				Gear W; const int three = W.add(make("ring", Rarity::Common, {{"haste", 3}})), one = W.add(make("ring", Rarity::Common, {{"haste", 1}}));
+				W.wear(Cls::Wizard, turned ? GearSpot::Ring2 : GearSpot::Ring1, three); W.wear(Cls::Wizard, turned ? GearSpot::Ring1 : GearSpot::Ring2, one);
+				const Item two = make("ring", Rarity::Common, {{"haste", 2}}); const std::string how = turned ? ", den svake først" : ", den sterke først";
+				expect(W.on(Cls::Wizard, W.best(Cls::Wizard, two)) == one && W.better(Cls::Wizard, two), "ringen på 2 % bytter ut den på 1 % og får pil" + how);
+				W.wear(Cls::Wizard, W.best(Cls::Wizard, two), W.add(two)); expect(W.stat(Cls::Wizard, Stat::Haste) == 5, "og summen blir 5 %" + how);
+				const Item weak = make("ring", Rarity::Common, {{"haste", 1}}); expect(!W.better(Cls::Wizard, weak) && W.on(Cls::Wizard, W.best(Cls::Wizard, weak)) != three, "en svakere ring får ingen pil, og foreslår å bytte den man taper minst på" + how);
+			}
+			// Tilfeldige ringer: pilen er der akkurat når ett av byttene er bedre, og forslaget er da det byttet
+			Rng r(12); int wrong = 0, arrows = 0;
+			for (int i = 0; i < 3000; i++)
+			{
+				Gear W; auto ring = [&] { Item it; do it = rollItem(r, Cls::Wizard, r.range(0, 8)); while (it.def().wear != Wear::Ring); return it; };
+				W.wear(Cls::Wizard, GearSpot::Ring1, W.add(ring())); W.wear(Cls::Wizard, GearSpot::Ring2, W.add(ring())); const Item it = ring();
+				auto gain = [&](GearSpot s) { const auto l = W.compare(Cls::Wizard, it, W.find(W.on(Cls::Wizard, s))); return !l.empty() && std::all_of(l.begin(), l.end(), [](const std::pair<int, int>& q_) { return q_.second > 0; }); };
+				const bool any = gain(GearSpot::Ring1) || gain(GearSpot::Ring2); arrows += any; wrong += W.better(Cls::Wizard, it) != any || (any && !gain(W.best(Cls::Wizard, it)));
+			}
+			expect(!wrong && arrows > 100, "pilen vises når ett av byttene er bedre: " + std::to_string(wrong) + " feil, " + std::to_string(arrows) + " piler");
+		}
+		{
+			// Talentene teller med når noe er på grensen (sak 203)
+			Save S; S.souls = 5000; Gear& W = S.gear; const Cls c = Cls::Wizard; auto shoes = [&](int n) { return make("shoes", Rarity::Common, {{"dash", n}}); };
+			W.wear(c, GearSpot::Feet, W.add(shoes(7))); expect(W.better(c, shoes(12)), "uten talenter er 12 % bedre enn 7 %");
+			for (const char* id : {"foot", "drift", "hands", "fleet", "throw", "thread"}) S.learn(c, talentIndex(c, id));
+			expect(S.tree(c).stat(Stat::DashCd) == 53 && !W.better(c, shoes(12)) && std::string(W.same(c, shoes(12))) == "At the limit", "med 53 % fra talenter er grensen nådd: ingen pil, og det står hvorfor");
+			Save T; T.read(S.write()); expect(!T.gear.better(c, shoes(12)), "også etter at spillet er åpnet på nytt");
+			W.wear(c, GearSpot::Feet, W.add(shoes(6))); expect(W.better(c, shoes(7)), "6 til 7 % hjelper, og får pil");
+			expect(W.compare(c, shoes(12), W.find(W.on(c, GearSpot::Feet))) == std::vector<std::pair<int, int>>{{shoes(1).powers[0].first, 1}}, "og 12 % lover bare den ene prosenten helten får");
+			S.makeBuild(c, false); S.changeBuild(c); W.wear(c, GearSpot::Feet, W.add(shoes(7))); expect(W.better(c, shoes(12)), "et oppsett uten talentene er ikke på grensen"); S.changeBuild(c); expect(!W.better(c, shoes(12)) || W.stat(c, Stat::DashCd) < 7, "og det første er det fortsatt");
+			S.forget(c); W.wear(c, GearSpot::Feet, W.add(shoes(7))); expect(W.better(c, shoes(12)), "glemmes talentene, hjelper skoene igjen");
 		}
 		{
 			// Ting fra de første etasjene er svakere enn ting høyt oppe, og ingen er over taket alene

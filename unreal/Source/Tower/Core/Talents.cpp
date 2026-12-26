@@ -175,7 +175,8 @@ bool Save::learn(Cls c, int i)
 	const int cost = talentDefs(c)[static_cast<size_t>(i)].cost;
 	if (souls < cost) return false;
 	souls -= cost;
-	return T.add(c, i);
+	const bool ok = T.add(c, i); counted();
+	return ok;
 }
 
 void Save::Builds::rename(int i, const std::string& s)
@@ -198,9 +199,11 @@ bool Save::changeBuild(Cls c)
 {
 	Builds& b = build(c); const long long left = leftAfter(c);
 	if (!b.made || left < 0) return false;
-	souls = bounded(left); std::swap(tree(c), b.other); b.active = 1 - b.active; gear.change(c);
+	souls = bounded(left); std::swap(tree(c), b.other); b.active = 1 - b.active; gear.change(c); counted();
 	return true;
 }
 
-void Save::forget(Cls c) { souls = bounded(static_cast<long long>(souls) + tree(c).spent()); tree(c) = Talents(); }
+void Save::forget(Cls c) { souls = bounded(static_cast<long long>(souls) + tree(c).spent()); tree(c) = Talents(); counted(); }
+
+void Save::counted() { for (size_t c = 0; c < trees.size(); c++) for (size_t s = 0; s < StatCount; s++) gear.talents[c][s] = trees[c].stat(static_cast<Stat>(s)); }
 }

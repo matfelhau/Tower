@@ -169,11 +169,15 @@ struct Gear
 	bool strip(Cls c, GearSpot s);
 	/** Runden er over: det som er funnet, blir trygt eller borte. before er det heltene hadde på da den startet. */ void settle(bool keep, const Worn& before);
 	/** Det en helt får av gear, etter takene. */ int stat(Cls c, Stat s) const { return capped(s, sum[static_cast<size_t>(c)][static_cast<size_t>(s)]); }
+	/** Det hver helt har fra talentene. Save fører det hit når de endres, så sammenligningen vet hva som er på grensen. */ std::array<std::array<int, StatCount>, HeroCount> talents{};
+	/** Så mye en egenskap kan bli med talenter og gear til sammen. */ static int most(Stat s);
+	/** Det helten har til sammen når gear gir gear_. */ int total(Cls c, Stat s, int gear_) const { return std::min(most(s), talents[static_cast<size_t>(c)][static_cast<size_t>(s)] + capped(s, gear_)); }
+	/** Sant når mer gear ikke hjelper helten. */ bool full(Cls c, Stat s, int gear_) const { return total(c, s, gear_) >= total(c, s, gear_ + 1); }
 	static int capped(Stat s, int n);
 	/** Sant når it gjør minst ett tall bedre og ingen dårligere for helten. */ bool better(Cls c, const Item& it) const;
 	/** Det som står når en ting ikke endrer noe for helten. */ const char* same(Cls c, const Item& it) const;
 	/** Det som endrer seg for helten om old byttes med it, som plass i powerDefs() og mengde. */ std::vector<std::pair<int, int>> compare(Cls c, const Item& it, const Item* old) const;
-	/** Den beste plassen å bytte: en tom, ellers den der man taper minst. */ GearSpot best(Cls c, const Item& it) const;
+	/** Den beste plassen å bytte: en tom, ellers den der helten får mest eller taper minst. */ GearSpot best(Cls c, const Item& it) const;
 	/** Det som er solgt siden forrige runde. Det kan kjøpes tilbake for samme pris. */ std::vector<Item> sold;
 	/** En egenskap som skal byttes, og de tre man velger mellom. Den lagres, så ingen mister sjeler om spillet lukkes. */ struct Turn { int id = 0, line = 0; std::vector<std::pair<int, int>> to; } turn;
 	/** Selger. Det noen har på, og det som venter på et valg, selges ikke. Svarer med prisen, eller 0. */ int sell(int id); /** Legger det solgte tilbake i sekken. */ bool rebuy(size_t i);
@@ -554,6 +558,7 @@ struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghos
 	const Talents& tree(Cls c) const { return trees[static_cast<size_t>(c)]; }
 	bool learn(Cls c, int i);
 	void forget(Cls c);
+	/** Forteller gear hva talentene gir. Kalles når et tre er endret. */ void counted();
 	std::string write() const; void read(const std::string& s); };
 
 /** Styringen til en helt spilleren ikke styrer selv: retning, slag og sikte. dash gjelder ett trykk. */
