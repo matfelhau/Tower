@@ -572,6 +572,52 @@ static void bilder(const std::string& dir)
 	q.foe(Foe::Gast, 2, -1); q.foe(Foe::Kaller, 4, 2); q.foe(Foe::Vakt, 2, 2); q.foe(Foe::Skalle, -2, 1); q.wait(1.2); ppm(q.g, 1280, 720, dir + "/fiender.ppm");
 }
 
+/** Alle kistene kan nås og knuses, og siktet blir rødt over alle fiendene, men ikke ved siden av dem. */
+static void kister()
+{
+	int all = 0, far = 0, whole = 0;
+	for (int c = 0; c < 3; c++) for (u32 seed = 1; seed <= 6; seed++)
+	{
+		Play q; q.g.save = Save(); Run r; r.cls = static_cast<Cls>(c); r.door = 1;
+		FloorSpec e; e.theme = Theme::Druknet; e.goal = Goal::Sjeler; e.seed = seed; r.plan = {e, e};
+		q.g.begin(r); q.g.foes.clear(); q.wait(.1); q.g.p.inv = 1e9;
+		const std::vector<Pot> pots = q.g.pots;
+		for (const Pot& o : pots)
+		{
+			if (o.kind < 3) continue;
+			auto left = [&] { for (const Pot& a : q.g.pots) if (!a.gone && hyp(a.x - o.x, a.z - o.z) < .01) return true; return false; };
+			int best = -1; double least = 1e9;
+			for (size_t k = 0; k < q.g.F.cells.size(); k++)
+			{
+				const Cell& a = q.g.F.cells[k]; const double d = hyp(a.i - o.x, a.j - o.z);
+				if (a.used && !a.solid && d > .8 && d < least && q.g.stand(a.i, a.j)) { best = static_cast<int>(k); least = d; }
+			}
+			all++;
+			if (best < 0 || !q.walk(best, 40)) { far++; continue; }
+			q.g.pots = pots; // en kiste går også i stykker når helten går på den, men her er det slaget som skal gjøre det
+			for (int i = 0; i < 240 && left(); i++) { q.g.p.push = 0; q.g.p.dir = std::atan2(o.x - q.g.p.x, o.z - q.g.p.z); q.g.attack(); q.g.p.dir = std::atan2(o.x - q.g.p.x, o.z - q.g.p.z); q.g.tick(1 / 60., Input()); }
+			whole += left();
+		}
+	}
+	expect(all > 20 && !far && !whole, "alle kistene i The Drowned Hall kan nås og knuses (" + std::to_string(all) + " prøvd)");
+
+	for (int f = 0; f < static_cast<int>(Foe::Dukke); f++)
+	{
+		Play q; q.g.resize(1280, 720); q.room(); q.g.p.inv = 1e9; q.g.foes.clear();
+		Actor& a = q.foe(static_cast<Foe>(f), 2); a.st = St::Rest; a.t = 99; q.wait(.1);
+		int red = 0, wrong = 0;
+		auto over = [&](int dx, int dy)
+		{
+			int X, Y; q.g.R.project(a.x, a.y, a.z, X, Y);
+			Input in; in.hasMouse = in.mouseMoved = true; in.mouseX = (X - q.g.R.subX + dx) / q.g.viewW; in.mouseY = (Y - q.g.R.subY + dy) / q.g.viewH;
+			q.g.tick(1 / 240., in); return q.g.aimed;
+		};
+		for (int dy = -60; dy <= -4; dy += 4) for (int dx = -12; dx <= 12; dx += 4) red += over(dx, dy);
+		for (int dy = -60; dy <= -4; dy += 8) wrong += over(110, dy) + over(-110, dy);
+		expect(red > 5 && !wrong, "siktet blir rødt over " + name(static_cast<Foe>(f)) + ", men ikke ved siden av");
+	}
+}
+
 /** En enkel styring for en helt spillet styrer i testen: mot nærmeste fiende, og slå. */
 static void drive(Game& g, Player& h)
 {
@@ -700,7 +746,7 @@ int main(int c, char** v)
 {
 	const std::string only = c > 1 ? v[1] : "";
 	if (only == "bilder") { bilder(c > 2 ? v[2] : "."); return 0; }
-	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"helter", helter}, {"likt", likt}};
+	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"helter", helter}, {"likt", likt}, {"kister", kister}};
 	int ran = 0;
 	for (const auto& q : groups) if (only.empty() || only == q.first) { std::printf("-- %s\n", q.first); q.second(); ran++; }
 	if (!ran) { std::printf("Ukjent gruppe: %s\n", only.c_str()); return 2; }
