@@ -35,5 +35,5 @@ g++ -std=c++17 -O2 -Iunreal/Source/Tower/Core tests/core.cpp unreal/Source/Tower
 ./core input                                  # menyer, pause, død og lagring
 ./core bot warrior                            # spiller åtte runder bak The Bell Tower
 ./core bot warrior 0                          # den første døren
-./core gen > a.txt; node tests/gen_dump.js > b.txt; cmp a.txt b.txt   # samme etasjer som i nettleseren
+./core gen                                    # bygger 3500 etasjer og sjekker at alt kan nås
 ```
