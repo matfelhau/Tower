@@ -189,6 +189,13 @@ def props():
     def ring(p):r=np.hypot(p[:,0],p[:,1]-1.38);return np.maximum(np.maximum(abs(r-.72)-.15,abs(p[:,2])-.17),1.38-p[:,1])
     ar+=[(ring,'stone',dict(g=5,tex=lambda p,n:cr(p,n)-np.where(((np.arctan2(p[:,1]-1.38,p[:,0])/np.pi*7)%1)<.1,.4,0)))]+skull_(0,2.17,.16,0,1.25,40);add('port',ar,yaw=.785)
     for nm,yw in(('porX',np.pi/2),('porZ',0.)):add(nm,ar+[(box((0,.035,.30),(.80,.035,.20),.01),'stone',dict(g=60,tex=cr))],yaw=yw)
+    # The Endless Stair: dobbel bue i blek stein, uten fløyer, med en stein for hver Echo-familie
+    def ring2(p):r=np.hypot(p[:,0],p[:,1]-1.38);return np.maximum(np.maximum(abs(r-.90)-.055,abs(p[:,2])-.23),1.38-p[:,1])
+    st=ar[:5]+[(ring2,'w_c',dict(g=70,tex=lambda p,n:cr(p,n)-.20-np.where(((np.arctan2(p[:,1]-1.38,p[:,0])/np.pi*15)%1)<.12,.35,0)))]+[(box((s*.90,.74,0),(.055,.64,.23),.015),'w_c',dict(g=71+(s>0),tex=lambda p,n:cr(p,n)-.20-np.where((p[:,1]*3.6)%1<.07,.35,0))) for s in(-1,1)]
+    for q,(an,m) in enumerate(((2.36,'fire'),(np.pi/2,'arc'),(.78,'bone'))):
+        c=np.array([.82*np.cos(an),1.38+.82*np.sin(an),.20]);st+=[(ell(c,(.15,.15,.07)),'bronze',dict(g=74+q,tex=lambda p,n:-.25+0*p[:,0])),((lambda p,c=c:(abs(p[:,0]-c[0])/.095+abs(p[:,1]-c[1])/.115+abs(p[:,2]-c[2]-.05)/.07-1)*.05),m,dict(g=78+q,em=.42 if m!='bone' else .55))]
+    st+=[(box((0,.05,.36),(.98,.05,.26),.012),'w_c',dict(g=82,tex=lambda p,n:cr(p,n)-.20))]
+    add('porS',st,yaw=0.)
     pl=lambda p,n:np.where((p[:,1]*11)%1<.12,-.3,0)+.07*np.sin(p[:,0]*37+np.floor(p[:,1]*11)*5)
     add('benk',[(box((0,.36,.02),(.92,.04,.21),.01),'wood',dict(g=0,tex=lambda p,n:np.where((p[:,2]*13)%1<.13,-.28,.04))),(box((0,.68,-.19),(.92,.36,.035),.01),'wood',dict(g=1,tex=pl)),(box((0,1.05,-.19),(.95,.035,.06),.015),'wood',dict(g=2,tex=lambda p,n:.18+0*p[:,0])),(box((0,.17,-.16),(.88,.16,.03)),'wood',dict(g=3,tex=lambda p,n:-.2+0*p[:,0]))]
         +[(lambda p,s=s:np.maximum(box((s*.93,.50,-.01),(.045,.50,.25),.02)(p),(p[:,1]-.72)+(p[:,2]+.12)*1.1),'wood',dict(g=4+s,tex=lambda p,n:np.where(np.hypot(p[:,1]-.5,p[:,2])<.09,.3,0))) for s in(-1,1)])
@@ -206,7 +213,7 @@ def props():
     for nm,yw in(('brX',np.pi/2),('brZ',0.)):add(nm,[(box((0,1.45,.03),(.06,.12,.03)),'iron',dict(g=0)),(cap((0,1.38,.05),(0,1.52,.2),.022),'iron',dict(g=1)),(cap((0,1.45,.2),(0,1.72,.24),.032,.045),'wood',dict(g=2)),(tor((0,1.71,.24),.055,.022),'iron',dict(g=3,sp=.6))],[[0,1.84,.24,1.]],yw)
     for nm,yw in(('niX',np.pi/2),('niZ',0.)):add(nm,skull_(-.15,.94,.02,-.2,.95,10)+skull_(.15,.94,.02,.25,.95,14)+skull_(0,1.13,.0,.1,.95,18),yaw=yw)
     hv=[(box((0,.80,0),(.36,.80,.20),.03),'stone',dict(g=0,tex=lambda p,n:cr(p,n)+np.where(abs(abs(p[:,0])-.29)<.015,-.3,0))),(ell((0,1.33,.18),(.13,.16,.09)),'stone',dict(g=1)),(ell((0,.95,.16),(.24,.30,.10)),'stone',dict(g=2,tex=lambda p,n:np.where(abs(p[:,0]+p[:,1]*.5-.5)<.02,-.3,0)+np.where(abs(-p[:,0]+p[:,1]*.5-.5)<.02,-.3,0))),(ell((0,.45,.16),(.18,.38,.09)),'stone',dict(g=3)),(box((0,.05,0),(.42,.06,.30),.02),'stone',dict(g=4)),(cap((0,.35,.27),(0,1.05,.27),.022),'steel',dict(g=5)),(cap((-.1,.88,.27),(.1,.88,.27),.022),'gold',dict(g=6))]
-    add('krypt_s0',pillar(2.0,1.));add('krypt_s1',pillar(1.05,1.6));add('krypt_s2',hv,yaw=.785);add('steinZ',hv,yaw=0.)
+    add('krypt_s0',pillar(2.0,1.));add('krypt_s1',pillar(1.05,1.6));add('krypt_s2',hv,yaw=.785);add('steinZ',hv,yaw=0.);add('steinX',hv,yaw=np.pi/2)
     add('krypt_d0',bones(7,.17)+skull_(.18,.10,.18,.6,.95));add('krypt_d1',bones(4,.18));P,F=cands([(-.12,0,.24),(.06,.08,.14),(-.02,-.14,.10)]);add('krypt_d2',P,F);add('krypt_d3',skull_(0,.10,0,.5)+skull_(.22,.10,-.14,1.2)+skull_(.08,.30,-.05,.3))
     rope=[(tor((0,.70+.05*i,0),.31,.03),'wood',dict(g=20+i,tex=lambda p,n:np.where((np.arctan2(p[:,0],p[:,2])*9)%1<.4,-.25,.1))) for i in range(4)];barn=[(ell((np.sin(a)*.29,y,np.cos(a)*.29),(.055,.05,.055)),'bone',dict(g=30+i,tex=lambda p,n:.2*np.sin(p[:,1]*90))) for i,(a,y) in enumerate(((.5,.36),(.7,.44),(1.0,.35),(2,.4),(.2,1.3),(.35,1.38)))];wd=[(cap((np.sin(a)*.32,1.62,np.cos(a)*.32),(np.sin(a)*.34,y,np.cos(a)*.34),.045,.012),'alge',dict(g=40+i)) for i,(a,y) in enumerate(((.1,1.0),(.6,.75),(1.2,1.1),(1.7,.6),(-.4,1.2)))]
     add('druknet_s0',pillar(1.75,.5,extra=rope+barn+wd));add('druknet_s1',pillar(.8,1.7,extra=barn[:4]+wd[1:2]))

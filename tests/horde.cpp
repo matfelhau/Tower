@@ -158,6 +158,26 @@ static void speed(Game& g)
 	expect(n == 28 && ms < 12, "bildet tar " + std::to_string(ms) + " ms med " + std::to_string(n) + " fiender");
 }
 
+/** Alle Echoes på høyt nivå i det samme rommet: de dreper mange samtidig og setter i gang hverandre. Kjøres også med minnesjekk. */
+static void echoes(Game& g)
+{
+	for (int c = 0; c < 3; c++)
+	{
+		begin(g, spec(Theme::Krypt, 5), static_cast<Cls>(c)); g.run.echo.fill(9); g.useBot = true; walkIn(g); double s = 0;
+		for (; s < 90 && !wide(g); s += 1 / 60.)
+		{
+			const Actor* near_ = nullptr; double nd = 1e9;
+			for (const Actor& f : g.foes) if (const double d = hyp(f.x - g.p.x, f.z - g.p.z); f.horde && f.alive() && d < nd) { nd = d; near_ = &f; }
+			g.botX = g.botZ = 0;
+			if (near_) { g.p.dir = std::atan2(near_->x - g.p.x, near_->z - g.p.z); g.attack(); if (nd > 1.5) { g.botX = (near_->x - g.p.x) / nd; g.botZ = (near_->z - g.p.z) / nd; } if (rnd(s * 60) % 45 == 0) g.dash(); }
+			g.step(1 / 60.); if (rnd(s * 60) % 30 == 0) g.draw(1 / 60.);
+		}
+		expect(wide(g) && g.horde.wave == Horde::Done && g.horde.slain == 60 && !alive(g), std::string(classDef(static_cast<Cls>(c)).name) + " med alle Echoes rydder rommet, og hver fiende telles én gang (" + std::to_string(g.horde.slain) + " på " + std::to_string(static_cast<int>(s)) + " sekunder)");
+	}
+	int up = 0; for (u32 seed = 1; seed <= 30; seed++) for (const DoorDef& d : doorDefs()) if (d.endless) for (const FloorSpec& q : planDoor(d, seed)) up += q.horde;
+	expect(!up, "The Horde kommer ikke i The Endless Stair ennå");
+}
+
 int main()
 {
 	std::ifstream f("unreal/Content/Tower/tower.bin", std::ios::binary);
@@ -167,6 +187,6 @@ int main()
 	Game g; g.audio.load(snd.data(), snd.size());
 	if (!g.init(d.data(), d.size(), 3) || snd.size() < 1000) { std::puts("tower.bin eller sound.bin er ikke hentet"); return 1; }
 	g.resize(960, 540);
-	floors(); waves(g); chests(g); always(g); fair(g); speed(g);
+	floors(); waves(g); chests(g); always(g); echoes(g); fair(g); speed(g);
 	return failed;
 }

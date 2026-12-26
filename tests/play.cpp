@@ -8,6 +8,7 @@
 #include "Dev.h"
 #include "TowerCore.h"
 #include <cstdio>
+#include <ctime>
 #include <functional>
 #include <fstream>
 #include <regex>
@@ -46,6 +47,7 @@ struct Keys
 		const auto q = of.find(k);
 		if (q != of.end()) for (int i = 0; i < SlotCount; i++) if (q->second.count("cast[" + std::to_string(i) + "]")) in.cast[static_cast<size_t>(i)] = true;
 		if (q != of.end()) for (size_t i = 0; i < in.open.size(); i++) if (q->second.count("open[" + std::to_string(i) + "]")) in.open[i] = true;
+		if (q != of.end()) for (size_t i = 0; i < in.digit.size(); i++) if (q->second.count("digit[" + std::to_string(i) + "]")) in.digit[i] = true;
 		if (q == of.end()) return false;
 		for (const std::string& f : q->second) if (field.count(f)) in.*field.at(f) = true;
 		return true;
@@ -685,7 +687,7 @@ static void lagring()
 		if (n % 2) s.resize(static_cast<size_t>(r.next() * static_cast<double>(s.size())));
 		else for (int k = 0; k < 12; k++) s[static_cast<size_t>(r.next() * static_cast<double>(s.size()))] = static_cast<char>(r.range(1, 126));
 		Save c; c.read(s);
-		bad += static_cast<int>(c.cls) < 0 || static_cast<int>(c.cls) > 2 || c.ghostDepth < 0 || c.ghostDepth > 3 || c.souls < 0 || c.volume < 0 || c.volume > 1;
+		bad += static_cast<int>(c.cls) < 0 || static_cast<int>(c.cls) > 2 || c.ghostDepth < 0 || c.ghostDepth > 9999 || c.souls < 0 || c.volume < 0 || c.volume > 1;
 		if (n % 300 == 0) { Play q; q.g.save = c; q.g.enterHub(); q.wait(.2); q.g.startRun(1); q.wait(.2); bad += q.g.mode != Mode::Play; }
 	}
 	expect(!bad, "en ødelagt lagring gir aldri et ødelagt spill");
@@ -1055,11 +1057,226 @@ static void helter()
 	}
 }
 
+/** Echoes: hver for seg, familiene, mange på en gang, og skjermen der man velger. */
+static void echoes()
+{
+	auto still = [](Play& q, double dx, double dz = 0, int hp = 40, Foe f = Foe::Skjelett) -> Actor& { Actor& a = q.foe(f, dx, dz); a.st = St::Rest; a.t = 99; a.hp = a.max = hp; return a; };
+	auto lost = [](const Actor& a) { return a.max - a.hp; };
+	auto give = [](Play& q, Echo e, int n = 1) { q.g.run.echo[static_cast<size_t>(e)] = n; };
+	auto slay = [](Play& q, size_t i) { q.g.hitFoe(q.g.foes[i], q.g.p, 99, 1, 0, 0); };
+	{
+		Play q; q.room(); still(q, 1.2); q.strike(q.g.foes[0]); expect(q.g.foes[0].burn <= 0, "uten Echoes brenner ingen"); const int plain = lost(q.g.foes[0]);
+		Play a; a.room(); give(a, Echo::Ember); still(a, 1.2); a.strike(a.g.foes[0]); expect(a.g.foes[0].burn > 0, "Ember Heart setter fyr"); a.wait(3); expect(lost(a.g.foes[0]) == plain + 1 && a.g.foes[0].burn <= 0, "og ilden biter én gang");
+		Play b; b.room(); give(b, Echo::Ember, 3); still(b, 1.2); b.strike(b.g.foes[0]); b.wait(6); expect(lost(b.g.foes[0]) == plain + 3, "nivå tre biter tre ganger");
+	}
+	{
+		Play q; q.room(); give(q, Echo::Pyre); still(q, 1.5, 0, 1); still(q, 2.5); slay(q, 0); q.wait(.3); expect(lost(q.g.foes.back()) == 0, "Pyre: en som ikke brenner, eksploderer ikke");
+		Play a; a.room(); give(a, Echo::Pyre); still(a, 1.5, 0, 1); still(a, 2.5); still(a, 6); a.g.ignite(a.g.foes[0], a.g.p); slay(a, 0); a.wait(.3); expect(lost(a.g.foes[a.g.foes.size() - 2]) == 1 && lost(a.g.foes.back()) == 0, "Pyre: en som brenner, tar med seg de nærmeste");
+		Play b; b.room(); give(b, Echo::Pyre); for (int i = 0; i < 6; i++) { still(b, -4 + i * 1.3, 2, 1); b.g.ignite(b.g.foes.back(), b.g.p); } slay(b, 0); b.wait(1.2); expect(std::none_of(b.g.foes.begin(), b.g.foes.end(), [](const Actor& f) { return f.alive(); }), "Pyre går i kjede");
+	}
+	{
+		Play q; q.room(); give(q, Echo::Pyre); give(q, Echo::Wildfire); still(q, 1.5, 0, 1); still(q, 2.5); q.g.ignite(q.g.foes[0], q.g.p); slay(q, 0); q.wait(.2); expect(q.g.foes.back().burn > 0, "Wildfire: eksplosjoner tenner på");
+		Play a; a.room(); give(a, Echo::Wildfire, 2); still(a, 1.5); still(a, 2.8); a.g.ignite(a.g.foes[0], a.g.p); a.wait(1); expect(a.g.foes[1].burn > 0, "Wildfire på nivå to hopper av seg selv");
+		Play b; b.room(); give(b, Echo::Wildfire, 1); still(b, 1.5); still(b, 2.8); b.g.ignite(b.g.foes[0], b.g.p); b.wait(1); expect(b.g.foes[1].burn <= 0, "men ikke på nivå én");
+	}
+	{
+		Play q; q.room(); give(q, Echo::Splinter); still(q, 1.5, 0, 1); slay(q, 0); expect(q.g.shots.size() == 5, "Splinter sender fem splinter"); Play a; a.room(); give(a, Echo::Splinter, 2); still(a, 1.5, 0, 1); slay(a, 0); expect(a.g.shots.size() == 8, "og tre til på nivå to");
+		for (int i = 0; i < 10; i++) { const double v = i * Tau / 10; still(a, 1.5 + 1.2 * std::cos(v), 1.2 * std::sin(v)); } a.wait(.5); int n = 0; for (const Actor& f : a.g.foes) n += f.max == 40 ? lost(f) : 0; expect(n > 0 && a.g.p.hp == a.g.p.max, "splintene skader fiender og ikke helten");
+	}
+	{
+		Play q; q.room(); give(q, Echo::Marrow); for (int i = 0; i < 9; i++) { still(q, 2, 0, 1); slay(q, q.g.foes.size() - 1); } expect(q.g.run.grown == 0, "Marrow venter til det tiende drapet"); still(q, 2, 0, 1); slay(q, q.g.foes.size() - 1); expect(q.g.run.grown == 1 && q.g.reach(q.g.p) > 1, "og da vokser helten");
+		q.g.run.grown = 2; q.g.foes.clear(); still(q, 1.2); Play a; a.room(); still(a, 1.2); q.strike(q.g.foes[0]); a.strike(a.g.foes[0]); expect(lost(q.g.foes[0]) == lost(a.g.foes[0]) + 1, "en større helt slår hardere");
+	}
+	{
+		Play q; q.room(); give(q, Echo::Choir); still(q, 1.2); still(q, -2); Play a; a.room(); still(a, 1.2); q.strike(q.g.foes[0]); a.strike(a.g.foes[0]); expect(lost(q.g.foes[0]) == lost(a.g.foes[0]) + 1 && lost(q.g.foes[1]) == 1, "Bone Choir: to hender slår hver sin");
+		Play b; b.room(); give(b, Echo::Choir, 2); still(b, 1.2); b.strike(b.g.foes[0]); expect(lost(b.g.foes[0]) == lost(a.g.foes[0]) + 4, "fire hender slår den samme når den er alene");
+	}
+	{
+		Play q; q.room(); give(q, Echo::Hungry); still(q, 5); q.g.souls.push_back({q.g.p.x, q.g.p.z, 1, false, false}); q.wait(1.5); expect(lost(q.g.foes[0]) == 1, "Hungry Souls flyr mot fienden");
+		Play a; a.room(); give(a, Echo::Hungry); a.g.souls.push_back({a.g.p.x, a.g.p.z, 1, false, false}); a.wait(.1); expect(a.g.shots.empty(), "men ikke når ingen er der");
+	}
+	{
+		Play q; q.room(); give(q, Echo::Step); still(q, -1); q.g.botX = 1; q.wait(.05); q.g.dash(); q.g.botX = 0; q.wait(.6); expect(q.g.doubles.size() == 1 && lost(q.g.foes[0]) > 0, "Echoing Step etterlater en kopi som slår"); q.wait(2); expect(q.g.doubles.empty(), "og den blir borte");
+	}
+	{
+		Play q; q.room(); give(q, Echo::Toll); still(q, 1.2); still(q, 5); for (int i = 0; i < 9; i++) q.g.hitFoe(q.g.foes[0], q.g.p, 1, 1, 0, 0); q.wait(.1); expect(lost(q.g.foes[1]) == 0, "Last Toll venter til det tiende treffet"); q.g.hitFoe(q.g.foes[0], q.g.p, 1, 1, 0, 0); q.wait(.1); expect(lost(q.g.foes[1]) == 1, "og treffer da alle");
+	}
+	auto family = [&](Play& q, Family k) { for (int i = 0; i < 3; i++) give(q, static_cast<Echo>(static_cast<int>(k) * 3 + i)); };
+	{
+		Play q; q.room(); family(q, Family::Flame); still(q, .3, .3); q.wait(1); expect(q.g.foes[0].burn > 0, "Hel Flame: bakken brenner der helten går");
+		Play a; a.room(); family(a, Family::Bone); for (int i = 0; i < 4; i++) { still(a, 2, 0, 1); slay(a, a.g.foes.size() - 1); } a.wait(.3); expect(a.g.thralls.size() == 1, "Hel Bone: den fjerde døde reiser seg"); a.g.foes.clear(); a.g.shots.clear(); still(a, 3); a.wait(4); expect(lost(a.g.foes[0]) > 0 && a.g.p.hp == a.g.p.max, "og slåss på din side"); a.wait(12); expect(a.g.thralls.empty(), "til kreftene tar slutt");
+		Play b; b.room(); family(b, Family::Soul); b.g.p.cool.fill(9); still(b, 2, 0, 1); slay(b, 0); expect(b.g.p.cool[0] <= 0 && b.g.p.cool[AbilityCount - 1] <= 0, "Hel Soul lader evnene ved drap");
+	}
+	{
+		// Vennen man slipper ut, får ikke kreftene til spilleren
+		Play q; q.room(); for (int i = 0; i < EchoCount; i++) give(q, static_cast<Echo>(i), 2); Player& h = q.g.join(Cls::Warrior); h.guest = true; still(q, 1.2); q.g.hitFoe(q.g.foes[0], h, 1, 1, 0, 0); expect(q.g.foes[0].burn <= 0 && lost(q.g.foes[0]) == 1, "en venn tenner ikke på noen"); q.g.echoStrike(h); q.g.echoDash(h); expect(q.g.claws.empty() && q.g.doubles.empty(), "og har verken hender eller kopier");
+	}
+	{
+		// Alt på en gang, svært høyt, mot svært mange. Skal ta slutt, holde seg innenfor grensene og ikke fryse bildet
+		Play q; q.g.save = Save(); q.room(Cls::Wizard); q.g.p.inv = 1e9; for (int i = 0; i < EchoCount; i++) give(q, static_cast<Echo>(i), 40); q.g.run.lab = false; q.g.run.door = 2;
+		size_t shots = 0, floor_ = 0; double worst = 0; const double t0 = q.g.t;
+		for (int k = 0; k < 900; k++)
+		{
+			if (k % 90 == 0) for (int i = 0; i < 40; i++) q.foe(static_cast<Foe>(i % 2 ? 0 : 7), q.g.F.rooms[0].cx - q.g.p.x + 3 * std::cos(i), q.g.F.rooms[0].cz - q.g.p.z + 3 * std::sin(i)).st = St::Chase;
+			if (k % 20 == 0) { q.g.attack(); q.g.botX = std::cos(k); q.g.botZ = std::sin(k); } if (k % 55 == 0) q.g.dash();
+			const std::clock_t c = std::clock(); q.wait(1 / 60. - 1e-6); worst = std::max(worst, 1000. * static_cast<double>(std::clock() - c) / CLOCKS_PER_SEC);
+			shots = std::max(shots, q.g.shots.size()); floor_ = std::max(floor_, q.g.scorched.size());
+		}
+		expect(shots <= 200 && floor_ <= 60 && q.g.thralls.size() <= 6 && q.g.doubles.size() <= 5, "alle Echoes på nivå 40: tallene holder seg innenfor grensene (" + std::to_string(shots) + " skudd)");
+		expect(q.g.quiet == 0, "og tellerne går opp"); expect(q.g.t - t0 > 9, "bildet fryser ikke (" + std::to_string(q.g.t - t0) + " av 15 s)"); std::printf("  dyreste bilde %.1f ms\n", worst);
+		int left = 0; for (const Actor& f : q.g.foes) left += f.alive(); expect(left < 5, "flokken faller (" + std::to_string(left) + " igjen)");
+	}
+	{
+		// Valget etter en etasje
+		auto climb = [](Play& q) { q.g.run.echoes = true; q.g.F.need = 0; q.wait(.5); q.g.p.x = q.g.F.gate_().i; q.g.p.z = q.g.F.gate_().j; q.wait(2.5); };
+		Play q; q.g.save = Save(); q.g.startRun(1); q.wait(.2); climb(q); expect(q.g.mode == Mode::Echoes && q.g.run.i == 0, "etter en etasje velger man en Echo"); expect(std::set<Echo>(q.g.offers.begin(), q.g.offers.end()).size() == 3, "tre ulike");
+		const Echo e = q.g.offers[0]; q.wait(1); q.key("One"); expect(q.g.mode == Mode::Play && q.g.run.i == 1 && q.g.level(e) == 1, "tasten 1 velger den første, og neste etasje begynner"); const std::string id = std::string("echo.") + echoDef(e).id; expect(q.g.save.stats.count["taken." + id] == 1 && q.g.save.stats.count["top." + id] == 1 && q.g.save.stats.count.count("first." + id), "valget telles til oppslagsverket");
+		climb(q); expect(q.g.mode == Mode::Echoes, "og en gang til"); q.wait(1); const Echo f = q.g.offers[2]; const int had = q.g.level(f); q.key("Right"); q.key("Enter"); expect(q.g.level(f) == had + 1 && q.g.run.i == 2, "piltast og Enter velger også"); expect(q.g.level(e) >= 1, "den første varer videre");
+		climb(q); q.wait(1); const Echo g = q.g.offers[1]; const int own = q.g.level(g); Input in; in.hasMouse = in.mouseMoved = in.click = true; in.mouseX = .5; in.mouseY = .5; q.g.tick(1 / 60., in); expect(q.g.level(g) == own + 1, "musen velger kortet i midten");
+		q.g.enterHub(); q.g.startRun(1); int all = 0; for (const int n : q.g.run.echo) all += n; expect(all == 0 && !q.g.run.echoes, "en ny runde begynner uten Echoes, og de vanlige dørene gir ingen"); q.wait(.2); q.g.F.need = 0; q.wait(.5); q.g.p.x = q.g.F.gate_().i; q.g.p.z = q.g.F.gate_().j; q.wait(2.5); expect(q.g.mode == Mode::Play && q.g.run.i == 1, "de går rett videre som før");
+	}
+	{
+		Play q; q.g.save = Save(); q.g.startRun(1); bool ok = true, sane = true;
+		for (int i = 0; i < 200; i++) { q.g.run.plan[0].seed = static_cast<u32>(i); q.g.run.echo.fill(0); q.g.offer(); ok &= std::set<Echo>(q.g.offers.begin(), q.g.offers.end()).size() == 3; for (const Echo e : q.g.offers) sane &= e != Echo::Pyre && e != Echo::Wildfire; }
+		expect(ok, "alltid tre ulike"); expect(sane, "Pyre og Wildfire tilbys først når noe kan brenne"); const auto a = q.g.offers; q.g.offer(); expect(a == q.g.offers, "samme frø gir samme valg");
+	}
+	for (const int n : {2, 5})
+	{
+		// Ild som hopper, må slukne av seg selv
+		Play q; q.room(); give(q, Echo::Ember, n); give(q, Echo::Wildfire, n); for (int i = 0; i < 4; i++) still(q, 2 + i * .6, i % 2 * .6, 9999); q.g.ignite(q.g.foes[0], q.g.p);
+		q.wait(2); expect(q.g.foes[1].burn > 0 || lost(q.g.foes[1]) > 0, "ilden hopper på nivå " + std::to_string(n)); q.wait(8. * n); int all = 0; for (const Actor& f : q.g.foes) all += lost(f); expect(std::none_of(q.g.foes.begin(), q.g.foes.end(), [](const Actor& f) { return f.burn > 0; }) && all <= 4 * n, "og slukner igjen (" + std::to_string(all) + " skade)");
+		q.g.hitFoe(q.g.foes[0], q.g.p, 1, 1, 0, 0); expect(q.g.foes[0].burn > 0, "et nytt slag tenner på nytt");
+	}
+	{
+		// En gjenreist død og et skudd dreper en som gir en ny gjenreist død og nye splinter. Kjøres også med minnesjekk i kjor.sh
+		Play q; q.room(); for (const Echo e : {Echo::Splinter, Echo::Marrow, Echo::Choir}) give(q, e); q.g.thralls.push_back({q.g.p.x, q.g.p.z, 0, 14}); q.g.thralls.push_back({q.g.p.x - 1, q.g.p.z, 0, 14}); q.g.run.raised = 3; still(q, .6, 0, 1, Foe::Skalle);
+		q.wait(.5); expect(q.g.thralls.size() == 3 && !q.g.foes[0].alive(), "en gjenreist død kan reise en til");
+		Play a; a.room(Cls::Hunter); give(a, Echo::Splinter); for (int i = 0; i < 12; i++) still(a, 2 + i * .1, 0, 1); a.strike(a.g.foes[0]); a.wait(.6); expect(std::none_of(a.g.foes.begin(), a.g.foes.end(), [](const Actor& f) { return f.alive(); }), "splintene fra en pil feller resten");
+	}
+	for (const auto& s : {std::pair<int, int>{1280, 720}, {1280, 800}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {800, 600}})
+	{
+		// Alt på kortene får plass
+		Play q; q.g.save = Save(); q.g.resize(s.first, s.second); q.g.startRun(1); q.wait(.2); std::string bad;
+		for (int i = 0; i < EchoCount; i++) for (const int n : {0, 1, 9, 120})
+		{
+			q.g.run.echo.fill(n ? n : 1); q.g.run.echo[static_cast<size_t>(i)] = n; q.g.offer(); q.g.offers = {static_cast<Echo>(i), static_cast<Echo>((i + 1) % EchoCount), static_cast<Echo>((i + 2) % EchoCount)}; q.g.focus = 0;
+			std::vector<std::array<int, 4>> notes; q.g.U.notes = &notes; q.g.tick(1 / 60., Input()); q.g.U.notes = nullptr;
+			for (size_t a = 0; a < notes.size(); a++)
+			{
+				const auto& A = notes[a]; if (A[0] < 0 || A[1] < 0 || A[0] + A[2] > q.g.shownW() || A[1] + A[3] > q.g.shownH()) bad = "utenfor " + std::to_string(i) + "/" + std::to_string(n);
+				for (size_t b = a + 1; b < notes.size(); b++) { const auto& B = notes[b]; if (A[0] < B[0] + B[2] && B[0] < A[0] + A[2] && A[1] < B[1] + B[3] && B[1] < A[1] + A[3]) bad = "overlapp " + std::to_string(i) + "/" + std::to_string(n) + " y " + std::to_string(A[1]) + " " + std::to_string(B[1]); }
+			}
+		}
+		expect(bad.empty(), std::to_string(s.first) + "x" + std::to_string(s.second) + ": alt på kortene får plass " + bad);
+	}
+}
+
+/** The Endless Stair: tårnet uten topp, gavene mellom etasjene, forbannelsene og triksene. */
+static void stair()
+{
+	const int door = static_cast<int>(doorDefs().size()) - 1;
+	auto climb = [&](Play& q, int i, u32 seed = 77) { Run r = q.g.runFor(door, seed); r.i = i; q.g.begin(r); q.wait(.1); };
+	auto done = [](Play& q) { q.g.finish(q.g.F.theme().boss); q.wait(.6); };
+	{
+		// Døren i The Hearth
+		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(.2);
+		expect(q.g.F.doors.size() == 4 && q.g.F.doors[3].stair && q.g.unlocked(door), "The Endless Stair har egen, åpen dør");
+		q.enter(3, 8); expect(!q.g.F.spec.hub && q.g.run.endless && q.g.run.echoes && q.g.run.i == 0, "og man kommer inn i tårnet uten topp");
+	}
+	{
+		bool same = true, bosses = true, varied = true, rules = true;
+		for (u32 s = 1; s < 40; s++) for (int i = 0; i < 60; i++)
+		{
+			const FloorSpec a = stairFloor(s, i), b = stairFloor(s, i);
+			same &= a.seed == b.seed && a.theme == b.theme; bosses &= (a.goal == Goal::Boss) == (i % 5 == 4) && themeDef(a.theme).boss == (i % 5 == 4);
+			if (i) varied &= a.theme != stairFloor(s, i - 1).theme;
+			rules &= (a.theme == Theme::Celler) == a.has(Rule::Fanger) && (a.goal == Goal::Lys || !a.has(Rule::Morke) || i % 5 == 4) && std::set<Rule>(a.rules.begin(), a.rules.end()).size() == a.rules.size();
+		}
+		expect(same, "samme frø gir samme tårn"); expect(bosses, "hver femte etasje er en sjef"); expect(varied, "aldri samme sted to ganger på rad"); expect(rules, "lovene passer til stedet, og ingen lov står to ganger");
+	}
+	{
+		// Rekkefølgen på gavene
+		Play q; q.g.save = Save(); climb(q, 0); std::string order;
+		for (int f = 1; f <= 16; f++)
+		{
+			done(q); expect(q.g.mode == Mode::Echoes, "gave etter etasje " + std::to_string(f));
+			const char* const L = "123"; std::string g; while (q.g.mode == Mode::Echoes) { g += L[static_cast<int>(q.g.gift)]; q.wait(.5); q.key("Enter"); }
+			order += g + " "; expect(q.g.run.i == f, "og så videre opp");
+		}
+		expect(order == "1 1 31 1 2 31 1 1 31 2 1 31 1 1 23 1 ", "valg, handel hver tredje, og tre Echoes etter hver sjef: " + order);
+		expect(q.g.run.curse == std::array<int, CurseCount>{}, "Enter med en gang går fra handelen, og gir det vanlige valget");
+		int n = 0; for (const int e : q.g.run.echo) n += e; expect(n == 13 + 9, "16 etasjer gir 22 Echoes (" + std::to_string(n) + ")");
+	}
+	{
+		Play q; q.g.save = Save(); climb(q, 2); const int hearts = q.g.p.max; done(q); q.g.curse_ = Curse::Heart; q.wait(.5); q.key("Left"); q.key("Enter");
+		int n = 0; for (const int e : q.g.run.echo) n += e; expect(q.g.run.cursed(Curse::Heart) == 1 && n == 2 && q.g.run.i == 3 && q.g.p.max == hearts - 1, "handelen gir én forbannelse og to Echoes, og Cracked Heart tar ett hjerte");
+		expect(q.g.save.stats.count["taken.curse.heart"] == 1 && q.g.save.stats.count["top.door.stair"] == 4, "og det telles");
+		q.g.p.max = 2; bool heart = false; q.g.run.curse[2] = 1; for (u32 s = 0; s < 99; s++) heart |= q.g.nextCurse(s) != Curse::Swift; expect(!heart, "man får aldri mindre enn to hjerter, og lysene slukkes bare én gang");
+	}
+	{
+		auto time = [&](int n) { Play q; q.room(); q.g.run.curse[0] = n; Actor& f = q.foe(Foe::Druknet, 5); f.st = St::Chase; f.t = 0; q.g.p.inv = 99; double s = 0; while (s < 9 && hyp(q.g.foes[0].x - q.g.p.x, q.g.foes[0].z - q.g.p.z) > 1.4) { q.wait(1 / 60.); s += 1 / 60.; } return s; };
+		const double a = time(0), b = time(3); expect(b < a * .85, "Swift Dead gjør dem raskere, og den kan stables");
+		// Forvarselet skal alltid være langt nok til at et menneske rekker å reagere
+		auto warn = [&](int n) { Play q; q.room(); q.g.run.curse[0] = n; Actor& f = q.foe(Foe::Druknet, 1); f.st = St::Chase; f.t = 0; q.g.p.inv = 99; for (int i = 0; i < 600 && q.g.foes[0].st != St::Wind; i++) q.wait(1 / 60.); return q.g.foes[0].st == St::Wind ? q.g.foes[0].wl : -1; };
+		const double w0 = warn(0), w2 = warn(2), w40 = warn(40); expect(w0 > w2 && w2 > w40 && w40 >= .25, "men forvarselet blir aldri kortere enn et kvart sekund (" + std::to_string(w40) + ")");
+	}
+	{
+		Play a; climb(a, 1); const size_t lights = a.g.R.flames.size(); Play b; Run r = b.g.runFor(door, 77); r.i = 1; r.curse[2] = 1; b.g.begin(r); b.wait(.1); expect(b.g.F.spec.unlit && b.g.R.flames.size() < lights, "Dead Candles slukker faklene");
+	}
+	{
+		// Triksene
+		auto count = [&](int i) { std::array<int, 4> n{}; for (u32 s = 1; s < 12; s++) { Play q; climb(q, i, s); for (const Actor& f : q.g.foes) n[static_cast<size_t>(f.trick)]++; } return n; };
+		const auto a = count(3), b = count(6), c = count(11), d = count(17);
+		expect(!a[1] && !a[2] && !a[3], "de første fem etasjene er uten triks"); expect(b[1] && !b[2] && !b[3], "så kommer beinskjold"); expect(c[1] && c[2] && !c[3], "så de som sprekker"); expect(d[1] && d[2] && d[3], "og så flokkene");
+	}
+	{
+		Play q; q.room(); Actor& f = q.foe(Foe::Skjelett, 1.2); f.st = St::Rest; f.t = 99; f.hp = f.max = 20; f.ward = 2;
+		q.g.hitFoe(q.g.foes[0], q.g.p, 9, 1, 0, 0); q.g.hitFoe(q.g.foes[0], q.g.p, 9, 1, 0, 0); expect(q.g.foes[0].hp == 20 && !q.g.foes[0].ward, "skjoldet tar to slag"); q.g.hitFoe(q.g.foes[0], q.g.p, 3, 1, 0, 0); expect(q.g.foes[0].hp == 17, "og så er det borte");
+	}
+	{
+		Play q; q.room(); Actor& f = q.foe(Foe::Skjelett, 1.); f.trick = Trick::Burst; f.st = St::Rest; f.t = 99; Actor& e = q.foe(Foe::Skjelett, 2.); e.hp = e.max = 20; e.st = St::Rest; e.t = 99; const int hp = q.g.p.hp;
+		q.g.hitFoe(q.g.foes[0], q.g.p, 99, 1, 0, 0); q.wait(.4); expect(q.g.p.hp == hp && q.g.fuses.size() == 1, "man rekker å se varselet"); q.wait(.8); expect(q.g.p.hp == hp - 1 && q.g.foes.back().hp < 20 && q.g.fuses.empty(), "så smeller det, både for helten og de døde");
+		Play a; a.room(); Actor& g = a.foe(Foe::Skjelett, 3.); g.trick = Trick::Burst; a.g.hitFoe(a.g.foes[0], a.g.p, 99, 1, 0, 0); a.wait(1.2); expect(a.g.p.hp == a.g.p.max, "den som holder avstand, går fri");
+	}
+	{
+		Play q; q.room(); for (int i = 0; i < 3; i++) { Actor& f = q.foe(Foe::Skjelett, 3. + i, 1); f.trick = Trick::Pack; f.st = St::Idle; } q.g.foes[0].hp = 9; q.g.hitFoe(q.g.foes[0], q.g.p, 1, 1, 0, 0); expect(std::all_of(q.g.foes.begin(), q.g.foes.end(), [](const Actor& f) { return f.st != St::Idle; }), "flokken våkner sammen");
+	}
+	{
+		// Slutten og rekorden. De vanlige rekordene røres ikke
+		Play q; q.g.save = Save(); climb(q, 6); q.g.p.inv = 0; q.g.hurt(q.g.p, 99, "Ghoul"); q.wait(2.5);
+		expect(q.g.mode == Mode::End && q.g.save.stats.count["top.door.stair"] == 7 && !q.g.save.stats.best && q.g.save.stats.runs == 1, "slutten: rekorden for tårnet er 7, og Best floor er urørt");
+		Save s; s.read(q.g.save.write()); expect(s.stats.count["top.door.stair"] == 7 && s.ghostDoor == door && s.ghostDepth == 6, "og den er der etter lagring");
+		q.key("Enter"); expect(q.g.mode == Mode::Play && q.g.run.endless && q.g.run.i == 0 && q.g.run.best == 7 && std::all_of(q.g.run.echo.begin(), q.g.run.echo.end(), [](int n) { return !n; }), "Climb again starter nederst, uten Echoes og med rekorden");
+	}
+	for (const auto& s : {std::pair<int, int>{1280, 720}, {1280, 800}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {800, 600}})
+	{
+		std::string bad; Play q; q.g.save = Save(); q.g.resize(s.first, s.second); climb(q, 14);
+		auto fits = [&](const std::string& what)
+		{
+			std::vector<std::array<int, 4>> notes; q.g.U.notes = &notes; q.g.tick(1 / 60., Input()); q.g.U.notes = nullptr;
+			for (size_t a = 0; a < notes.size(); a++)
+			{
+				const auto& A = notes[a]; if (A[0] < 0 || A[1] < 0 || A[0] + A[2] > q.g.shownW() || A[1] + A[3] > q.g.shownH()) bad += " utenfor: " + what + " " + std::to_string(A[0]) + "," + std::to_string(A[1]) + "+" + std::to_string(A[2]);
+				for (size_t b = a + 1; b < notes.size(); b++) { const auto& B = notes[b]; if (A[0] < B[0] + B[2] && B[0] < A[0] + A[2] && A[1] < B[1] + B[3] && B[1] < A[1] + A[3]) bad += " overlapp: " + what + " y " + std::to_string(A[1]) + "/" + std::to_string(B[1]); }
+			}
+		};
+		for (const int n : {0, 1, 12, 120})
+		{
+			q.g.run.echo.fill(n); q.g.run.curse = {n, n, n > 0}; q.g.offer(Gift::Three); fits("tre " + std::to_string(n));
+			for (int c = 0; c < CurseCount; c++) for (int e = 0; e < EchoCount; e++) { q.g.offer(Gift::Bargain); q.g.curse_ = static_cast<Curse>(c); q.g.offers = {static_cast<Echo>(e), static_cast<Echo>((e + 1) % EchoCount), Echo::Ember}; fits("handel " + std::to_string(n)); }
+			q.g.mode = Mode::Play; q.g.cardT = 0; q.g.run.best = 99; q.g.p.inv = 9; fits("spill " + std::to_string(n));
+			for (const int best : {0, 3, 14, 15, 16, 200}) { q.g.run.best = best; q.g.cause = "Bursting Dead"; q.g.run.souls = 1234; q.g.run.time = 7000; q.g.endScreen(false); fits("slutt " + std::to_string(n) + "/" + std::to_string(best)); }
+			q.g.mode = Mode::Play;
+		}
+		expect(bad.empty(), std::to_string(s.first) + "x" + std::to_string(s.second) + ": alt får plass" + bad.substr(0, 400));
+	}
+}
+
 int main(int c, char** v)
 {
 	const std::string only = c > 1 ? v[1] : "";
 	if (only == "bilder") { bilder(c > 2 ? v[2] : "."); return 0; }
-	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"vindu", vindu}, {"lagring", lagring}, {"evner", evner}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
+	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"vindu", vindu}, {"lagring", lagring}, {"evner", evner}, {"echoes", echoes}, {"stair", stair}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
 	int ran = 0;
 	for (const auto& q : groups) if (only.empty() || only == q.first) { std::printf("-- %s\n", q.first); q.second(); ran++; }
 	if (!ran) { std::printf("Ukjent gruppe: %s\n", only.c_str()); return 2; }

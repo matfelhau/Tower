@@ -76,7 +76,8 @@ const std::vector<DoorDef>& doorDefs()
 			{"The Dim Chapel", Theme::Kapell, static_cast<int>(Rule::Morke), Goal::Lys, 4, 1},
 			{"The Warden's Hall", Theme::Klokke, -1, Goal::Boss, 0, 1}}},
 		{"bell", "The Bell Tower", "Five floors, and the one who rings for the dead.", 1, "steps", Foe::Klokkeren, 0, {}},
-		{"restless", "The Restless Tower", "The same tower, but its laws have moved.", 2, "bell", Foe::Klokkeren, 1, {}}};
+		{"restless", "The Restless Tower", "The same tower, but its laws have moved.", 2, "bell", Foe::Klokkeren, 1, {}},
+		{"stair", "The Endless Stair", "A tower without a top. An Echo waits after every floor.", 1, nullptr, Foe::Klokkeren, 0, {}, true}};
 	return D;
 }
 

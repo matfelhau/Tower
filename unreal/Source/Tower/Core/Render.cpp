@@ -406,7 +406,7 @@ void Renderer::build(Floor& floor)
 	const Theme k = floor.spec.theme;
 	theme(k);
 	Rng r(floor.spec.seed + 5);
-	const bool dim_ = floor.spec.has(Rule::Morke);
+	const bool dim_ = floor.spec.has(Rule::Morke) || floor.spec.unlit;
 	lights.clear(); props.clear(); flames.clear();
 	wallSet.assign(floor.cells.size(), 0);
 	if (dim_) AMB *= .85;
@@ -433,6 +433,7 @@ void Renderer::build(Floor& floor)
 		if (beside == 1) { w.h = WallH / KY; continue; }
 		if (n % 7 == 3 || beside == 2)
 		{
+			if (floor.spec.unlit) { w.h = WallH / KY; continue; }
 			addProp(w.fx ? "brX" : "brZ", px_, 0, pz, -1);
 			w.h = WallH / KY;
 			lights.push_back({px_ + (w.fx ? .45 : 0), 1.9, pz + (w.fz ? .45 : 0), dim_ ? .55 : .95, dim_ ? 3.4 : 5, false});
@@ -453,7 +454,7 @@ void Renderer::build(Floor& floor)
 		const int kind = fl(q.v * 4);
 		addProp(id + "_d" + std::to_string((k == Theme::Kapell || k == Theme::Druknet) && kind == 2 ? 0 : kind), e.i + q.x, e.h, e.j + q.z, q.cell);
 	}
-	for (const Doorway& q : floor.doors) addProp(q.fx ? "porX" : "porZ", q.x(), 0, q.z(), -1);
+	for (const Doorway& q : floor.doors) addProp(q.stair ? "porS" : q.fx ? "porX" : "porZ", q.x(), 0, q.z(), -1);
 	for (const Fixture& q : floor.fixtures) { const Cell& e = floor.cells[static_cast<size_t>(q.cell)]; addProp(q.prop, e.i + q.x, e.h, e.j + q.z, -1); }
 	for (const int q : floor.lights) { const Cell& e = floor.cells[static_cast<size_t>(q)]; addProp("lys", e.i, e.h, e.j, -1); }
 	bake(-1e9, -1e9, 1e9, 1e9);
@@ -515,8 +516,10 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	const Frame& f = S.f[static_cast<size_t>(fi)];
 	int fx, fy;
 	project(x, y, z, fx, fy);
-	const int X0 = fx + f.ox, Y0 = fy + f.oy;
-	if (X0 + f.w < 0 || X0 >= VW || Y0 + f.h < 0 || Y0 >= VH) return;
+	const bool big = o.size > 1;
+	const int w = big ? rnd(f.w * o.size) : f.w, h = big ? rnd(f.h * o.size) : f.h;
+	const int X0 = fx + (big ? rnd(f.ox * o.size) : f.ox), Y0 = fy + (big ? rnd(f.oy * o.size) : f.oy);
+	if (X0 + w < 0 || X0 >= VW || Y0 + h < 0 || Y0 >= VH) return;
 	const double zf = depth(x, y, z) - .36;
 	const int keepRemap = REMAP;
 	REMAP = -1;
@@ -525,21 +528,21 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	const std::vector<u32>& pale = A->ramp("ghost");
 	// Er mye av helten skjult, for eksempel bak en søyle, lyser omrisset i heltens farge. Det synes også i mørket.
 	const bool lost = o.xray && covered(S, fi, x, y, z) > .35;
-	for (int b = std::max(0, -Y0); b < f.h && Y0 + b < VH; b++)
+	for (int b = std::max(0, -Y0); b < h && Y0 + b < VH; b++)
 	{
 		const int Y = Y0 + b;
 		const double zz = zf + lineDepth(Y - fy);
 		const int side = o.lean != 0 ? rnd(o.lean * clampd((fy - Y) / 48., 0, 1.3)) : 0;
-		for (int a = std::max(0, -X0 - side); a < f.w && X0 + side + a < VW; a++)
+		for (int a = std::max(0, -X0 - side); a < w && X0 + side + a < VW; a++)
 		{
-			const size_t q = static_cast<size_t>((f.y + b) * S.W + f.x + a);
+			const size_t q = static_cast<size_t>((f.y + (big ? b * f.h / h : b)) * S.W + f.x + (big ? a * f.w / w : a));
 			const int m = S.r[q];
 			if (m == 255) continue;
 			const int X = X0 + side + a, p = Y * VW + X;
 			const size_t P = static_cast<size_t>(p);
-			if (o.dissolve > 0 && dither(X >> 1, Y >> 1) + .5 < o.dissolve + (static_cast<double>(b) / f.h - .5) * .3) continue;
+			if (o.dissolve > 0 && dither(X >> 1, Y >> 1) + .5 < o.dissolve + (static_cast<double>(b) / h - .5) * .3) continue;
 			const bool odd = (X + Y) & 1, em = m < 64 && EMI[static_cast<size_t>(m)];
-			if (o.fade && b > f.h * .62 && odd) continue;
+			if (o.fade && b > h * .62 && odd) continue;
 			if (zz > ZB[P])
 			{
 				const bool edge = lost && m == 250;
@@ -678,6 +681,45 @@ void Renderer::lift()
 		FB[q.first] = q.second;
 	}
 	under.clear();
+}
+
+/** Trappen i The Endless Stair: trinn som svinger oppover innenfor buen, med blekt lys ovenfra. Hver piksel følges innover til den treffer et trinn eller veggen. */
+void Renderer::stair(const Doorway& d, double t)
+{
+	constexpr double W = .57, Spring = 1.38, Run = .20, Rise = .19;
+	const double wx = d.x(), wz = d.z();
+	const std::vector<u32> &St = A->ramp("w_c"), &L = A->ramp("arc");
+	const int X0 = rnd((wx - wz) * 24) - cxp;
+	for (int X = std::max(0, X0 - 15); X < std::min(VW, X0 + 15); X++)
+	{
+		const double u = (X + .5 + cxp) / 24 + wz - wx;
+		if (std::fabs(u) > W) continue;
+		const double x = wx + u, h = Spring + std::sqrt(std::max(0., W * W - u * u));
+		for (int Y = std::max(0, cei((x + wz) * 12 - h * KY - cyp)); Y < std::min(VH, cei((x + wz) * 12 - cyp)); Y++)
+		{
+			const double y = ((x + wz) * 12 - Y - .5 - cyp) / KY, zz = depth(x, y, wz);
+			const size_t P = static_cast<size_t>(Y * VW + X);
+			if (ZB[P] < zz - .07) continue;
+			ZB[P] = static_cast<float>(zz + 2.4);
+			double v = 0; bool lip = false, wall = true;
+			for (double in = .01; in < 1.4; in += .01)
+			{
+				// Trinnene er vifteformet: de er dypere ved ytterveggen enn ved søylen
+				const double uu = u - in, yy = y - in * 24 / KY, fan = in + (uu + W) * .30 - .30;
+				const double step = std::floor(fan / Run), top_ = fan < 0 ? 0 : (step + 1) * Rise;
+				if (yy <= top_) { const bool tread = top_ - yy < .024 || fan < 0; const double f = fan / Run - step; lip = tread && fan > 0 && f < .22; v = (tread ? .44 : .16) + top_ * .22; wall = false; break; }
+				if (uu < -W) { const double row = std::fmod(yy * 4.2 + 8, 1.), col = std::fmod(in * 3 + std::floor(yy * 4.2) * .5 + 8, 1.); v = .13 + yy * .19 - (row < .14 || col < .08 ? .09 : 0); break; }
+			}
+			const double shaft = clampd((y - .55) * .62, 0, 1) * (.92 + .08 * std::sin(t * 1.3 + u * 3)), dz = dither(X + cxp, Y + cyp) * .10;
+			const double edge = std::min(W - std::fabs(u), h - y);
+			v += dz + (lip ? .20 : 0) - (edge < .05 ? .15 : 0);
+			const double glow_ = shaft + (lip ? .16 : 0) + (wall ? 0 : .08) + dz - (edge < .07 ? .4 : 0);
+			u32 c = St[static_cast<size_t>(clampi(fl(v * 9), 0, 8))];
+			if (glow_ > .34) c = L[static_cast<size_t>(clampi(fl((glow_ - .34) * 7 + (lip ? 1 : 0) + (v > .4)), 0, 5))];
+			FB[P] = c;
+			if (glow_ > .5) glowing.push_back({static_cast<int>(P), c});
+		}
+	}
 }
 
 void Renderer::door(const Doorway& d, double t, double open, double chains)

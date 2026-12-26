@@ -49,6 +49,10 @@ icons = []
 for n in ('ikoner', 'helteikoner'):
     im = np.asarray(Image.open(f'{ROOT}/assets/ui/{n}.png').convert('RGBA'))
     icons += [(k, s, im[y:y + s, x:x + s]) for k, (x, y, s) in json.load(open(f'{ROOT}/assets/ui/{n}.json')).items()]
+# Echoes har hvert ikon tegnet i tre størrelser. Den mellomste har navnet alene, de andre har størrelsen bak navnet
+for size, at in json.load(open(f'{ROOT}/assets/ui/ekko.json')).items():
+    im = np.asarray(Image.open(f'{ROOT}/assets/ui/ekko{size}.png').convert('RGBA'))
+    icons += [(k + ('' if size == '24' else size), s, im[y:y + s, x:x + s]) for k, (x, y, s) in at.items()]
 w('H', len(icons))
 for k, s, im in icons:
     name(k); w('B', s)

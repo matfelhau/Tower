@@ -275,6 +275,9 @@ void ATowerController::PlayerTick(float DeltaTime)
 	In.cast[0] = Hit({EKeys::Q, EKeys::Gamepad_LeftShoulder});
 	In.cast[1] = Hit({EKeys::R, EKeys::Gamepad_LeftTrigger});
 	In.cast[2] = Hit({EKeys::F, EKeys::Gamepad_RightTrigger});
+	In.digit[0] = Hit({EKeys::One});
+	In.digit[1] = Hit({EKeys::Two});
+	In.digit[2] = Hit({EKeys::Three});
 	In.up = Hit({EKeys::W, EKeys::Up, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_LeftStick_Up});
 	In.down = Hit({EKeys::S, EKeys::Down, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_LeftStick_Down});
 	In.left = Hit({EKeys::A, EKeys::Left, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_LeftStick_Left});
