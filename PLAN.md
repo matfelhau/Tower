@@ -26,19 +26,21 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | **0.0.8** Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.6. Kan lages samtidig med 0.0.7 |
 | **0.0.9** The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner. Sjefene får egne entréer | 0.0.8. Kan lages samtidig med 0.1.0 |
 | **0.1.0** Din egen klasse | Aktive evner, eget talenttre per helt, ny UI | 0.0.6 |
-| **0.1.1** The Endless Stair | Den evige modusen, med Echoes og The Bargain | 0.1.0 |
+| **0.1.1** The Endless Stair | Den evige modusen, med Echoes, The Bargain og Killing Spree | 0.1.0 |
 | **0.1.2** Oppslagsverket | Bestiary, Tower notes og Records, Living Light og The Horde | 0.1.0 |
 | **0.2.0** Gear | Inventory, karakterpanel og The Vault | 0.1.0 |
 | **0.2.1** The Forge | Selg, oppgrader og enchant. To oppsett per helt | 0.2.0 |
 | **0.2.2** Farlige veier | To utganger, The Named Dead og The Grave Robber | 0.2.0 |
+| **0.2.3** Weapon Types | Tre slags våpen til hver helt, som slår helt forskjellig | 0.2.0 |
 | **0.3.0** Quests | Korte oppdrag, med tracker og journal | 0.2.0 |
 | **0.3.1** Legendary gear | Én legendary til hver av de åtte evnene | 0.1.0 og 0.3.0 |
 | **0.3.2** Soul Gems | Steiner som gir gear egne krefter | 0.2.1 |
 | **0.4.0** Nye steder | The Frozen War: ny dør og nytt biom, med The Twin Widows | 0.0.8 og 0.1.0. Bør komme etter 0.3.0 |
 | **0.4.1** The Endless Ball | En ny etasjetype der de døde danser | 0.0.8 |
+| **0.4.2** Farer og hemmeligheter | The Butcher, skjulte rom bak veggene og uvær utenfor tårnet | 0.0.8, 0.1.2 og 0.2.0 |
 | **0.5.0** Party | Helter spillet styrer, med gear fra basen. Get Up! når en venn faller | 0.0.6 og 0.2.0 |
 | **0.5.1** Team Strikes | Felles angrep for hvert par | 0.5.0 |
-| **0.6.0 til 0.8.0** Hele spillet | Fusions, The Singing Mine, The Bone Foundry, flere dører og biomer, slutt, historie, balanse | 0.3.0, 0.4.0 og 0.5.0 |
+| **0.6.0 til 0.8.0** Hele spillet | Fusions, The Necromancer, The Singing Mine, The Bone Foundry, The Templar, Beyond the Tree, flere dører og biomer, slutt, historie, balanse | 0.3.0, 0.4.0 og 0.5.0 |
 | **0.9.0** Demo | En avgrenset utgave for fremmede spillere | Navn, Steam-side, ytelse |
 | **1.0.0** Lansering | Hollow Spire på Steam | Det demoen lærte oss |
 
@@ -97,7 +99,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 **Ferdig når** ti runder på rad ser ulike ut, og Mathias forstår regelen uten forklaring.
 
 ## 0.1.0 til 0.1.2: Din egen klasse
-Først evner, talenttre og ny UI (0.1.0). Så Echoes og The Endless Stair (0.1.1). Til slutt oppslagsverket, Living Light og The Horde (0.1.2).
+Først evner, talenttre og ny UI (0.1.0). Så Echoes, The Endless Stair og Killing Spree (0.1.1). Til slutt oppslagsverket, Living Light og The Horde (0.1.2).
 
 - [Bestemt] Talenter som gir aktive evner på egne taster.
 - [Bestemt] Et mye større talenttre som forgrener seg, betalt med sjeler. Det skal synes hva som er låst og hva det koster.
@@ -118,12 +120,13 @@ Først evner, talenttre og ny UI (0.1.0). Så Echoes og The Endless Stair (0.1.1
 - [Bestemt] Nærkamp skal kunne balanseres med talenter og gear, ikke bare med tall på fiendene. Warrior får for eksempel lifesteal: treff gir litt liv tilbake.
 - Utkastet til treet er laget for ett felles tre og må gjøres om til ett per helt. Fremgangen fra tidligere utgaver skal overføres uten tap.
 - Den nye UI-en er ikke tegnet for 1280 x 720 ennå. Designteamet gjør det før den bygges ferdig.
+- [Bestemt] Killing Spree: dreper du mange uten pause, blir du raskere og får mer gull. Telleren vises stort og kan slås av i Settings.
 - [Bestemt] The Horde: dørene smeller igjen, og rommet fylles med svake fiender i tre bølger. Jo raskere du rydder, jo bedre blir kisten. [Forslag] Den kommer også i The Endless Stair.
 - [Forslag] Den evige modusen bruker etasjene som finnes. Nye biomer kommer inn etter hvert. Den må tåle svært mange fiender og effekter uten å hakke.
 
 **Ferdig når** to runder med samme helt og ulike talenter spilles tydelig forskjellig, og du får lyst til å ta en runde til i den evige modusen.
 
-## 0.2.0 til 0.2.2: Gear
+## 0.2.0 til 0.2.3: Gear
 - [Bestemt] Inventory og gear i retning Diablo og Path of Exile, med et karakterpanel.
 - [Bestemt] Plasser til våpen, hode, hals (amulett), skuldre, kappe, bryst, belte, bein, føtter, håndledd, hansker, fire ringer, to trinkets og pet.
 - [Bestemt] Plassene åpnes i puljer, så hver ny plass merkes:
@@ -138,9 +141,10 @@ Først evner, talenttre og ny UI (0.1.0). Så Echoes og The Endless Stair (0.1.1
 - [Bestemt] The Forge: selg for gull, oppgrader med gull og materialer, og enchant med sjeler. Da byttes én egenskap ut, og du velger mellom tre nye.
 - [Bestemt] To utganger: dørene viser hva som venter, en trygg vei med sjeler eller en farlig med gear.
 - [Bestemt] Two Builds: hver helt får to oppsett med egne talenter, evner og gear. De byttes gratis ved Stone of Deeds, og sjelene gjelder for begge.
+- [Bestemt] Weapon Types: Warrior får sverd og skjold, stor øks eller spyd. Hunter får langbue, armbrøst eller kastekniver. Wizard får stav, tryllestav eller bok. Øks og spyd når lenger, og hjelper nærkamp.
 - [Bestemt] The Named Dead: noen fiender har navn, dobbel størrelse og to tilfeldige krefter, og slipper alltid noe bra.
 - [Bestemt] The Grave Robber: en tyv med sekk som bare løper. Ta den før den når portalen.
-- [Forslag] Først lager og bytte (0.2.0). Så smia og Two Builds (0.2.1). Så farligere veier med bedre gear (0.2.2).
+- [Forslag] Først lager og bytte (0.2.0). Så smia og Two Builds (0.2.1). Så farligere veier med bedre gear (0.2.2), og til slutt våpentypene (0.2.3).
 - [Bestemt] Gear kan også gi lifesteal og andre egenskaper som gjør nærkamp tryggere. [Forslag] Samlet lifesteal fra talenter og gear får en øvre grense, så ingen blir udødelig.
 - [Forslag] Få gjenstander som endrer hvordan du spiller, heller enn mange med litt høyere tall.
 - [Bestemt] Når du dør, mister du bare det du fant i den runden. Alt i basen er trygt.
@@ -158,14 +162,17 @@ Først evner, talenttre og ny UI (0.1.0). Så Echoes og The Endless Stair (0.1.1
 
 **Ferdig når** en quest får deg til å velge en annen dør eller vei enn du ellers ville gjort.
 
-## 0.4.0 og 0.4.1: Nye steder
+## 0.4.0 til 0.4.2: Nye steder
 - [Bestemt] The Twin Widows: to sjefer samtidig. Når den ene dør, arver den andre angrepene hennes. [Forslag] De er sjefene i The Frozen War.
 - [Bestemt] The Frozen War er den nye døren og det nye biomet: et slag frosset i tid. Det du går nær, våkner og fortsetter der det slapp, også pilene i luften. Lok en fiende foran en pil, så treffer den ham. Du velger selv hvor mye av slaget du vekker.
 - [Forslag] Rommene lages med de modulære etasjene fra 0.0.8, og «frosset» er en egenskap ved fiender og prosjektiler, ikke en egen utgave av hver.
 - [Bestemt] The Endless Ball: de døde danser videre og bryr seg ikke om deg før du slår først. [Forslag] Den kommer rett etter The Frozen War, som 0.4.1.
 - Må prøves tidlig i The Frozen War: hvor nær du må gå før noe våkner, og at det alltid synes hva som er i ferd med å våkne.
 - [Bestemt] Flere og vanskeligere dører, og biomer. Første nye dør får ett helt nytt biom, egne fiender og egen sjef.
-- [Bestemt, senere] Necromancer med ljå som fjerde klasse. [Forslag] Den kommer her.
+- [Bestemt] The Butcher: en enorm slakter som sjelden og plutselig bryter inn. Løp eller slåss. Når du utgangen, gir han seg.
+- [Bestemt] Behind the Wall: vegger med sprekker kan slås ned, og skjuler hemmelige rom.
+- [Bestemt] The Storm Outside: noen runder er det uvær ute, og lynet lyser opp rommet. Bygger på Living Light. Glimtene kan dempes i Settings.
+- [Forslag] De tre kommer sammen som 0.4.2.
 
 **Ferdig når** den nye døren føles som et nytt sted, ikke The Bell Tower i nye farger. Da vet vi også hvor mye arbeid ett biom er.
 
@@ -195,6 +202,9 @@ Derfor kommer 0.0.6 før evner og gear.
 - [Bestemt] Flere biomer og dører, og historien om tårnet.
 - [Bestemt] Fusions: smelt to evner sammen til én ny ved alteret. Du oppdager oppskriftene selv, og en bok i The Hearth husker dem. De åtte evnene gir 28 par, og vi starter med de seks villeste.
 - [Bestemt] To nye etasjetyper: The Singing Mine (skudd spretter fra krystaller som kan sprenge) og The Bone Foundry (glødende metall renner i pulser).
+- [Bestemt] The Necromancer: den fjerde helten, med ljå, bein og kraft fra dem du alt har drept. Låses opp ved å slå en sjef. [Forslag] Kommer som 0.6.1.
+- [Bestemt] The Templar: den femte helten, med skjold og hellig lys. [Forslag] Kommer som 0.7.0.
+- [Bestemt] Beyond the Tree: når talenttreet er fullt, gir sjelene små nivåer uten noe siste. De vanlige dørene har en grense, The Endless Stair har ingen. [Forslag] Kommer som 0.8.0.
 - [Forslag] Fusions kommer som 0.6.0. Derfor bør evnene i 0.1.0 lages slik at en ny evne kan legges til som data.
 - [Forslag] Fem dører med hvert sitt preg og en siste sjef som gir spillet en slutt. Den evige modusen er målet for den som vil komme lengst mulig.
 - [Forslag] Statistikken på tvers av runder brukes til Steam-prestasjoner.
