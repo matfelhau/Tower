@@ -1,12 +1,16 @@
-"""The Nightwood Ranger, Hunter i spillet: mørkegrønn hette og kappe, lær og bronse. Klærne tegnes rundt leddene i hunter_pose.py.
+"""Hunter: The Nightwood Ranger. Klærne tegnes rundt leddene i hunter_pose.py.
 Overkroppen lages rett opp og ned og flyttes så med kroppens vridning, så alt følger med når han bøyer, vrir og dasher."""
-from cast import *
 from types import SimpleNamespace as NS
+from cast import *
 import hunter_pose as hp
 I3=np.eye(3)
-an=lambda p,c=0:np.arctan2(p[:,0],p[:,2]-c)
 wear=lambda p:np.where((np.sin(p[:,0]*61+p[:,2]*47)*np.sin(p[:,1]*71))>.86,-.2,0)
+an=lambda p,c=0:np.arctan2(p[:,0],p[:,2]-c)
 def at(f,c,M):return lambda p:f((p-c)@M)
+def ring(P,J,y,r,w,mat,g=23,sq=.85,**k):P.append((tor(J.up(0,y,0),r,w,(1,1,sq)),mat,dict(g=g,**k)))
+def belt(J,P,mat='rust',buckle='gold',y=.93):
+    ring(P,J,y,.170,.034,mat,sp=.3);ring(P,J,y-.055,.188,.020,mat,sp=.2);P.append((box(J.up(0,y,.166),(.040,.036,.02),.01),buckle,dict(g=24,sp=.9)))
+    P+=[(ell(J.up(.185,y-.085,.07),(.050,.068,.045)),mat,dict(g=24,tex=lambda p,n:np.where(p[:,1]>J.up(0,y-.07,0)[1],.2,0))),(cap(J.up(-.175,y-.03,.09),J.up(-.205,y-.25,.05),.020,.010),'steel',dict(g=24,sp=.9)),(cap(J.up(-.170,y+.055,.10),J.up(-.176,y-.02,.09),.018),'leather',dict(g=25))]
 def cape(P,J,mat,top=1.36,wide=.2,length=1.0,tone=0,back=-.15,g=30,edge=None,flare=1.,side=0.,rag=1.):
     top=top-J.crouch
     def f(p):
@@ -15,52 +19,12 @@ def cape(P,J,mat,top=1.36,wide=.2,length=1.0,tone=0,back=-.15,g=30,edge=None,fla
         y=np.clip((top-p[:,1])/length,0,1);r=tone+.22*np.sin(p[:,0]*21+J.t+y*3+1.2)-np.where((np.sin(p[:,0]*57)*np.sin(p[:,1]*49))>.82,.14,0)
         return (r,(abs(p[:,0]-side*y)>wide*(1+flare*y)-.028),edge) if edge else r
     P.append((f,mat,dict(g=g,tex=tx)))
-def ring(P,J,y,r,w,mat,g=23,sq=.85,**k):P.append((tor(J.up(0,y,0),r,w,(1,1,sq)),mat,dict(g=g,**k)))
-def pauldron(P,J,sd,mat,k=1.,n=3,trim='gold',g=72,lift=.045,out=.025):
-    c=J.sh[sd>0]+J.T@np.array([sd*out,lift,0])
-    for j in range(n):
-        yy=-.052*j*k;rr=(.128-.010*j)*k;cc=c+J.T@np.array([sd*.022*j*k,yy,0])
-        P.append((ell(cc,(rr,rr*.62,rr*1.08)),mat,dict(sp=.9,g=g+j*2+(sd>0),tex=lambda p,n,y0=cc[1],rr=rr:(np.where(p[:,1]<y0-rr*.36,.12,0)+wear(p),(p[:,1]<y0-rr*.36),trim))))
-    return c
-def feathers(P,J,mat,rows,g=80,tip=None,droop=.55):
-    """Fjær eller blad i ringer rundt skuldrene. rows: (høyde, radius, lengde, antall)."""
-    j=0
-    for y,r,ln_,n in rows:
-        for i in range(n):
-            a=2*np.pi*(i+.5*(rows.index((y,r,ln_,n))%2))/n;d=np.array([np.sin(a)*1.15,0,np.cos(a)*.85]);o=J.up(0,y,0)+J.T@(d*r);e=o+J.T@(d*ln_*(1-droop))-np.array([0,ln_*droop*(1+.15*np.sin(i*2.7)),0]);P.append((cap(o,e,.044,.012),mat if i%3 or not tip else tip,dict(g=g+j%14,tex=lambda p,n,o=o,e=e:.2-.35*np.clip(ln(p-o)/ln_,0,1))));j+=1
-def face(P,J,mat='skin',eye='arc',dark=-.15,y=.018,dx=.043,em=.8):
-    P+=[(at(ell((0,0,0),(.106,.13,.117)),J.hc,J.H),mat,dict(g=40,tex=lambda p,n:dark-np.where(abs(J.q(p)[:,1]-.055)<.014,.2,0))),(at(ell((0,-.012,.122),(.021,.034,.027)),J.hc,J.H),mat,dict(g=41))]
-    eyes(P,J,eye,y,dx,.106,em)
-def eyes(P,J,eye,y=.018,dx=.043,z=.106,em=.8,r=(.021,.015,.018)):
-    for x in(-dx,dx):P.append((ell(J.hp(x,y,z),r),eye,dict(em=em,g=42)))
-lace=lambda p,n:np.where(abs(p[:,0])<.012,-.35,0)+np.where((abs(abs(p[:,0])-.03)<.012)&((p[:,1]*22)%1<.35),.3,0)+np.where(p[:,1]%.09<.012,-.2,0)
-def visage(J,P,eye='arc',mat='skin',em=.55,brow=None,tone=0):
-    """Ansikt med nese, kinn og øyenbryn som synes i kampstørrelse."""
-    P+=[(at(ell((0,0,0),(.100,.128,.112)),J.hc,J.H),mat,dict(g=40,tex=lambda p,n:tone-np.where((abs(J.q(p)[:,1]-.028)<.018)&(abs(abs(J.q(p)[:,0])-.043)<.030),.30,0)-np.where((abs(J.q(p)[:,1]+.070)<.007)&(abs(J.q(p)[:,0])<.03),.3,0))),(at(ell((0,-.018,.112),(.018,.036,.026)),J.hc,J.H),mat,dict(g=40)),(at(ell((0,-.088,.055),(.062,.042,.055)),J.hc,J.H),mat,dict(g=40))]
-    eyes(P,J,eye,.022,.042,.100,em,(.017,.011,.014))
-    if brow:P+=[(cap(J.hp(x*.018,.050,.112),J.hp(x*.075,.062,.088),.013,.008),brow,dict(g=44)) for x in(-1,1)]
 def scales(p,n):
     """Overlappende lærskjell."""
     v=p[:,1]*17;row=np.floor(v);f=v-row;u=(an(p)*3.6+row*.5)%1-.5;return .22*f-np.where(abs(u)>.40-.28*(1-f),.26,0)-.06
 def cuir(J,P,mat='leather',trim='gold',tex=None,w=.196):
     P+=[(ell(J.up(0,1.20,0),(w,.170,.142)),mat,dict(g=20,sp=.35,tex=lambda p,n:((tex or scales)(p,n),(abs(p[:,1]-1.275+.42*abs(p[:,0]))<.013)&(p[:,2]>0),trim))),
         (ell(J.up(0,1.02,0),(.158,.140,.120)),mat,dict(g=21,sp=.2,tex=lambda p,n:lace(p,n)-.08))]
-def belt(J,P,mat='rust',buckle='gold',y=.93):
-    ring(P,J,y,.170,.034,mat,sp=.3);ring(P,J,y-.055,.188,.020,mat,sp=.2);P.append((box(J.up(0,y,.166),(.040,.036,.02),.01),buckle,dict(g=24,sp=.9)))
-    P+=[(ell(J.up(.185,y-.085,.07),(.050,.068,.045)),mat,dict(g=24,tex=lambda p,n:np.where(p[:,1]>J.up(0,y-.07,0)[1],.2,0))),(cap(J.up(-.175,y-.03,.09),J.up(-.205,y-.25,.05),.020,.010),'steel',dict(g=24,sp=.9)),(cap(J.up(-.170,y+.055,.10),J.up(-.176,y-.02,.09),.018),'leather',dict(g=25))]
-def tassets(J,P,mat='leather',trim='gold',l=.25,n=7,y=.90,w=.062):
-    """Lærfliker rundt hoftene, som følger gangen."""
-    for i in range(n):
-        a=2*np.pi*(i+.5)/n;d=np.array([np.sin(a),0,np.cos(a)*.86]);sw=.05*J.walk*np.sin(J.t)*np.sign(d[0])*abs(d[2]);o=J.up(d[0]*.165,y,0)+[0,0,d[2]*.165];e=o+np.array([d[0]*.085,-l,d[2]*.085+sw]);yy=e[1]
-        P.append((lambda p,o=o,e=e,d=d:(lambda q,h:np.maximum(abs(q@np.array([d[2],0,-d[0]])/np.hypot(d[0],d[2]))-w*(1.05-.55*np.clip((h-.72)/.28,0,1)),np.maximum(abs(q@d)-.016,np.maximum(-h,h-1)*l))*.8)(p-o-np.clip((p-o)@(e-o)/((e-o)@(e-o)),0,1)[:,None]*(e-o),(p-o)@(e-o)/((e-o)@(e-o))),mat,dict(g=26+i%2,tex=lambda p,n,yy=yy:(.03+wear(p),p[:,1]<yy+.035,trim))))
-def hoodF(J,P,mat='green',trim=None,k=1.05,point=(.10,-.26),face=.02,mask=None,eye='slime',brow='rust',em=.6):
-    """Hette der ansiktet synes: større åpning og lysere ansikt."""
-    visage(J,P,eye,brow=brow,tone=face,em=em)
-    if mask:P.append((at(ell((0,-.070,.030),(.094,.066,.096)),J.hc,J.H),mask,dict(g=43,tex=lambda p,n:.12*np.sin(p[:,1]*70+p[:,0]*12))))
-    def f(p):
-        v=J.q(p)/k;o=ell((0,.025,-.030),(.156,.170,.165))(v);o=np.minimum(o,cap((0,.11,-.10),(0,point[0],point[1]),.082,.016)(v));return np.maximum(o,-ell((0,-.030,.135),(.108,.140,.150))(v))*k
-    P.append((f,mat,dict(g=45,tex=lambda p,n:(.02+.13*np.sin(J.q(p)[:,1]*32+J.q(p)[:,2]*24)+np.where(J.q(p)[:,2]>.055*k,.10,0),(J.q(p)[:,2]>.070*k) if trim else np.zeros(len(p),bool),trim or mat))))
-def cowl(J,P,mat='green',trim='gold',lo=1.21,r=.235):P.append((cone(lo,1.42,r,.115,sq=.85,fold=.020,n=6),mat,dict(g=39,tex=lambda p,n:(-.03+.15*np.sin(an(p)*6),p[:,1]<lo+.028,trim))))
 def dim(P,mats,t):
     """Mørkere tone på utvalgte stoffer, så figuren blir dempet uten nye farger."""
     out=[]
@@ -73,15 +37,44 @@ def dim(P,mats,t):
             o['tex']=tx
         out.append((f,m,o))
     return out
+def hoodF(J,P,mat='green',trim=None,k=1.05,point=(.10,-.26),face=.02,mask=None,eye='slime',brow='rust',em=.6):
+    """Hette der ansiktet synes: større åpning og lysere ansikt."""
+    visage(J,P,eye,brow=brow,tone=face,em=em)
+    if mask:P.append((at(ell((0,-.070,.030),(.094,.066,.096)),J.hc,J.H),mask,dict(g=43,tex=lambda p,n:.12*np.sin(p[:,1]*70+p[:,0]*12))))
+    def f(p):
+        v=J.q(p)/k;o=ell((0,.025,-.030),(.156,.170,.165))(v);o=np.minimum(o,cap((0,.11,-.10),(0,point[0],point[1]),.082,.016)(v));return np.maximum(o,-ell((0,-.030,.135),(.108,.140,.150))(v))*k
+    P.append((f,mat,dict(g=45,tex=lambda p,n:(.02+.13*np.sin(J.q(p)[:,1]*32+J.q(p)[:,2]*24)+np.where(J.q(p)[:,2]>.055*k,.10,0),(J.q(p)[:,2]>.070*k) if trim else np.zeros(len(p),bool),trim or mat))))
+def feathers(P,J,mat,rows,g=80,tip=None,droop=.55):
+    """Fjær eller blad i ringer rundt skuldrene. rows: (høyde, radius, lengde, antall)."""
+    j=0
+    for y,r,ln_,n in rows:
+        for i in range(n):
+            a=2*np.pi*(i+.5*(rows.index((y,r,ln_,n))%2))/n;d=np.array([np.sin(a)*1.15,0,np.cos(a)*.85]);o=J.up(0,y,0)+J.T@(d*r);e=o+J.T@(d*ln_*(1-droop))-np.array([0,ln_*droop*(1+.15*np.sin(i*2.7)),0]);P.append((cap(o,e,.044,.012),mat if i%3 or not tip else tip,dict(g=g+j%14,tex=lambda p,n,o=o,e=e:.2-.35*np.clip(ln(p-o)/ln_,0,1))));j+=1
 def leaves(J,P,mat,g=80,k=1.):feathers(P,J,mat,[(1.27,.15*k,.25,12),(1.335,.115*k,.20,11),(1.39,.07*k,.15,9)],g=g,droop=.62)
-def sleek(J,P,mat='hair',l=.44,g=46):
-    """Glatt, langt hår strøket bakover, så ansiktet er fritt."""
-    P.append((lambda p:np.maximum(at(ell((0,.035,-.035),(.116,.128,.132)),J.hc,J.H)(p),-at(ell((0,-.075,.145),(.092,.150,.130)),J.hc,J.H)(p)),mat,dict(g=g,tex=lambda p,n:.02+.16*np.sin(J.q(p)[:,0]*70))))
-    for i,x in enumerate((-.095,-.055,0,.055,.095)):
-        o=J.hp(x,-.01,-.085+.02*abs(i-2));e=o+np.array([x*.7,-l*(1-.10*abs(i-2)),-.09-.13*J.walk+.02*np.sin(J.t+i)]);m=(o+e)/2+np.array([x*.3,0,-.045]);P+=[(cap(o,m,.052,.046),mat,dict(g=g+1+i%2,tex=lambda p,n:.14*np.sin(p[:,0]*75))),(cap(m,e,.046,.010),mat,dict(g=g+1+i%2,tex=lambda p,n:.14*np.sin(p[:,0]*75)))]
-    for s in(-1,1):P.append((cap(J.hp(s*.098,.045,.045),J.up(s*.135,1.20,.115),.030,.010),mat,dict(g=g+3,tex=lambda p,n:.14*np.sin(p[:,0]*75))))
-K=1.09
-Y0=.84
+def pauldron(P,J,sd,mat,k=1.,n=3,trim='gold',g=72,lift=.045,out=.025):
+    c=J.sh[sd>0]+J.T@np.array([sd*out,lift,0])
+    for j in range(n):
+        yy=-.052*j*k;rr=(.128-.010*j)*k;cc=c+J.T@np.array([sd*.022*j*k,yy,0])
+        P.append((ell(cc,(rr,rr*.62,rr*1.08)),mat,dict(sp=.9,g=g+j*2+(sd>0),tex=lambda p,n,y0=cc[1],rr=rr:(np.where(p[:,1]<y0-rr*.36,.12,0)+wear(p),(p[:,1]<y0-rr*.36),trim))))
+    return c
+def tassets(J,P,mat='leather',trim='gold',l=.25,n=7,y=.90,w=.062):
+    """Lærfliker rundt hoftene, som følger gangen."""
+    for i in range(n):
+        a=2*np.pi*(i+.5)/n;d=np.array([np.sin(a),0,np.cos(a)*.86]);sw=.05*J.walk*np.sin(J.t)*np.sign(d[0])*abs(d[2]);o=J.up(d[0]*.165,y,0)+[0,0,d[2]*.165];e=o+np.array([d[0]*.085,-l,d[2]*.085+sw]);yy=e[1]
+        P.append((lambda p,o=o,e=e,d=d:(lambda q,h:np.maximum(abs(q@np.array([d[2],0,-d[0]])/np.hypot(d[0],d[2]))-w*(1.05-.55*np.clip((h-.72)/.28,0,1)),np.maximum(abs(q@d)-.016,np.maximum(-h,h-1)*l))*.8)(p-o-np.clip((p-o)@(e-o)/((e-o)@(e-o)),0,1)[:,None]*(e-o),(p-o)@(e-o)/((e-o)@(e-o))),mat,dict(g=26+i%2,tex=lambda p,n,yy=yy:(.03+wear(p),p[:,1]<yy+.035,trim))))
+lace=lambda p,n:np.where(abs(p[:,0])<.012,-.35,0)+np.where((abs(abs(p[:,0])-.03)<.012)&((p[:,1]*22)%1<.35),.3,0)+np.where(p[:,1]%.09<.012,-.2,0)
+def eyes(P,J,eye,y=.018,dx=.043,z=.106,em=.8,r=(.021,.015,.018)):
+    for x in(-dx,dx):P.append((ell(J.hp(x,y,z),r),eye,dict(em=em,g=42)))
+def face(P,J,mat='skin',eye='arc',dark=-.15,y=.018,dx=.043,em=.8):
+    P+=[(at(ell((0,0,0),(.106,.13,.117)),J.hc,J.H),mat,dict(g=40,tex=lambda p,n:dark-np.where(abs(J.q(p)[:,1]-.055)<.014,.2,0))),(at(ell((0,-.012,.122),(.021,.034,.027)),J.hc,J.H),mat,dict(g=41))]
+    eyes(P,J,eye,y,dx,.106,em)
+def visage(J,P,eye='arc',mat='skin',em=.55,brow=None,tone=0):
+    """Ansikt med nese, kinn og øyenbryn som synes i kampstørrelse."""
+    P+=[(at(ell((0,0,0),(.100,.128,.112)),J.hc,J.H),mat,dict(g=40,tex=lambda p,n:tone-np.where((abs(J.q(p)[:,1]-.028)<.018)&(abs(abs(J.q(p)[:,0])-.043)<.030),.30,0)-np.where((abs(J.q(p)[:,1]+.070)<.007)&(abs(J.q(p)[:,0])<.03),.3,0))),(at(ell((0,-.018,.112),(.018,.036,.026)),J.hc,J.H),mat,dict(g=40)),(at(ell((0,-.088,.055),(.062,.042,.055)),J.hc,J.H),mat,dict(g=40))]
+    eyes(P,J,eye,.022,.042,.100,em,(.017,.011,.014))
+    if brow:P+=[(cap(J.hp(x*.018,.050,.112),J.hp(x*.075,.062,.088),.013,.008),brow,dict(g=44)) for x in(-1,1)]
+# --- klærne ---
+K=1.09;Y0=.84
 def frame(q):
     """W = verden (hode, armer, bue). B = overkropp i ro, H = hofter i ro."""
     T=q['T'];W=NS(t=q['t'],s=np.sin(q['t']),walk=min(q['speed'],1.5),a=0,kind='hunter',crouch=0.,b=0,T=T,hc=q['head'],H=q['H']@rx(-.17))
@@ -128,15 +121,12 @@ def dress(q,o):
     W,B=frame(q);P=[];b=[];h=[]
     legsP(P,q,o['th'],o['boot'],o['boot'],o.get('cuff'),o.get('knee'));cuir(B,b,o['body'],o['trim']);tassets(B,h,o['skirt'],o['trim'],o.get('sl',.29),8);belt(B,h,'leather','gold')
     c=o['cape'];cape(b,B,c,1.38,.20,o.get('cl',.80),o.get('ct',0),rag=1.7,flare=.75);b.append((cap(B.up(-.18,1.33,.10),B.up(.15,1.0,.14),.026),o.get('strap','rust'),dict(g=25)))
-    if o['neck']=='leaves':leaves(B,b,c)
-    if o['neck']=='cowl':cowl(B,b,c,o['trim'],1.17,.255)
-    if o['neck']=='collar':b.append((lambda p:np.maximum(cone(1.31,1.46,.165,.170,sq=.92,wall=.015)(p),np.where(p[:,2]>.02,.10-abs(p[:,0]),-.5)),c,dict(g=39,tex=lambda p,n:(.05*np.sin(an(p)*9),p[:,1]>1.435,'gold'))))
+    leaves(B,b,c)
     for s,k,m,n_ in((1,)+o['paL'],(-1,)+o['paR']):
         if m:pauldron(b,B,s,m,k,n_,'gold',lift=.06,out=.045)
     P+=place(b,q)+place(h,q,hips(q));armsP(P,q,o['arm'],o['fore'],'leather',o.get('guard'));quivP(P,q,o.get('qm','leather'),'gold',o['fl']);bowP(P,q,o['bow'],'gold',glow=o.get('glow'))
-    if o['head']=='hood':hoodF(W,P,c,None,1.09,(.12,-.32),face=o.get('face',.03),eye=o['eye'],brow=o.get('brow','leather'),mask='ink')
-    else:visage(W,P,o['eye'],brow='steel',tone=.20);sleek(W,P,'hair',.46);P.append((at(tor((0,.075,0),.120,.010,(1,1,1.08)),W.hc,W.H),'gold',dict(sp=.9,g=52)))
+    hoodF(W,P,c,None,1.09,(.12,-.32),face=o.get('face',.03),eye=o['eye'],brow=o.get('brow','leather'),mask='ink')
     if o.get('dim'):P=dim(P,(c,),o['dim'])
     return P
-LOOK=dict(name='The Nightwood Ranger',th='ink',boot='leather',body='leather',trim='bronze',skirt='green',cape='green',neck='leaves',paL=(1.02,'bronze',3),paR=(.80,'leather',2),arm='ink',fore='leather',bow='wood',fl=('hair','rust'),head='hood',eye='slime',dim=-.12)
-def ranger(anim,i):return dress(hp.pose(anim,i),LOOK)
+NIGHTWOOD=dict(th='ink',boot='leather',body='leather',trim='bronze',skirt='green',cape='green',paL=(1.02,'bronze',3),paR=(.80,'leather',2),arm='ink',fore='leather',bow='wood',fl=('hair','rust'),eye='slime',dim=-.12)
+def ranger(anim,i):return dress(hp.pose(anim,i),NIGHTWOOD)

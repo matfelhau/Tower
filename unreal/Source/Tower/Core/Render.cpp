@@ -491,6 +491,7 @@ void Renderer::actor(const Sheet& S, int fi, double x, double y, double z, const
 	const int keepRemap = REMAP;
 	REMAP = -1;
 	table(x, y + 1, z, o.fade ? std::max(1.6, Looks[themeI].figure) : Looks[themeI].figure); // gjenferdet er gjennomsiktig og må alltid lyse
+	for (double& v : TV) if (v > .5) v = .5 + .26 * (1 - std::exp((.5 - v) / .26)); // sterkt lys skal ikke bleke figurene hvite
 	const std::vector<u32>& pale = A->ramp("ghost");
 	for (int b = std::max(0, -Y0); b < f.h && Y0 + b < VH; b++)
 	{
