@@ -52,7 +52,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.0.6";
+constexpr const char* GameVersion = "0.0.7";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 5;
@@ -368,6 +368,8 @@ struct Player
 	int hp = 6, max = 6, combo = 0, side = 1, soul = 0, safe = 0; bool wet = false;
 	/** Slaget: hit går fra 1 til 0 over dur sekunder. land er sant til det treffer. want og wantDash husker trykk som kom litt for tidlig. */
 	double face = Tau / 8, dur = .32, vx = 0, vz = 0, stride = 0, want = 0, wantDash = 0; bool land = false, heavy = false, blink = false;
+	/** Hvor langt våpenet er trukket, fra 0 (hylstret) til 1. chain er sant når angrepet følger rett etter det forrige, og keep når det kommer et til. */
+	double drawn = 1; bool chain = false, keep = false;
 };
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
@@ -445,8 +447,6 @@ private:
 	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
 	/** Der skiltet og helten står i grensesnittet: x, y, bredde og høyde. */ std::array<int, 4> signBox{}, heroBox{};
 	std::vector<Thing> things() const;
-	const Sheet& body(Cls c, bool rest) const;
-	const Sheet& body(const Player& h) const { return body(h.cls, peaceful() && h.dash <= 0 && h.hit <= 0); }
 	void outlines();
 	void hearth();
 	void sign(const Thing& a, bool near_);

@@ -1,10 +1,11 @@
-// Vokter forbedringer som ikke skal gå tapt igjen: lys som tennes uten hakk, og treff der fienden fortsatt synes.
+// Vokter forbedringer som ikke skal gå tapt igjen: lys som tennes uten hakk, treff der fienden fortsatt synes, og nærkamp som lønner seg.
 // Bygges med -fno-access-control. Kjøres fra roten av repoet, uten argumenter.
 #include "TowerCore.h"
 #include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <set>
+#include <string>
 using namespace tower;
 
 static int failed = 0;
@@ -89,6 +90,75 @@ static void hits(Game& g)
 	expect(!stuck, "fienden retter seg opp igjen");
 }
 
+/** Nærkamp skal lønne seg: slaget fra sverdet avbryter vanlige fiender som gjør seg klare, men ikke de tunge. Pilen avbryter ingen. */
+static void melee(Game& g)
+{
+	auto broken = [&](Cls c, Foe k, bool elite)
+	{
+		room(g, Theme::Krypt, Goal::Sjeler, 12); g.pots.clear();
+		const Room& m = g.F.rooms[0];
+		g.setHero(c); g.p.x = m.cx; g.p.z = m.cz; g.p.dir = 0;
+		g.spawn(k, m.cx, m.cz + 1.2);
+		Actor& f = g.foes[0]; f.hp = f.max = 99; f.elite = elite; f.dir = Tau / 2; f.st = St::Wind; f.move = f.ai; f.wl = f.t = 9;
+		g.p.combo = 0; g.p.heavy = false; g.release(g.p);
+		for (int i = 0; i < 20 && f.st == St::Wind; i++) g.step(1 / 60.);
+		return f.st == St::Rest;
+	};
+	for (const Foe k : {Foe::Skjelett, Foe::Druknet, Foe::Bueskytter, Foe::Gast, Foe::Kaller, Foe::Gjenferd}) expect(broken(Cls::Warrior, k, false), (std::string("sverdet avbryter ") + foeDef(k).name).c_str());
+	for (const Foe k : {Foe::Vakt, Foe::Vokter, Foe::Klokkeren, Foe::Minne}) expect(!broken(Cls::Warrior, k, false), (std::string("sverdet avbryter ikke ") + foeDef(k).name).c_str());
+	expect(!broken(Cls::Warrior, Foe::Skjelett, true), "sverdet avbryter ikke en mester");
+	expect(!broken(Cls::Hunter, Foe::Skjelett, false), "pilen avbryter ingen");
+}
+
+/** Bevegelsen helten viser nå, og bildet i den. */
+static std::pair<std::string, int> shown(const Game& g)
+{
+	const Sheet& s = g.assets.sheets.at(classDef(g.p.cls).id);
+	const int f = g.heroFrame(g.p);
+	for (const auto& a : s.a) if (f >= a.second.first && f < a.second.first + a.second.len * a.second.dirs) return {a.first, (f - a.second.first) % a.second.len};
+	return {"", 0};
+}
+
+/** I The Hearth er våpenet vekk. Det trekkes i øvingsrommet og settes bort igjen etterpå. */
+static void holstered(Game& g)
+{
+	int away = 0, walks = 0, draws = 0, ready = 0, back = 0;
+	for (int c = 0; c < 3; c++)
+	{
+		g.save.cls = static_cast<Cls>(c); g.enterHub();
+		const Room &hall = g.F.rooms[0], &yard = g.F.rooms[2];
+		auto stay = [&](const Room& m, int n) { g.p.x = m.cx + 1; g.p.z = m.cz + 2; std::set<std::string> seen; for (int i = 0; i < n; i++) { g.step(1 / 60.); g.draw(1 / 60.); seen.insert(shown(g).first); } return seen; };
+		stay(hall, 30); away += shown(g).first == "rest";
+		g.p.mv = 1; walks += shown(g).first == "stroll";
+		g.p.mv = 0; draws += stay(yard, 60).count("draw") > 0; ready += shown(g).first == "idle";
+		back += stay(hall, 60).count("draw") > 0 && shown(g).first == "rest";
+	}
+	expect(away == 3 && walks == 3, "alle heltene står og går med våpenet vekk i The Hearth");
+	expect(draws == 3 && ready == 3, "våpenet trekkes i øvingsrommet");
+	expect(back == 3, "våpenet settes bort igjen");
+	room(g, Theme::Krypt, Goal::Sjeler, 12); g.step(1 / 60.);
+	expect(shown(g).first == "idle", "våpenet er klart inne i tårnet");
+}
+
+/** Når Hunter skyter flere piler på rad, skal man se at han henter en ny pil og trekker helt til kinnet. */
+static void volley(Game& g)
+{
+	room(g, Theme::Krypt, Goal::Sjeler, 12); g.pots.clear(); g.setHero(Cls::Hunter); g.p.inv = 1e9;
+	Input hold; hold.attack = true;
+	std::set<int> seen; int shots = 0; size_t was = 0;
+	for (int i = 0; i < 240; i++)
+	{
+		g.tick(1 / 60., hold);
+		if (g.shots.size() > was) shots++;
+		was = g.shots.size();
+		if (i > 60 && g.p.hit > 0) seen.insert(shown(g).second);
+	}
+	for (const int k : {1, 2, 3, 4, 5, 6, 7, 8}) if (!seen.count(k)) std::printf("      mangler bilde %d\n", k);
+	expect(seen.count(1) && seen.count(3) && seen.count(5) && seen.count(6) && seen.count(7), "hele strekket synes mellom skuddene");
+	expect(!seen.count(10) && !seen.count(11), "buen senkes ikke mellom skuddene");
+	expect(shots >= 9, "Hunter skyter like fort som før");
+}
+
 int main()
 {
 	std::ifstream f("unreal/Content/Tower/tower.bin", std::ios::binary);
@@ -97,5 +167,8 @@ int main()
 	if (!g.init(d.data(), d.size(), 3)) { std::puts("Fikk ikke lest tower.bin (kjør git lfs pull)"); return 1; }
 	lights(g);
 	hits(g);
+	melee(g);
+	holstered(g);
+	volley(g);
 	return failed;
 }

@@ -609,7 +609,6 @@ static void helter()
 		for (int i = 0; i < 30; i++) q.g.tick(1 / 60., in);
 		expect(q.g.p.hit <= 0 && q.g.save.stats.count.empty(), "ingen slag i The Hearth");
 		q.g.p.x = q.g.F.rooms[2].cx; q.g.p.z = q.g.F.rooms[2].cz + 1; q.wait(.2); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i øvingsrommet");
-		for (const char* n : {"h_warrior", "h_wizard", "h_hunter"}) expect(q.g.assets.sheets.count(n) && q.g.assets.sheets.at(n).a.count("idle") && q.g.assets.sheets.at(n).a.count("walk"), std::string(n) + " har figuren for The Hearth");
 		q.g.startRun(0); q.wait(.1); q.g.tick(1 / 60., in); q.g.tick(1 / 60., in); expect(q.g.p.hit > 0, "slag i tårnet");
 	}
 	{
@@ -648,11 +647,11 @@ static void helter()
 		expect(stone(false), "musen finner steinen på avstand"); stone(true); expect(q.g.mode == Mode::Play, "et klikk på avstand gjør ingenting");
 		q.walk(q.g.F.stone + 1); for (int i = 0; i < 90; i++) stone(false);
 		stone(true); q.wait(.1); expect(q.g.mode == Mode::Records, "et klikk ved steinen åpner den");
-		q.g.enterHub(); q.g.p.x = q.g.F.rooms[2].cx; q.g.p.z = q.g.F.rooms[2].cz + 1; q.wait(.5);
-		expect(&q.g.body(q.g.p) == &q.g.assets.sheets.at("warrior"), "våpenet er fremme i øvingsrommet");
+		q.g.enterHub(); q.g.p.x = q.g.F.rooms[2].cx; q.g.p.z = q.g.F.rooms[2].cz + 1; q.wait(.8);
+		expect(q.g.p.drawn >= 1, "våpenet er fremme i øvingsrommet");
 		for (int i = 0; i < 90; i++) { const Actor& f = q.g.foes[0]; point(f.x, f.y, f.z, 25, false); }
 		expect(q.g.aimed, "siktet blir rødt over en fiende");
-		q.g.enterHub(); q.wait(.5); expect(&q.g.body(q.g.p) == &q.g.assets.sheets.at("h_warrior"), "våpenet er hylstret i The Hearth"); q.g.p.x = q.g.F.rooms[1].cx; q.g.p.z = q.g.F.rooms[1].cz; q.wait(1.5); expect(q.g.openDoor().volume == 0, "og er stille når den er lukket");
+		q.g.enterHub(); q.wait(.5); expect(q.g.p.drawn <= 0, "våpenet er hylstret i The Hearth"); q.g.p.x = q.g.F.rooms[1].cx; q.g.p.z = q.g.F.rooms[1].cz; q.wait(1.5); expect(q.g.openDoor().volume == 0, "og er stille når den er lukket");
 	}
 	{
 		// Et trykk går ikke tapt i et bilde som er kortere enn et trinn, og det gjelder bare én gang

@@ -1,7 +1,7 @@
 """Hunters bevegelser uten klær. pose(anim, i) gir alle leddpunkter for ett bilde.
 
 anim: idle (6 bilder), walk (12), atk (12, pilen slippes på bilde 7), roll (8, dash).
-I The Hearth, med buen på ryggen: rest (6), stroll (12), draw (6, trekker buen. Baklengs når den settes bort).
+I The Hearth, med buen på ryggen: rest (6), stroll (12), draw (6, trekker buen. Baklengs når den settes bort), drawgo (6, det samme mens han går).
 Akser: x = Hunters venstre, y = opp, z = framover/siktet. Høyde ca. 1,8. Alt er i figurens rom, så vis med raw() uten body().
 
 Nøkler (punkter er np.array(3), index R = høyre, L = venstre):
@@ -26,7 +26,7 @@ def ry(a):c,s=np.cos(a),np.sin(a);return np.array([[c,0,s],[0,1,0],[-s,0,c]])
 def rz(a):c,s=np.cos(a),np.sin(a);return np.array([[c,-s,0],[s,c,0],[0,0,1]])
 unit=lambda v:np.asarray(v,float)/(np.linalg.norm(v)+1e-9)
 LEG,ARM=.40,.285
-FRAMES=dict(idle=6,walk=12,atk=12,roll=8,rest=6,stroll=12,draw=6)
+FRAMES=dict(idle=6,walk=12,atk=12,roll=8,rest=6,stroll=12,draw=6,drawgo=6)
 
 def two(a,b,l,bend):
     """Ledd mellom a og b med to like lange deler. Gir (albue/kne, der hånden/foten faktisk når)."""
@@ -112,13 +112,15 @@ def stroll(i):
     return build((.010*np.cos(t),.875+bob,.0),.16*s,.08,.02*np.cos(t),-.10*s,(-.10*s,-.02,0),((-.08,.05+fR[0],fR[1],fR[2],-.10),(.08,.05+fL[0],fL[1],fL[2],.10)),
         (.27,.83+bob+.03*abs(s),.06+.22*s),(-.27,.83+bob+.03*abs(s),.06-.22*s),elL=(.3,0,-1),elR=(-.3,0,-1),t=t,speed=.5,back=1.)
 
-def draw(i):
-    """Venstre hånd henter buen over skulderen. Baklengs når den settes bort."""
+def draw(i,go=False):
+    """Venstre hånd henter buen over skulderen. Baklengs når den settes bort. go: mens han går."""
     k=lambda *v:float(v[i])
-    yaw=k(-.22,-.05,.02,-.25,-.42,-.40);P=A(-.02,k(.89,.875,.88,.89,.89,.895),.01);T=ry(yaw);C=P+T@A(0,.47,0)
+    yaw=k(-.22,-.05,.02,-.25,-.42,-.40);P=A(-.02,k(.89,.875,.88,.89,.89,.895),.01);feet=((-.15,.05,-.05,0,-.45),(.11,.05,.08,0,.05))
+    if go:t=2*np.pi*i/6;fR,fL=stride(t+np.pi*1.5,.34,.20),stride(t+np.pi*.5,.34,.20);P[1]=.865+.022*np.cos(2*t+.35);feet=((-.08,.05+fR[0],fR[1],fR[2],-.10),(.08,.05+fL[0],fL[1],fL[2],.10))
+    T=ry(yaw);C=P+T@A(0,.47,0)
     L=[C+T@A(.34,-.12,-.02),C+T@A(.24,.20,-.14),C+T@A(.30,.32,.02),C+T@A(.34,.10,.36),C+T@A(.36,-.18,.34),A(.33,.85,.20)][i]
     b=k(1,1,.55,.08,0,0)
-    return build(P,yaw,k(.04,.08,.05,0,.02,.03),0,yaw*.8,(k(.10,.18,.10,0,-.04,-.05),k(0,.04,0,-.04,-.05,-.06),0),((-.15,.05,-.05,0,-.45),(.11,.05,.08,0,.05)),L,(-.27,k(.82,.86,.90,.92,.86,.80),k(.06,.10,.14,.14,.10,.05)),
+    return build(P,yaw,k(.04,.08,.05,0,.02,.03),0,yaw*(.2 if go else .8),(k(.10,.18,.10,0,-.04,-.05),k(0,.04,0,-.04,-.05,-.06),0),feet,L,(-.27,k(.82,.86,.90,.92,.86,.80),k(.06,.10,.14,.14,.10,.05)),
         elL=(.9,k(0,.5,.4,-.1,-.3,-.2),k(-.6,-.2,-.1,-.5,-.8,-1)),elR=(-.35,-.1,-1),aim=(.55,k(0,0,.3,.1,-.2,-.35),.74),up=(-.12,.95,k(-.3,-.3,-.1,.2,.4,.5)),knee=((-.2,0,1),(.05,0,1)),back=b)
 
-def pose(anim,i):return dict(idle=idle,walk=walk,atk=atk,roll=roll,rest=rest,stroll=stroll,draw=draw)[anim](i)
+def pose(anim,i):return dict(idle=idle,walk=walk,atk=atk,roll=roll,rest=rest,stroll=stroll,draw=draw,drawgo=lambda i:draw(i,True))[anim](i)
