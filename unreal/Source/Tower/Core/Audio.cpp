@@ -109,7 +109,7 @@ void Hall::step(float in, float& l, float& r)
 bool Audio::load(const u8* data, size_t size)
 {
 	std::lock_guard<std::mutex> g(lock);
-	bank.clear(); voices.clear(); phrases.clear(); fars.clear(); clips = {}; music = {}; amb = {};
+	bank.clear(); voices.clear(); phrases.clear(); fars.clear(); clips = {}; music = {}; amb = {}; door = {};
 	const u8 *p = data, *e = data + size;
 	auto get = [&](auto& v) { if (static_cast<size_t>(e - p) < sizeof(v)) return false; std::memcpy(&v, p, sizeof(v)); p += sizeof(v); return true; };
 	u16 n = 0;
@@ -143,6 +143,7 @@ bool Audio::load(const u8* data, size_t size)
 	for (size_t i = 0; i < SfxCount; i++) if (const auto f = bank.find(SfxNames[i]); f != bank.end()) clips[i] = &f->second;
 	for (size_t i = 0; i < music.size(); i++) if (const auto f = bank.find(TrackNames[i]); f != bank.end()) music[i].c = &f->second[0];
 	if (const auto f = bank.find("ambience"); f != bank.end()) for (size_t i = 0; i < amb.size() && i < f->second.size(); i++) amb[i].c = &f->second[i];
+	if (const auto f = bank.find("door"); f != bank.end()) door.c = &f->second[0];
 	since.fill(9);
 	return true;
 }
@@ -197,7 +198,7 @@ void Audio::render(float* out, int frames, int channels, int rate)
 	for (double& h : heat) h *= std::exp(-block / 2.2);
 	for (double& q : since) q += block;
 	distant(block);
-	const double quick = 1 - std::exp(-dt * 30), in = 1 - std::exp(-dt / .9), slow = 1 - std::exp(-dt / 1.6), denseUp = 1 - std::exp(-dt / .012), denseDown = 1 - std::exp(-dt / .22), release = std::exp(-dt / .12);
+	const double quick = 1 - std::exp(-dt * 30), drift = 1 - std::exp(-dt / .35), in = 1 - std::exp(-dt / .9), slow = 1 - std::exp(-dt / 1.6), denseUp = 1 - std::exp(-dt / .012), denseDown = 1 - std::exp(-dt / .22), release = std::exp(-dt / .12);
 	const double squeeze = 1 - std::exp(-dt / .0011);
 	auto voice = [&](Voice& v, double& l, double& r, double& send)
 	{
@@ -209,6 +210,7 @@ void Audio::render(float* out, int frames, int channels, int rate)
 		l += v.lowL * v.l; r += v.lowR * v.r; send += (v.lowL * v.l + v.lowR * v.r) * .5 * v.send;
 		v.at += step * v.pitch;
 	};
+	double doorToL, doorToR; side(doorAt.pan * .8, doorToL, doorToR); doorToL *= doorAt.volume; doorToR *= doorAt.volume;
 	for (int i = 0; i < frames; i++)
 	{
 		musicNow += (musicGain - musicNow) * quick; fxNow += (fxGain - fxNow) * quick; ambNow += (ambGain - ambNow) * quick;
@@ -236,6 +238,13 @@ void Audio::render(float* out, int frames, int channels, int rate)
 			if (!q.c || q.gain < .001) continue;
 			al += sample(*q.c, q.at, 0, true) * q.gain; ar += sample(*q.c, q.at, 1, true) * q.gain;
 			if ((q.at += step) >= static_cast<double>(q.c->frames())) q.at -= static_cast<double>(q.c->frames());
+		}
+		doorL += (doorToL - doorL) * drift; doorR += (doorToR - doorR) * drift;
+		if (door.c && doorL + doorR > .001)
+		{
+			const double v = sample(*door.c, door.at, 0, true);
+			al += v * doorL; ar += v * doorR; as += v * (doorL + doorR) * .15;
+			if ((door.at += step) >= static_cast<double>(door.c->frames())) door.at -= static_cast<double>(door.c->frames());
 		}
 		// Tett kamp trykkes ned, og musikken gir litt plass
 		const double e = fl_ * fl_ + fr * fr;
