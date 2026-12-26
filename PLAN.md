@@ -46,7 +46,12 @@ skisser ─> v6 evner og talenttre ─> v7 gear ─> v8 quests og legendary ─�
 
 ## v7: Gear
 - [Bestemt] Inventory og gear i retning Diablo og Path of Exile, med et karakterpanel.
-- [Forslag] Tre plasser først: våpen, rustning og amulett. Flere senere hvis det er gøy.
+- [Bestemt] Plasser til våpen, hode, hals (amulett), skuldre, kappe, bryst, belte, bein, føtter, håndledd, ringer og trinkets. Mathias tenker kanskje fire ringer, og kanskje en plass til pet.
+- [Forslag] Plassene åpnes i puljer, så hver ny plass merkes:
+  1. Våpen, hode, bryst, føtter, amulett og to ringer
+  2. Skuldre, kappe, belte, bein, håndledd, to ringer til og to trinkets
+  3. Pet
+- [Forslag] Lagringen og karakterpanelet lages for alle plassene fra starten, så senere puljer ikke krever ombygging.
 - [Forslag] Få gjenstander som endrer hvordan du spiller, heller enn mange med litt høyere tall.
 - [Forslag] Gear beholdes når du dør, slik sjelene gjør.
 - [Forslag] Gull brukes hos en selger i The Hearth, sjeler bare på talenter. Gull teller i statistikken, men har ingen bruk ennå.
@@ -106,7 +111,7 @@ Sjekket 26. desember 2026.
 Ingen av dem stopper v5.
 
 1. **Navnet (før Steam-siden).** «Hollow Spire» er arbeidsnavnet, men [«Hollowspire»](https://store.steampowered.com/app/2739970) av MONKE ligger alt på Steam som kommende spill. Anbefaling: behold navnet internt, og velg et annet før siden lages.
-2. **Tre plasser til gear først (før v7)?** Anbefaling: ja.
+2. **Åpne plassene til gear i puljer (før v7)?** Anbefaling: ja, med sju plasser først.
 3. **Beholder du gear når du dør (før v7)?** Anbefaling: ja.
 4. **Topp, endeløst eller begge (før v10)?** Anbefaling: begge.
 5. **Åpent eller privat repo.** Koden ligger åpent på GitHub nå. Anbefaling: gjør repoet privat, siden spillet skal selges.
