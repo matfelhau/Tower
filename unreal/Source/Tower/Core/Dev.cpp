@@ -68,10 +68,10 @@ bool Dev::one(Game& g, const std::string& line)
 		if (!(in >> seed)) seed = static_cast<u32>(std::chrono::steady_clock::now().time_since_epoch().count()) % 1000000000u;
 		return jump(g, d - 1, f - 1, seed);
 	}
-	if (word == "choir")
+	if (word == "choir" || word == "queen")
 	{
-		// Første frø der The Choirmaster venter øverst i The Bell Tower
-		for (u32 seed = 1; seed < 100; seed++) if (planDoor(doorDefs()[1], seed).back().boss == Foe::Kormester) return jump(g, 1, floors(1) - 1, seed);
+		// Første frø der sjefen venter øverst i The Bell Tower
+		for (u32 seed = 1; seed < 100; seed++) if (planDoor(doorDefs()[1], seed).back().boss == (word == "queen" ? Foe::Dronning : Foe::Kormester)) return jump(g, 1, floors(1) - 1, seed);
 		return false;
 	}
 	if (word == "hearth") { g.enterHub(); lastFloor = -1; return true; }

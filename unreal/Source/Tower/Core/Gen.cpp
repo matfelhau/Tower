@@ -199,6 +199,7 @@ const char* propName(Theme t, const std::string& item)
 	if (it != own.end()) return it->second;
 	if (t == Theme::Celler) t = Theme::Krypt; // låner den løse pynten derfra
 	if (t == Theme::Koret) t = Theme::Kapell;
+	if (t == Theme::Hoffet) t = Theme::Druknet;
 	return themed[static_cast<int>(t)][(item[0] == 's' ? 0 : 3) + item[1] - '0'];
 }
 
@@ -485,7 +486,7 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 	{
 		if (m.def < 0) pickRoom(F, r, m);
 		m.low = spec.has(Rule::Tidevann) && m.id > 0 && r.next() < .7;
-		eachCell(m, [&](int i, int j, char c, int, int) { if (c != ' ') put(i, j, m.low ? -.34 : 0, false, m.id); });
+		eachCell(m, [&](int i, int j, char c, int, int) { if (c != ' ') put(i, j, spec.theme == Theme::Hoffet ? (c == '^' ? 0 : CourtFloor) : m.low ? -.34 : 0, false, m.id); });
 	}
 	// The Horde tar det største kamprommet. Er ingen store nok, har etasjen det ikke
 	if (spec.horde && !cages && !T.boss)
@@ -815,8 +816,13 @@ std::vector<FloorSpec> planDoor(const DoorDef& d, u32 seed)
 		plan.push_back(s);
 	}
 	for (FloorSpec& s : plan) { s.grade = d.grade; s.boss = d.boss; }
-	// The Choirmaster venter øverst i halvparten av rundene. Egen trekning, så resten av runden er den samme
-	if (d.boss == Foe::Klokkeren && Rng(seed * 131u + 7u).next() < .5) { FloorSpec& s = plan.back(); s.theme = Theme::Koret; s.boss = Foe::Kormester; s.rules = {Rule::Morke}; }
+	// Hvem som venter øverst: The Bell Ringer, The Choirmaster eller The Drowned Queen. Egen trekning, så resten av runden er den samme
+	if (d.boss == Foe::Klokkeren)
+	{
+		FloorSpec& s = plan.back(); const double q = Rng(seed * 131u + 7u).next();
+		if (q < 1 / 3.) { s.theme = Theme::Koret; s.boss = Foe::Kormester; s.rules = {Rule::Morke}; }
+		else if (q < 2 / 3.) { s.theme = Theme::Hoffet; s.boss = Foe::Dronning; s.rules = {Rule::Tidevann}; }
+	}
 	// The Horde kommer i to av tre runder. Egen trekning, så resten av runden er den samme
 	Rng h(seed * 97u + 13u); std::vector<size_t> fit;
 	for (size_t i = 1; i < plan.size(); i++) if (d.grade && plan[i].theme != Theme::Celler && plan[i].goal != Goal::Boss) fit.push_back(i);

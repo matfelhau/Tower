@@ -21,7 +21,8 @@ const Look Looks[] = {
 	{"#2a1022", .23, {.90, 1.08, 1.04}, {0, 6, 6}, "soul", "f_g", .7, 3},
 	{"#0d0306", .20, {1.24, .88, .76}, {12, -2, -6}, "fr", "w_b", 1.2, 4},
 	{"#07070f", .19, {1.12, 1, .84}, {8, 2, -2}, "fire", "stone", 1.4, 0},
-	{"#06050f", .20, {1.26, 1.04, .66}, {14, 6, -8}, "fire", "w_c", 1.7, 2}};
+	{"#06050f", .20, {1.26, 1.04, .66}, {14, 6, -8}, "fire", "w_c", 1.7, 2},
+	{"#041114", .22, {1.0, 1.10, .78}, {4, 8, -6}, "fg", "w_d", 1.5, 1}};
 const double SoulMul[3] = {.62, 1.10, 1.12}, SoulAdd[3] = {-6, 10, 10};
 
 struct Reader
@@ -463,7 +464,7 @@ void Renderer::build(Floor& floor)
 	{
 		const Cell& e = floor.cells[static_cast<size_t>(q.cell)];
 		const int kind = fl(q.v * 4);
-		addProp(id + "_d" + std::to_string((k == Theme::Kapell || k == Theme::Koret || k == Theme::Druknet) && kind == 2 ? 0 : kind), e.i + q.x, e.h, e.j + q.z, q.cell);
+		addProp(id + "_d" + std::to_string((k == Theme::Kapell || k == Theme::Koret || k == Theme::Druknet || k == Theme::Hoffet) && kind == 2 ? 0 : kind), e.i + q.x, e.h, e.j + q.z, q.cell);
 	}
 	for (const Doorway& q : floor.doors) addProp(q.stair ? "porS" : q.fx ? "porX" : "porZ", q.x(), 0, q.z(), -1);
 	for (const Fixture& q : floor.fixtures) { const Cell& e = floor.cells[static_cast<size_t>(q.cell)]; addProp(q.prop, e.i + q.x, e.h, e.j + q.z, -1); }

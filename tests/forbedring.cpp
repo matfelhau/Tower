@@ -351,7 +351,7 @@ static void prison(Game& g)
 static void arrivals(Game& g)
 {
 	const Input none; Input use; use.use = true;
-	const Foe Boss[] = {Foe::Vokter, Foe::Klokkeren, Foe::Kormester}; const Sfx Own[] = {Sfx::Warden, Sfx::Ringer, Sfx::Maestro};
+	const Foe Boss[] = {Foe::Vokter, Foe::Klokkeren, Foe::Kormester, Foe::Dronning}; const Sfx Own[] = {Sfx::Warden, Sfx::Ringer, Sfx::Maestro, Sfx::Queen};
 	auto heard = [&](Sfx s) { return g.audio.since[static_cast<size_t>(s)] < 50; };
 	auto enter = [&](int door)
 	{
@@ -368,8 +368,8 @@ static void arrivals(Game& g)
 	};
 	auto last = [&] { double s = 0; while (g.arriving() && s < 9) { g.tick(1 / 60., none); s += 1 / 60.; } return s; };
 	g.save = Save();
-	const double Name[] = {1.15, 1.0, 1.0}; // når navnet kommer
-	for (const int door : {0, 1, 2})
+	const double Name[] = {1.15, 1.0, 1.0, 1.0}; // når navnet kommer
+	for (const int door : {0, 1, 2, 3})
 	{
 		const std::string who = foeDef(Boss[door]).name;
 		expect(enter(door), (who + " har en entré").c_str());
@@ -424,7 +424,7 @@ static void whole(Game& g)
 	for (const Cell& c : g.F.cells) if (bool bare = c.isFree()) { for (int k = 0; k < 49; k++) { const Cell* q = g.F.cell(at(c.i + k / 7 - 2, c.j + k % 7 - 2)); bare &= q && q->isFree(); } if (const double d = hyp(c.i - m.cx, c.j - m.cz); bare && d < best) { best = d; x = c.i; z = c.j; } }
 	g.p.x = x - 4; g.p.z = z - 4; g.lookX = x; g.lookZ = z; g.fade = 0; g.over = 9; g.draw(0);
 	std::string cut;
-	for (const char* id : {"warrior", "wizard", "hunter", "prisoner", "prisonerbow", "skjelett", "vokter", "druknet", "bueskytter", "gjenferd", "klokkeren", "gast", "kaller", "gravvakt", "skalle", "false", "jailer", "choirmaster", "singergold", "singerred", "singergreen"})
+	for (const char* id : {"warrior", "wizard", "hunter", "prisoner", "prisonerbow", "skjelett", "vokter", "druknet", "bueskytter", "gjenferd", "klokkeren", "gast", "kaller", "gravvakt", "skalle", "false", "jailer", "choirmaster", "singergold", "singerred", "singergreen", "queen"})
 	{
 		const Sheet& S = g.assets.sheets.at(id); double most = 0;
 		for (size_t f = 0; f < S.f.size(); f++) most = std::max(most, g.R.covered(S, static_cast<int>(f), x, 0, z));
