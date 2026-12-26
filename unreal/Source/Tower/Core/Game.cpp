@@ -446,7 +446,7 @@ void Game::player(double dt)
 		p.vx = lerp(p.vx, mx * sp, g); p.vz = lerp(p.vz, mz * sp, g);
 		const double vx = p.vx + p.lx, vz = p.vz + p.lz, q = std::exp(-dt * 12), was = p.stride;
 		p.stride = mv > .01 ? p.stride + hyp(p.vx, p.vz) * dt / 1.75 : 0;
-		if (mv > .01 && fl(p.stride * 2) != fl(was * 2)) { tally("steps"); audio.play(Sfx::Step, p.wet ? .5 : 1); burst(p.x, p.y + .05, p.z, hexColor("#6e5a58"), 2, 1); }
+		if (mv > .01 && fl(p.stride * 2) != fl(was * 2)) { tally("steps"); burst(p.x, p.y + .05, p.z, hexColor("#6e5a58"), 2, 1); }
 		if (stand(p.x + vx * dt, p.z)) p.x += vx * dt;
 		if (stand(p.x, p.z + vz * dt)) p.z += vz * dt;
 		p.lx *= q; p.lz *= q;
