@@ -267,8 +267,8 @@ static void input(Game& g, const std::string& dir)
 	g.p.hp = 0; g.over = .05; g.cause = "Skeleton";
 	for (int i = 0; i < 60; i++) g.tick(1 / 60., Input());
 	expect(g.mode == Mode::End && g.save.hasGhost, "død lagrer skjelettet");
-	Save s; s.read(g.save.write());
-	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skeleton"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1 && s.stats.count["steps"] > 0 && s.stats.count == g.save.stats.count && s.skills == g.save.skills && s.souls == g.save.souls && std::fabs(s.volume - g.save.volume) < .006, "lagring tur og retur");
+	g.save.music = .4; Save s; s.read(g.save.write());
+	expect(s.hasGhost && s.stats.runs == 1 && s.stats.deaths["Skeleton"] == 1 && s.cls == g.save.cls && s.stats.log.size() == 1 && s.stats.count["steps"] > 0 && s.stats.count == g.save.stats.count && s.skills == g.save.skills && s.souls == g.save.souls && std::fabs(s.volume - g.save.volume) < .006 && std::fabs(s.music - .4) < .001, "lagring tur og retur");
 	key(&Input::accept); expect(g.mode == Mode::Play, "prøv igjen");
 	expect(std::any_of(g.foes.begin(), g.foes.end(), [](const Actor& f) { return f.type == Foe::Minne; }), "møter sitt eget skjelett");
 	g.startRun(0); for (int i = 0; i < 200; i++) one(Input()); ppm(g, dir + "/steg.ppm");

@@ -9,7 +9,7 @@ namespace
 {
 const u32 Text = hexColor("#f3e6c8"), Dim = hexColor("#a4937f"), Gold = hexColor("#ffd36a"), Bright = hexColor("#fff3d2"), Line = hexColor("#0b0610");
 const u32 Teal = hexColor("#6af0d0"), Foe_ = hexColor("#f0503a");
-enum Id { Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, VolAll, VolFx, VolAmb, OpenControls, Back, Resume, ToMenu, Again, Forget, FirstSkill = 100 };
+enum Id { Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, VolAll, VolMusic, VolFx, VolAmb, OpenControls, Back, Resume, ToMenu, Again, Forget, FirstSkill = 100 };
 constexpr int LineH = 14, RowH = 30;
 
 std::string mmss(double t)
@@ -42,7 +42,7 @@ const std::vector<Release>& releases()
 std::string Save::write() const
 {
 	std::ostringstream o;
-	o << "version=" << SaveVersion << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls << "\n";
+	o << "version=" << SaveVersion << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nsouls=" << souls << "\n";
 	for (const std::string& d : skills) o << "skill=1 " << d << "\n";
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
 	if (hasGhost) o << "ghostdoor=" << ghostDoor << "\n";
@@ -74,6 +74,7 @@ void Save::read(const std::string& s)
 		else if (k == "mute") volume = n ? 0 : volume; // fra før lyden fikk trinnløs styrke
 		else if (k == "volume") volume = clampi(n, 0, 100) / 100.;
 		else if (k == "effects") effects = clampi(n, 0, 100) / 100.;
+		else if (k == "music") music = clampi(n, 0, 100) / 100.;
 		else if (k == "ambience") ambience = clampi(n, 0, 100) / 100.;
 		else if (k == "souls") souls = std::max(0, n);
 		else if (k == "skill") { for (int i = 0; i < SkillCount; i++) if (rest == skillDef(i).id && !has(static_cast<Skill>(i))) skills.push_back(rest); }
@@ -141,9 +142,9 @@ void Game::layout()
 	else if (mode == Mode::Settings)
 	{
 		y = cy - 78;
-		for (const auto& q : {std::pair<int, double>{VolAll, save.volume}, {VolFx, save.effects}, {VolAmb, save.ambience}})
+		for (const auto& q : {std::pair<int, double>{VolAll, save.volume}, {VolMusic, save.music}, {VolFx, save.effects}, {VolAmb, save.ambience}})
 		{
-			add(q.first, q.first == VolAll ? "Volume" : q.first == VolFx ? "Effects" : "Ambience");
+			add(q.first, q.first == VolAll ? "Volume" : q.first == VolMusic ? "Music" : q.first == VolFx ? "Effects" : "Ambience");
 			buttons.back().value = q.second; buttons.back().w = 330; y += 6;
 		}
 		y += 8;
@@ -197,7 +198,7 @@ void Game::press(int id, int)
 void Game::slide(int id, double v)
 {
 	v = clampd(v, 0, 1);
-	(id == VolAll ? save.volume : id == VolFx ? save.effects : save.ambience) = v;
+	(id == VolAll ? save.volume : id == VolMusic ? save.music : id == VolFx ? save.effects : save.ambience) = v;
 	volumes(); saveDirty = true;
 }
 

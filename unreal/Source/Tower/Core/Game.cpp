@@ -289,6 +289,7 @@ void Game::attack()
 	p.hit = 1; p.side = p.combo % 2 ? -1 : 1; p.land = true; p.want = 0;
 	tally(C.melee ? "swings" : p.cls == Cls::Wizard ? "bolts" : "arrows");
 	if (C.melee) audio.play(p.heavy ? Sfx::Heavy : Sfx::Swing);
+	else if (p.cls == Cls::Hunter) audio.play(Sfx::Draw);
 }
 
 void Game::release()
@@ -354,7 +355,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 		const double a = rand() * Tau, s = rand() * 2.2, u = rand(), up = 1.2 + rand() * 2.6, l = .5 + rand() * .5;
 		bits.push_back({q.x + std::cos(a) * .15, .15 + u * .6, q.z + std::sin(a) * .15, std::cos(a) * s + dx * 1.6, up, std::sin(a) * s + dz * 1.6, l, hexColor(Shard[q.kind][i % 3 == 0]), 1 + rand(), false});
 	}
-	audio.play(Sfx::Bone, near(q.x, q.z));
+	audio.play(Sfx::Smash, near(q.x, q.z));
 	kick(.05, 0);
 	if (!mine) return;
 	tally("broken");
