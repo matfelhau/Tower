@@ -7,6 +7,7 @@ Regler som holder lyden behagelig: ekte opptak i bunnen, ingen spisse topper, de
 og hver lyd har en fast styrke (LUFS) etter hvor viktig den er. Klangen fra rommet legges på i spillet (Audio.cpp)."""
 import os, struct, sys
 import numpy as np
+import music
 from dsp import *
 
 BRIGHT = 1.7  # hvor lyse alle effektene er: lavere er mørkere og mykere
@@ -35,6 +36,11 @@ def grain(seed, names, n, d, gain=0., p=(.8, 1.2), hi=2600, lo=140, thin=.7):
     for i in range(n):
         x, at = rec(names[int(r.integers(len(names)))], r.uniform(-7, 0) - 9 * thin * i / n, r.uniform(*p), d * (i / n) ** 1.25 + r.uniform(0, .02), lo=lo, hi=hi); x = x[:o.size - int(at * RATE)]; o[int(at * RATE):int(at * RATE) + x.size] += x
     return level(o, gain), 0.
+def song(n, d, gain=0., at=0., seed=0): return level(music.sing(n, d, .02, 4, 0, 0, seed).mean(0), gain), at
+def organ(n, d, gain=0., at=0., down=.5): return level(music.note('organf', n, d, 1900, .006, down).mean(0), gain), at
+def pitch_down(x, end):
+    """Tonen siger mens den dør, ned til end ganger tonehøyden."""
+    k = np.cumsum(np.interp(np.arange(int(x.size * 1.3)), [0, .2 * RATE, x.size * 1.3], [1, 1, end])); return fade(np.interp(k[k < x.size - 1], np.arange(x.size), x), .01, .8)
 def mix(lufs, *ls, top=9500, drop=9):
     n = max(x.size + int(at * RATE) for x, at in ls); a = np.zeros(n)
     for x, at in ls: a[int(at * RATE):int(at * RATE) + x.size] += x
@@ -118,6 +124,27 @@ def sfx():
     S['warden'] = [mix(-20, *[y for q in range(3) for y in (rec(HARD[q], -2 + q, .62, .5 * q, hi=900), thump(62, .25, -9 + q, .5 * q))], rec(R + 'handleCoins2', -9, .62, .12, hi=2200, up=.03), rec(R + 'handleCoins2', -10, .55, .66, hi=2000, up=.03), rec(I + 'impactMetal_heavy_001', -5, .4, 1.02, hi=1100, down=.5), tone(2., [(73.4, 1, .4), (87.3, .5, .6)], -7, 1., 1, .05, 3), top=2500)]
     S['herald'] = [mix(-23, rec(K + 'cinematic-drum-big', 0, .72, 0, hi=800), *[glow(p, -3 - q, .02 * q, 1.8, .03, q + 7) for q, p in enumerate((.334, .5, .595, .668))], air(.9, [260, 700, 240], -8, 0, 1., .1, 111), top=2600)]
     S['fallen'] = [mix(-20, rec(K + 'impact-deep-soft', 0, .6, 0, hi=600), air(2.4, [900, 300, 110], -4, 0, 1.1, .12, 112), rec(F + 'wolf_howl-2', -8, .42, .1, 1.6, hi=700, up=.2, down=1.), *[glow(p, -4 - q, .9 + .16 * q, 2.4, .1, q + 11) for q, p in enumerate((.5, .668, .842, 1))], thump(46, .6, -4), top=2400)]
+    # Killing Spree: samme rop i tre størrelser, og luften som går ut når rekken slutter
+    S['spree'] = [mix(-25, rec(K + 'cinematic-drum-big', -2, 1., 0, .9, hi=1000), *[glow(p, -2 - q, .07 * q, 1.1, .02, q + 21) for q, p in enumerate((.668, 1, 1.335))], air(.5, [300, 1300, 700], -5, 0, 1., .3, 120), top=3400)]
+    S['blaze'] = [mix(-23, rec(K + 'cinematic-drum-big', -1, .85, 0, 1.2, hi=900), *[glow(p, -2 - q, .08 * q, 1.5, .02, q + 25) for q, p in enumerate((.668, 1, 1.189, 1.335))], air(1.1, [200, 1100, 500], -1, 0, 1.2, .15, 121), rec(O + 'campfire-2', -5, .9, .05, 1.2, .9, hi=2800, up=.05, down=.6), thump(55, .5, -6), top=3400)]
+    S['rampage'] = [mix(-20, rec(K + 'cinematic-drum-big', 0, .7, 0, 1.6, hi=800), rec(K + 'cinematic-drum-big', -4, .8, .26, 1.4, hi=800), rec(O + 'roar-3', -6, .62, .1, hi=1000, up=.05, down=.6), *[glow(p, -3 - .7 * q, .08 * q, 2.4, .02, q + 30) for q, p in enumerate((.5, .668, 1, 1.189, 1.335))], air(1.4, [180, 1000, 300], -3, 0, 1.2, .15, 122), thump(46, .7, -5), top=3200)]
+    S['cooled'] = [mix(-32, air(1., [700, 320, 160], 0, 0, 1., .08, 123), glow(1, -4, 0, .9, .03, 34), glow(.668, -4, .16, 1.3, .05, 35), top=2200)]
+    # The Horde: en bølge kommer, og rommet er ryddet
+    S['wave'] = [mix(-21, *[rec(K + 'cinematic-drum-big', -4 + 2 * q, p, .3 * q, 1.2, hi=800) for q in range(3)], *[rec(f'{O}zombie-{z}', -7, r.uniform(.5, .75), r.uniform(.2, .8), hi=900, up=.08, down=.4) for z in (1, 2, 3, 4, 5)], rec(O + 'roar-1', -8, .6, .5, hi=800, up=.1, down=.6), thump(52, .5, -5, .6), top=2400) for p, r in ((.75, np.random.default_rng(130)), (.68, np.random.default_rng(131)))]
+    S['cleared'] = [mix(-23, rec(K + 'cinematic-drum-big', -1, .8, 0, 1.4, hi=800), *[glow(p, -2 - .5 * q, .12 * q, 2., .03, q + 40) for q, p in enumerate((.668, .842, 1, 1.335))], rec(O + 'unlock-3', -12, .7, .5, hi=2200), top=3000)]
+    # The Drowned Queen. Ripple varsler hvor noe kommer opp
+    WATER = O + 'water_flow-2'
+    S['queen'] = [mix(-20, rec(O + 'ocean_wave-1', 0, .7, 0, hi=1600, up=.1, down=.8), rec(O + 'splash-3', -5, .55, 1.1, hi=1800, down=.6), rec(F + 'wolf_howl-2', -6, .75, .9, 1.6, hi=900, up=.25, down=1.), *[glow(p, -6 - q, 1.1 + .1 * q, 2.4, .2, q + 50) for q, p in enumerate((.668, .708, 1))], thump(49, .7, -4, 1.1), top=2400)]
+    S['rise'] = [mix(-24, rec(WATER, 0, .6, 0, 2.6, 1., hi=1500, up=.9, down=1.4), rec(O + 'ocean_wave-1', -3, .6, .3, hi=1100, up=.3, down=1.2), rec(O + 'bubbles-1', -10, .6, .4, 2.4, hi=900, up=.3, down=.8), rec(S_ + 'lowFrequency_explosion_000', -8, .7, .2, hi=250, up=.3, down=1.), top=2200)]
+    S['ripple'] = [mix(-33, rec(O + f'bubbles-{q}', 0, p, 0, hi=1300), rec(f'{F}drip-{1 + i}', -5, .7, .12, cut=.4, hi=2000), top=2400) for i, (q, p) in enumerate(((3, .8), (5, .75), (3, .68)))]
+    S['dive'] = [mix(-25, rec(O + f'splash-{q}', -2, .62, 0, hi=2200, down=.3), rec(O + 'ocean_wave-2', -4, .75, .02, hi=1300, up=.05, down=.8), rec(O + 'bubbles-1', -7, .7, .4, 1.4, .3 * i, hi=900, up=.1, down=.7), thump(62, .3, -5), top=2800) for i, q in enumerate((2, 5))]
+    S['surface'] = [mix(-23, rec(O + 'bubbles-1', -9, .8, 0, .5, 1.2 * i, hi=1000, up=.1), rec(O + f'splash-{q}', 0, p, .3, hi=2400, down=.4), rec(O + 'ocean_wave-4', -4, .8, .32, 1.8, .2, hi=1600, up=.03, down=1.), thump(66, .3, -4, .3), top=3000) for i, (q, p) in enumerate(((3, .7), (5, .55)))]
+    S['drowned'] = [mix(-27, rec(O + f'splash-{q}', -4, .75, 0, hi=2000, down=.2), rec(O + 'bubbles-5', -3, .7, 0, hi=1100), rec(f'{O}zombie-{z}', -1, p, .12, hi=800, up=.1, down=.4), rec(O + 'bubbles-1', -8, .65, .2, .9, .5 * i, hi=800, up=.1, down=.4), top=2300) for i, (q, z, p) in enumerate(((1, 2, .58), (2, 5, .55), (5, 3, .62), (1, 4, .56)))]
+    S['lash'] = [mix(-22, air(.45, [160, 620, 300], -3, 0, 1., .6, 140 + i), rec(O + f'splash-{q}', 0, p, .28, hi=2200, down=.3), rec(HARD[i], -2, .62, .28, hi=900), rec(O + 'ocean_wave-2', -5, .9, .3, hi=1500, up=.03, down=.8), thump(58, .3, -3, .28), top=2900) for i, (q, p) in enumerate(((3, .8), (5, .6), (2, .6)))]
+    # The Choirmaster. Taktstokken slår tre slag, og koret trekker pusten. Hush er en sanger som blir borte
+    S['maestro'] = [mix(-21, *[rec(I + 'impactWood_light_003', -7 + q, .8, .6 * q, hi=2200) for q in range(3)], rec(O + 'breath-3', -8, .6, 1.1, .9, 1.25, hi=1400, up=.4, down=.1), *[y for q, (n, g) in enumerate(((38, -2), (50, -4), (57, -6), (62, -7), (63, -11))) for y in (song(n, 1.9, g, 1.8, q), organ(n, 1.9, g - 1, 1.8))], thump(49, .7, -4, 1.8), top=2600)]
+    S['toll'] = [mix(-23, organ(n, .5, 0, 0, .3), rec(I + 'impactBell_heavy_001', -7, .42, 0, 1.2, hi=1200, down=.7), air(.5, [240, 700, 260], -6, 0, 1., .12, 150 + i), thump(73.4, .25, -3), top=2800) for i, n in enumerate((50, 57))]
+    S['hush'] = [mix(-25, (pitch_down(song(n, 1.5, 0, 0, 160 + n)[0], .55), 0.), air(1.4, [600, 300, 140], -8, .1, 1., .2, 155 + i), rec(O + 'breath-3', -12, .6, .5, 1., .1, hi=1200, up=.2, down=.6), top=2200) for i, n in enumerate((62, 57, 69))]
     return S
 
 def far():
@@ -175,6 +202,5 @@ def write(path, groups):
     print(path, os.path.getsize(path) // 1024, 'kB,', len(clips), 'klipp')
 
 if __name__ == '__main__':
-    import music
     G = {**sfx(), 'far': far(), 'far_cells': cells(), 'drip': drip(), 'ambience': ambience(), 'door': [door()], **music.tracks()}
     write(os.path.join(HERE, '..', '..', 'unreal', 'Content', 'Tower', 'sound.bin'), G)
