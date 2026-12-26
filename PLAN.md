@@ -25,11 +25,11 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | **0.0.7** (ferdig) Lettere nærkamp | Warrior får avbryte slag, heltene trekker våpenet, og rettelser etter at 0.0.6 er prøvd | 0.0.6 |
 | **0.0.8** (ferdig) Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.6. Kan lages samtidig med 0.0.7 |
 | **0.0.9** (ferdig) The Endless Cells | Første helt nye etasjetype: et fengsel der du velger hvilke celler du åpner | 0.0.8. Kan lages samtidig med 0.1.0 |
-| **0.1.0** Din egen klasse | Aktive evner, eget talenttre per helt, ny UI, og sjefene får egne entréer | 0.0.6 |
-| **0.1.1** The Endless Stair | Den evige modusen, med Echoes og The Bargain | 0.1.0 |
-| **0.1.2** Oppslagsverket | Bestiary, Tower notes og Records, Living Light, The Horde og Killing Spree | 0.1.0 |
-| **0.1.3** To nye sjefer | The Drowned Queen i The Drowned Hall og The Choirmaster i The Unlit Chapel | 0.1.0 |
-| **0.2.0** Gear | Inventory, karakterpanel og The Vault | 0.1.0 |
+| **0.1.0** (klar til å bygges) Din egen klasse | Aktive evner, eget talenttre per helt, ny UI, og sjefene får egne entréer | 0.0.6 |
+| **0.1.1** (klar til å bygges) The Endless Stair | Den evige modusen, med Echoes og The Bargain | 0.1.0 |
+| **0.1.2** (klar til å bygges) Oppslagsverket | Bestiary, Tower notes og Records, Living Light, The Horde og Killing Spree | 0.1.0 |
+| **0.1.3** (klar til å bygges) To nye sjefer | The Drowned Queen i The Drowned Hall og The Choirmaster i The Unlit Chapel | 0.1.0 |
+| **0.2.0** (klar til å bygges) Gear | Inventory, karakterpanel og The Vault | 0.1.0 |
 | **0.2.1** The Forge | Selg, oppgrader og enchant. To oppsett per helt | 0.2.0 |
 | **0.2.2** Farlige veier | To utganger, The Named Dead og The Grave Robber | 0.2.0 |
 | **0.2.3** Weapon Types | Tre slags våpen til hver helt, som slår helt forskjellig | 0.2.0 |
