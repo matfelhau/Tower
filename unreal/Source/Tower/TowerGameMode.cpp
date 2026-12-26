@@ -4,7 +4,10 @@
 #include "Core/Dev.h"
 #include "Core/TowerCore.h"
 #include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/Texture2D.h"
+#include "GameFramework/GameUserSettings.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
@@ -226,6 +229,20 @@ void ATowerController::PlayerTick(float DeltaTime)
 		return;
 	}
 	Game->resize(Width, Height);
+	if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	{
+		Game->full = GEngine->GameViewport && GEngine->GameViewport->Viewport && GEngine->GameViewport->Viewport->IsFullscreen();
+		if (Game->flipFull)
+		{
+			// Fullskjerm uten ramme i skjermens egen størrelse, og tilbake til et vindu på to tredeler
+			const FIntPoint Desktop = Settings->GetDesktopResolution();
+			Settings->SetFullscreenMode(Game->full ? EWindowMode::Windowed : EWindowMode::WindowedFullscreen);
+			Settings->SetScreenResolution(Game->full ? Desktop * 2 / 3 : Desktop);
+			Settings->ApplySettings(false);
+			Settings->SaveSettings();
+		}
+	}
+	Game->flipFull = false;
 
 	auto Held = [this](const FKey& A, const FKey& B) { return IsInputKeyDown(A) || IsInputKeyDown(B); };
 	auto Hit = [this](std::initializer_list<FKey> Keys)
@@ -246,7 +263,14 @@ void ATowerController::PlayerTick(float DeltaTime)
 	In.attackByMouse = IsInputKeyDown(EKeys::LeftMouseButton);
 	In.dash = Hit({EKeys::LeftShift, EKeys::RightShift, EKeys::RightMouseButton, EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_RightShoulder});
 	In.pause = Hit({EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right});
-	In.map = Hit({EKeys::Tab, EKeys::M, EKeys::Gamepad_Special_Left});
+	In.open[0] = Hit({EKeys::C, EKeys::Gamepad_Special_Left});
+	In.open[1] = Hit({EKeys::T});
+	In.open[2] = Hit({EKeys::J});
+	In.open[3] = Hit({EKeys::M, EKeys::Tab});
+	In.open[4] = Hit({EKeys::L});
+	In.tabLeft = Hit({EKeys::Q, EKeys::Gamepad_LeftShoulder});
+	In.tabRight = Hit({EKeys::E, EKeys::Gamepad_RightShoulder});
+	In.zoom = Hit({EKeys::Z, EKeys::MouseScrollUp, EKeys::MouseScrollDown, EKeys::Gamepad_FaceButton_Left});
 	In.use = Hit({EKeys::E, EKeys::Enter, EKeys::Gamepad_FaceButton_Top});
 	In.cast[0] = Hit({EKeys::Q, EKeys::Gamepad_LeftShoulder});
 	In.cast[1] = Hit({EKeys::R, EKeys::Gamepad_LeftTrigger});

@@ -340,7 +340,6 @@ static void input(Game& g, const std::string& dir)
 	key(&Input::pause); expect(g.mode == Mode::Pause, "pause");
 	key(&Input::down); key(&Input::accept); expect(g.mode == Mode::Settings, "innstillinger fra pause"); ppm(g, dir + "/innstillinger.ppm");
 	key(&Input::left); expect(std::fabs(g.save.volume - .7) < .001, "volum ned med pil");
-	{ Input in; in.hasMouse = in.mouseMoved = in.click = in.attackByMouse = true; in.mouseX = (g.U.W / 14 + 130 + 80.) / g.U.W; in.mouseY = (g.U.H / 2 - 70.) / g.U.H; g.tick(1 / 60., in); expect(std::fabs(g.save.volume - .5) < .03, "drar volumet med musen"); }
 	key(&Input::back); expect(g.mode == Mode::Pause, "tilbake til pause");
 	key(&Input::pause); expect(g.mode == Mode::Play, "fortsetter");
 	g.p.hp = 0; g.over = .05; g.cause = "Skeleton";

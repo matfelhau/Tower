@@ -52,7 +52,7 @@ struct Rng
 /** Navnet på spillet står bare her og i Config/DefaultGame.ini. Mappen for lagring har et eget, fast navn, så navnet kan byttes. */
 constexpr const char* GameTitle[] = {"Hollow", "Spire"};
 /** Små utgaver øker det siste tallet, store det midterste. Legg alltid en ny liste øverst i releases(). */
-constexpr const char* GameVersion = "0.0.9";
+constexpr const char* GameVersion = "0.1.0";
 struct Release { const char* version; std::vector<const char*> news; };
 const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
@@ -80,6 +80,7 @@ struct ThemeDef
 };
 struct RuleDef { const char* text; };
 
+constexpr int TowerTabs = 6;
 constexpr double DashLength = 3.3, DashTime = .24, DashCool = .65;
 const ClassDef& classDef(Cls c);
 const FoeDef& foeDef(Foe f);
@@ -195,8 +196,11 @@ struct Sheet
 	std::map<std::string, std::vector<std::array<float, 4>>> flames; std::vector<u8> r, g, b;
 };
 struct Glyph { int w = 0, adv = 0, left = 0; std::array<u16, 20> rows{}; };
+/** Et ikon til menyene i ferdige farger, side x side piksler. Alfa 0 er tomt. */
+struct Icon { int side = 0; std::vector<u32> px; };
 struct Assets
 {
+	std::map<std::string, Icon> icons;
 	std::vector<std::string> matNames; std::vector<std::vector<u32>> ramps; std::map<std::string, Sheet> sheets; std::map<int, Glyph> font;
 	bool load(const u8* data, size_t size);
 	int mat(const char* n) const;
@@ -265,8 +269,8 @@ public:
 	void flame(double x, double y, double z, double s, double t, double i, const char* ramp = nullptr);
 	/** Døråpningen med fløyer. open 0..1, chains 0..1 er lenkene som faller av. */
 	void door(const Doorway& d, double t, double open, double chains);
-	/** Stillestående figur i en meny, med føttene i (X, Y). dark gir bare omrisset. */
-	void still(const Sheet& s, int fi, int X, int Y, bool dark);
+	/** Stillestående figur til en meny, ferdig farget i rammens egen størrelse. dark gir bare omrisset. */
+	const std::vector<u32>& picture(const Sheet& s, int fi, bool dark);
 	void glow(double x, double y, double z, int r, u32 c);
 	void orb(double x, double y, double z, int r, const char* ramp);
 	void water(double wy, double t);
@@ -284,6 +288,7 @@ public:
 	std::array<int, 4> bakedBounds() const { return {WX, WY, WW, WHt}; }
 
 private:
+	std::map<std::pair<const Sheet*, int>, std::vector<u32>> pictures;
 	bool lifting = false; std::vector<std::pair<size_t, u32>> under;
 	Floor* F = nullptr; std::vector<Light> lights, close; std::vector<Prop> props;
 	int WX = 0, WY = 0, WW = 0, WHt = 0, c0 = 0, c1 = 0, r0 = 0, r1 = 0, cxp = 0, cyp = 0; double AMB = 0; int REMAP = -1, themeI = 0, flameRamp = 0, stoneMat = 0; u32 BG = 0;
@@ -319,9 +324,17 @@ private:
 struct Canvas
 {
 	const Assets* A = nullptr; int W = 0, H = 0; std::vector<u32> px;
-	void size(int w, int h) { W = w; H = h; px.assign(static_cast<size_t>(w * h), 0); }
-	void clear() { std::fill(px.begin(), px.end(), 0u); }
+	/** Alt som tegnes, holder seg innenfor dette: venstre, topp, høyre og bunn. */ std::array<int, 4> box{};
+	/** Testene fyller denne med plassen til hver tekst, for å se om noe går over i noe annet. */ std::vector<std::array<int, 4>>* notes = nullptr;
+	void size(int w, int h) { W = w; H = h; px.assign(static_cast<size_t>(w * h), 0); clip(); }
+	void clip() { box = {0, 0, W, H}; }
+	void clip(int x, int y, int w, int h) { box = {std::max(0, x), std::max(0, y), std::min(W, x + w), std::min(H, y + h)}; }
+	void clear() { clip(); std::fill(px.begin(), px.end(), 0u); }
 	void rect(int x, int y, int w, int h, u32 c);
+	/** Bilde med w x h piksler. */
+	void image(int x, int y, const std::vector<u32>& a, int w, int h, int scale = 1);
+	/** Gjør det som alt er tegnet, mørkere. */
+	void shade(int x, int y, int w, int h);
 	void text(int x, int y, const std::string& s, u32 c, int scale = 1, bool outline = false, bool title = false);
 	int textWidth(const std::string& s, int scale = 1) const;
 	std::vector<std::string> wrap(const std::string& s, int width) const;
@@ -420,12 +433,13 @@ struct Input
 	bool attack = false, attackByMouse = false, dash = false, pause = false;
 	bool up = false, down = false, left = false, right = false, accept = false, back = false, click = false;
 	bool mouseMoved = false, usesPad = false; double mouseX = 0, mouseY = 0; // 0..1
-	bool map = false, use = false; std::array<bool, SlotCount> cast{}; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
+	/** Fanene i vinduet, i rekkefølgen i Ui.h. */ std::array<bool, 5> open{}; bool tabLeft = false, tabRight = false, zoom = false, use = false; std::array<bool, SlotCount> cast{}; /** Falsk før musen har vært over vinduet. */ bool hasMouse = false;
 };
-enum class Mode { Menu, Records, News, Settings, Controls, Skills, Ask, Play, Pause, End };
+/** Character til og med Settings er faner i det samme vinduet. */
+enum class Mode { Menu, News, Character, Skills, Journal, Map, Records, Settings, Ask, Play, Pause, End };
 
 struct Stats { int runs = 0, wins = 0, best = 0; double time = 0; std::map<std::string, int> kills, deaths, byClass; /** Alt annet som telles, på tvers av alle runder. */ std::map<std::string, int> count; std::vector<std::string> log; };
-struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
+struct Save { bool hasGhost = false; int ghostDepth = 0, ghostDoor = 1; Cls ghostCls = Cls::Warrior; Cls cls = Cls::Warrior; double volume = .8, music = .7, effects = 1, ambience = .8, shake = 1; /** Valg i Settings. */ bool flash = true, fadeBar = true, numbers = false, large = false; /** Sjeler fra runden som pågår. De skrives med, så et avbrudd ikke koster noe. */ int pending = 0; int souls = 0; /** Dørene som er klart. */ std::vector<std::string> cleared; bool done(const std::string& id) const { return std::find(cleared.begin(), cleared.end(), id) != cleared.end(); } Stats stats;
 	/** Formatet filen kom med, 0 fra før det fantes. Linjer denne utgaven ikke kjenner, tas vare på og skrives tilbake, så en nyere utgave ikke mister noe. */
 	int version = SaveVersion; std::vector<std::string> foreign;
 	/** Ett tre per helt, felles sjeler. */
@@ -448,6 +462,7 @@ struct Player
 	double face = Tau / 8, dur = .32, vx = 0, vz = 0, stride = 0, want = 0, wantDash = 0; bool land = false, heavy = false, blink = false;
 	/** Hvor langt våpenet er trukket, fra 0 (hylstret) til 1. chain er sant når angrepet følger rett etter det forrige, og keep når det kommer et til. */
 	double drawn = 1; bool chain = false, keep = false;
+	/** Hvor lenge stillingen til Winter Grave eller Rain of Arrows har vart. Under 0 når den ikke vises. */ double pose = -1;
 	/** Evnene: ventetid for hver, beinskjoldet, og pilregnet med stedet det faller. */
 	std::array<double, AbilityCount> cool{}; double shieldT = 0, rainT = 0, rainX = 0, rainZ = 0; int shield = 0;
 	/** second er ventetiden på det andre av to dash, dance tiden etter et dash, og resten teller treff mot neste hjerte. */
@@ -484,7 +499,7 @@ public:
 	/** Heltene i runden. Den første er alltid den spilleren styrer, og kamera og menyer følger den. */
 	std::array<Player, 5> party; int heroes = 1; Player& p = party[0];
 	Run run; std::deque<Actor> foes;
-	bool quit = false, saveDirty = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
+	bool quit = false, saveDirty = false; /** Settes av laget rundt: om spillet dekker skjermen. flipFull ber om et bytte. */ bool full = false, flipFull = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
 	/** Dørene og portene i F.bars. */ std::vector<Latch> latches; /** Robotspilleren drar bare i spakene til portene, med mindre denne er sann. */ bool botOpens = false;
 	std::vector<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
@@ -521,7 +536,7 @@ public:
 private:
 	Rng rng{1}; Input in_; int pixelScale = 1, textScale = 1; std::vector<Bit> bits; std::vector<Effect> fx; /** Evnene som tegnes nå (AbilityFx.h). */ std::vector<Spell> spells; std::vector<std::array<double, 3>> motes;
 	double t = 0, stop = 0, shake = 0, lookX = 0, lookY = 0, lookZ = 0, ft = 0, win = 0, water = -9, fieldT = 0, red = 0, cardT = 0, laterT = 0, uiT = 0; int tideN = 0; bool mouseUsed = false, padUsed = false; double mouseX = .5, mouseY = .5;
-	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool fromPause = false, fromHub = false, hasMouse = false; double endT = 0; std::string opened;
+	std::string cardA, cardB, cardC, laterA, laterB; std::vector<Button> buttons; int focus = 0; std::vector<char> seen; bool hasMouse = false; double endT = 0; std::string opened;
 	std::vector<double> swing, chains; std::vector<int> way; double wayT = 0, leaveT = 0, fade = 0, unlockT = 0; int leaving = -1, lastRoom = 0, drag = 0; double viewW = 1, viewH = 1, pointerX = 0, pointerY = 0;
 
 	/** Et fast trinn i kampen, i sekunder. */
@@ -539,7 +554,7 @@ private:
 	std::string useKey() const { return padUsed ? "Y" : "E"; }
 	/** Noe som kan brukes i The Hearth. i er døren eller helten, og lock er grunnen til at den er stengt. */
 	struct Thing { enum Kind { Door, Hero, Altar, Stone, Lever } kind; int i; const Sheet* s; int fi; double x, y, z; int cell; double reach; std::string name, verb, lock; };
-	static constexpr int AskW = 372, AskH = 150;
+	static constexpr int AskW = 372, AskH = 150, PauseW = 260, PauseH = 196;
 	/** Plassen i things() til det helten står ved og det musen peker på, og døren det spørres om. */
 	int close = -1, hover = -1, asking = 0; /** Musen er over en fiende. */ bool aimed = false; /** Når helten sist var i hvert rom. */ std::array<double, 3> roomT{};
 	/** Der skiltet og helten står i grensesnittet: x, y, bredde og høyde. */ std::array<int, 4> signBox{}, heroBox{};
@@ -558,7 +573,7 @@ private:
 	Actor* boss();
 	void field();
 	void burst(double x, double y, double z, u32 c, int n = 10, double sp = 3.5);
-	void kick(double s, double h) { shake = std::max(shake, s); stop = std::max(stop, h); }
+	void kick(double s, double h) { shake = std::max(shake, s * save.shake); stop = std::max(stop, h); }
 	std::vector<Player*> standing();
 	Player& nearest(double x, double z);
 	Player& prey(Actor& f, double dt);
@@ -612,6 +627,8 @@ private:
 	std::string whisper(const Cage& c) const;
 	Cls guise(const Cage& c) const;
 	const Sheet& figure(const Player& h) const;
+	/** Noen står helt oppå helten. Da starter skudd i helten selv, ellers ville de begynt bak fienden. */
+	bool hugged(const Player& h) const { return std::any_of(foes.begin(), foes.end(), [&](const Actor& f) { return f.alive() && hyp(f.x - h.x, f.z - h.z) < .45; }); }
 	/** Et stengt gitter eller en port står mellom de to stedene. */
 	bool barred(double x0, double z0, double x1, double z1) const;
 	/** Ruten er i en celle som er stengt. */
@@ -655,19 +672,66 @@ private:
 	void drawMotes(double dt);
 	// grensesnitt
 	void layout();
-	void map(int cx, int cy, int s, int clipW, int clipH);
-	void tower(int x, int y);
+	/** Den synlige delen av grensesnittet. */
+	int shownW() const { return fl(viewW * pixelScale / textScale); }
+	int shownH() const { return fl(viewH * pixelScale / textScale); }
+	int mouseAtX() const { return fl(mouseX * viewW * pixelScale / textScale); }
+	int mouseAtY() const { return fl(mouseY * viewH * pixelScale / textScale); }
+	void plate(int w, int h);
+	// vinduet med faner (Window.cpp)
+	/** Det som ligger under vinduet: menyen, spillet eller pausen. */ Mode behind = Mode::Menu;
+	bool windowed() const { return mode >= Mode::Character && mode <= Mode::Settings; }
+	/** Menybildet vises, ikke et spill som står på vent. */
+	bool atMenu() const { return mode == Mode::Menu || mode == Mode::News || (windowed() && behind == Mode::Menu); }
+	bool held() const { return mode == Mode::Pause || mode == Mode::Ask || (windowed() && behind != Mode::Menu); }
+	void openWindow(Mode m);
+	void shutWindow();
+	bool tabFits(Mode m) const { return m != Mode::Map || behind != Mode::Menu; }
+	/** Talenter kjøpes bare i The Hearth. */
+	bool mayLearn() const { return F.spec.hub && behind != Mode::Menu; }
+	/** small: teksten er stor i forhold til skjermen, så innholdet må være tettere. */
+	struct Pane { int x = 0, y = 0, w = 0, h = 0, X = 0, Y = 0, W = 0, H = 0; bool small = false; } pane;
+	bool tight() const { return shownW() < 846 || shownH() < 476; }
+	bool roomForLarge = false;
+	/** Knappen som er valgt nå, talentet som er valgt og det musen er over, underfanen i hver fane, og fienden i Bestiary. */
+	int pick = 0, node = 0, nodeOver = -1, foePick = 0; std::array<int, TowerTabs> page{};
+	double panX = 0, panY = 0, goalX = 0, goalY = 0, panT = 0; bool whole = false, grab = false; int grabX = 0, grabY = 0;
+	/** En fiende er våken i nærheten. */ bool danger = false;
+	struct Number { double x, y, z, t; int n; }; std::vector<Number> hits;
+	void steer();
+	void window();
+	bool hit(int id, int x, int y, int w, int h, const std::string& label = "", double value = -1);
+	int side(std::initializer_list<const char*> names);
+	void bigButton(int id, int x, int y, int w, const std::string& label, bool on);
+	void box(int x, int y, int w, int h, u32 edge, u32 fill);
+	void pic(const std::string& name, int x, int y, int scale = 1, int tone = 0);
+	void figure(const Sheet& s, int fi, int x, int feet, int scale, bool dark);
+	int para(int x, int y, int w, const std::string& s, u32 c, int step);
+	void right(int x, int y, const std::string& s, u32 c, int scale = 1);
+	void middle(int x, int y, const std::string& s, u32 c, int scale = 1);
+	void character();
+	void talents();
+	void journal();
+	void mapTab();
+	void records();
+	void settings();
+	/** Etasjen sett ovenfra, som ruter med tykkelse. Tegnes på nytt når helten ser noe nytt. */
+	struct Chart { std::vector<u32> px; int w = 0, h = 0, s = 0, a = 0, b = 0; u32 key = 0; }; std::array<Chart, 2> charts; int floorNo = 0;
+	const Chart& chart(size_t n, int s);
+	void pin(int x, int y, int r, u32 c);
+	void plan(int x, int y, int w, int h, int s, bool follow);
+	std::array<int, 3> barAt(int i) const;
+	int barOver() const;
+	void microbar();
+	std::string goalLine() const;
 	void pointer();
 	void look();
 	void ui(double dt);
-	void press(int id, int dir = 1);
+	void press(int id);
 	void navigate();
 	void drawButton(const Button& b, bool hot);
 	void hud();
-	void records();
-	void skillTree();
 	void abilities();
-	void icon(int x, int y, const char* s, int scale, u32 main, bool lit_);
 	void slide(int id, double v);
 	void again();
 };

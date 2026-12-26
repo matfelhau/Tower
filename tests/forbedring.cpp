@@ -389,6 +389,8 @@ static void arrivals(Game& g)
 		const int swings = g.save.stats.count["swings"], dashes = g.save.stats.count["dashes"];
 		Input skip; skip.accept = skip.attack = skip.dash = true; g.tick(1 / 60., skip);
 		expect(!g.arriving() && g.mode == Mode::Play && g.save.stats.count["swings"] == swings && g.save.stats.count["dashes"] == dashes, "den kan hoppes over uten at helten slår eller kaster seg");
+		enter(door); Input keys; keys.open.fill(true); g.tick(1 / 60., keys);
+		expect(g.mode == Mode::Play && g.arriving(), "vinduene kan ikke åpnes under entréen"); last();
 		// Når sjefen faller, går alt sakte et øyeblikk
 		for (int i = 0; i < 30; i++) g.tick(1 / 60., none);
 		g.p.inv = 1e9; g.audio.since.fill(99); g.kill(*g.boss());
