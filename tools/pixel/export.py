@@ -70,11 +70,16 @@ def job(a):
     W_=int(170*sc);return raw(P,d*(np.pi/4 if A[an][1]==8 else np.pi/2),sc,W_,W_,W_//2,int(W_*.74),rad=1.75,hgt=2.75)
 def pj(a):
     nm,i=a;f=CAST[nm][0];return raw(hero(f,'idle',i),.62,2.6,300,300,150,230,rad=1.4,hgt=2.4)
+def fange(a):
+    # The Endless Cells: figurene og bildene deres står i prisoner.py
+    from prisoner import frame,ARK
+    nm,an,d,i=a;A,sc=ARK[nm];return raw(frame(nm,an,i),d*(np.pi/4 if A[an][1]==8 else np.pi/2),sc,300,300,150,215,rad=1.75,hgt=2.75)
 if __name__=='__main__':
-    import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in sys.argv[1:] if a in CAST] if len(sys.argv)>1 else list(CAST)
+    from prisoner import ARK
+    import os;os.makedirs(OUT,exist_ok=True);t=time.time();names=[a for a in sys.argv[1:] if a in CAST or a in ARK] if len(sys.argv)>1 else [*CAST,*ARK]
     with Pool(4) as p:
         for nm in names:
-            A=CAST[nm][1];J=[(nm,an,d,i) for an,(n,k) in A.items() for d in range(k) for i in range(n)];F=p.map(job,J,chunksize=8);im,meta=pack(F);idx={};c=0
+            A=ARK[nm][0] if nm in ARK else CAST[nm][1];J=[(nm,an,d,i) for an,(n,k) in A.items() for d in range(k) for i in range(n)];F=p.map(fange if nm in ARK else job,J,chunksize=8);im,meta=pack(F);idx={};c=0
             for an,(n,k) in A.items():idx[an]=[c,n,k];c+=n*k
             print(nm,im.shape,write(nm,im,dict(a=idx,f=meta))//1024,'kB',round(time.time()-t),flush=True)
         if len(sys.argv)<2 or 'portrett' in sys.argv:

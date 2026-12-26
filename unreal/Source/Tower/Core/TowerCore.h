@@ -58,7 +58,7 @@ const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
 
 enum class Cls { Warrior, Wizard, Hunter };
-enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Dukke };
+enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Falsk, Dukke };
 enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke, Celler };
 enum class Rule { Gjenreis, Tidevann, Morke, Speil, Fanger };
 enum class Goal { Sjeler, Nokkel, Lys, Boss };
@@ -429,7 +429,7 @@ struct Player
 enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
-	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false;
+	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false; /** Hvor lenge en falsk fange fortsatt forvandler seg. */ double show = 0;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; }; // kind 0 bein, 1 kule, 2 pil
@@ -442,6 +442,8 @@ struct Spell { Ability a; int by; double x, z, dir, tx, tz, t; };
 /** Noe en fange sier. bad er sant når det er en trussel. */
 struct Speech { std::string text; double x, y, z, t; bool bad; };
 /** t er tiden siden spaken ble dratt, og freed er sant når den i cellen er sluppet ut. */
+/** En fiende som slippes ut, står stille så lenge, i sekunder. Den falske fangen viser seg i den første delen av tiden. */
+constexpr double FoeWait = 1.3, ShowTime = .8;
 struct Latch { bool pulled = false, open = false, freed = false; double t = 0; };
 struct Effect { bool boom; double x, y, z, dir; int side; bool heavy; double t; };
 struct Run { Cls cls = Cls::Warrior; bool paid = false; bool lab = false; /** Rørt av utviklerpanelet. */ bool dev = false; int door = -1; bool moved = false, struck = false, dashed = false; u32 seed = 1; bool saved = false; int loop = 0, i = 0, dealt = 0, blood = 0, souls = 0; double time = 0; std::map<std::string, int> kills; std::vector<FloorSpec> plan; };
@@ -566,6 +568,8 @@ private:
 	void hub();
 	// The Endless Cells (Cells.cpp)
 	std::vector<Speech> speech;
+	/** Alarmen i vaktrommet har gått. */
+	bool alarmed = false;
 	void cells(double dt);
 	void pull(int bars);
 	void release(int cage);
@@ -575,9 +579,10 @@ private:
 	void murmurs();
 	std::string whisper(const Cage& c) const;
 	Cls guise(const Cage& c) const;
-	/** Ruten er i en celle som er stengt. */
+	const Sheet& figure(const Player& h) const;
 	/** Et stengt gitter eller en port står mellom de to stedene. */
 	bool barred(double x0, double z0, double x1, double z1) const;
+	/** Ruten er i en celle som er stengt. */
 	bool caged(double x, double z) { const Cell* c = cellAt(x, z); return c && c->cage >= 0 && !latches[static_cast<size_t>(F.cages[static_cast<size_t>(c->cage)].bars)].open; }
 	void doorways(double dt);
 	/** Går inn i en dør. Rommet blir mørkt, og så skifter etasjen. */
