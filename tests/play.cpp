@@ -430,11 +430,16 @@ static void lagring()
 	}
 	expect(!bad, "en ødelagt lagring gir aldri et ødelagt spill");
 	{
-		// Gåing er stille, og hver fiende viser at et slag kommer før det gjør skade
-		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(.5); q.g.audio.voices.clear();
+		// Gåing er stille. Et slag i luften høres, så testen vet at lyden er på
+		static const std::string snd = file("unreal/Content/Tower/sound.bin");
+		Play q; expect(q.g.audio.load(reinterpret_cast<const u8*>(snd.data()), snd.size()), "leser sound.bin");
+		q.g.save = Save(); q.g.enterHub(); q.wait(.5); q.g.audio.voices.clear();
 		const double was = q.g.p.stride; q.g.useBot = true; q.g.botX = 1; q.wait(.6); q.g.botX = -1; q.wait(.6);
-		bool step = false; for (const auto& v : q.g.audio.voices) step |= v.sfx == static_cast<size_t>(Sfx::Step);
-		expect(q.g.p.stride != was && !step, "ingen steglyd");
+		expect(q.g.p.stride != was && q.g.audio.voices.empty(), "ingen steglyd");
+		q.g.audio.play(Sfx::Swing); expect(!q.g.audio.voices.empty(), "andre lyder spilles");
+	}
+	{
+		// Hver fiende viser at et slag kommer før det gjør skade
 		std::string low; for (int f = 0; f <= static_cast<int>(Foe::Dukke); f++) if (static_cast<Foe>(f) != Foe::Dukke && foeDef(static_cast<Foe>(f)).wind < .3) low += std::string(" ") + foeDef(static_cast<Foe>(f)).name;
 		expect(low.empty(), "alle fiender tar sats før slaget" + low);
 	}

@@ -1,6 +1,5 @@
-import sys
 """Pakker figurer, fliser, farger og skrift fra assets/ til unreal/Content/Tower/tower.bin, som C++-kjernen leser."""
-import base64, io, json, os, re, struct
+import base64, io, json, os, re, struct, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
