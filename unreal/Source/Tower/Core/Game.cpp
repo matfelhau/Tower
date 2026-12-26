@@ -459,7 +459,13 @@ void Game::player(double dt)
 	if (in_.attack || in_.attackByMouse || p.want > 0) attack();
 	if (p.land && p.hit < (p.cls == Cls::Hunter ? DrawBow : .78)) release();
 	if (p.wantDash > 0 && p.dcd <= 0 && p.dash <= 0) dash();
-	if (p.dash > 0) smashAll(p.x, p.z, .6); else aside(p.x, p.z, .5);
+	if (p.dash > 0) smashAll(p.x, p.z, .6); else
+	{
+		// Går helten rett mot noe, velter det til slutt, så ingen blir stående fast
+		Pot* q = aside(p.x, p.z, .5);
+		p.push = q ? p.push + dt : 0;
+		if (p.push > .35) { smash(*q, std::sin(p.dir) * .5, std::cos(p.dir) * .5); p.push = 0; }
+	}
 	const Cell* c = cellAt(p.x, p.z);
 	if (c && c->isFree()) p.safe = at(c->i, c->j);
 	look();
