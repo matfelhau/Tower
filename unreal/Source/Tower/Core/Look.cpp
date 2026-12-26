@@ -150,16 +150,38 @@ bool GearLook::portrait(const std::string& hero, const std::vector<std::string>&
 /** before er teksten foran navnene på lagene. Legger bildene i s. */
 bool GearLook::build(const std::string& before, const std::string& hero, size_t shots, const std::vector<std::string>& worn, Sheet& s) const
 {
-	static const char* Slots[] = {"_weapon_", "_helm_", "_chest_", "_boots_"};
+	// Klærne helten alltid har på, og plasser som er tomme uten gear. Skuldre og kappe fra brystplaten vises bare når helten ikke har egne
+	static const char *Slots[] = {"weapon", "helm", "chest", "boots"}, *More[] = {"shoulder", "cape", "gloves", "belt", "legs", "wrist"};
+	const auto grade = [&](const std::string& slot) // sjeldenheten på en plass. Gear som er felles for alle heltene, heter alle_
+	{
+		std::string g;
+		for (const std::string& w : worn) for (const std::string& who : {hero, std::string("alle")}) { const std::string q = who + "_" + slot + "_"; if (w.compare(0, q.size(), q) == 0) g = w.substr(q.size()); }
+		return g;
+	};
 	std::vector<const Layer*> use;
 	const auto body = layers.find(before + hero + "_body");
 	if (body == layers.end()) return false;
 	use.push_back(&body->second);
 	for (const char* slot : Slots)
 	{
-		std::string name = hero + slot + "common";
-		for (const std::string& w : worn) if (w.compare(0, hero.size() + std::strlen(slot), hero + slot) == 0) name = w;
-		const auto it = layers.find(before + name);
+		const std::string g = grade(slot);
+		const auto it = layers.find(before + hero + "_" + slot + "_" + (g.empty() ? "common" : g));
+		if (it == layers.end()) return false;
+		use.push_back(&it->second);
+	}
+	for (const std::string slot : {"shoulder", "cape"})
+	{
+		if (!grade(slot).empty()) continue;
+		const std::string g = grade("chest"), own = before + hero + "_own_" + slot + "_";
+		auto it = layers.find(own + (g.empty() ? "common" : g));
+		if (it == layers.end()) it = layers.find(own + "common"); // kappen til Warrior er den samme til alle brystplatene
+		if (it != layers.end()) use.push_back(&it->second);
+	}
+	for (const char* slot : More)
+	{
+		const std::string g = grade(slot);
+		if (g.empty()) continue;
+		const auto it = layers.find(before + hero + "_" + slot + "_" + g);
 		if (it == layers.end()) return false;
 		use.push_back(&it->second);
 	}

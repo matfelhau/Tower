@@ -36,8 +36,12 @@ int main(int c, char** v)
 	bool all = true;
 	for (const BaseDef& d : baseDefs()) if (d.hero >= 0) for (int r = 0; r < 4; r++) { Item it; it.base = static_cast<int>(&d - baseDefs().data()); it.rarity = static_cast<Rarity>(r); all &= L.has(it.icon()); }
 	expect(all, "alle våpen, hjelmer, brystplater og støvler har et lag med samme navn som ikonet");
+	static const char* More[] = {"shoulder", "cape", "gloves", "belt", "legs", "wrist"};
+	all = true;
+	for (const char* h : {"warrior", "wizard", "hunter"}) for (const char* m : More) for (const char* g : Grades) for (const char* p : {"", "portrait_"}) all &= L.has(std::string(p) + h + "_" + m + "_" + g);
+	expect(all, "skuldre, kappe, hansker, belte, bein og håndledd har lag til alle heltene");
 
-	double slowest = 0;
+	double slowest = 0, most = 0;
 	for (int h = 0; h < HeroCount; h++)
 	{
 		const std::string id = classDef(static_cast<Cls>(h)).id; const Sheet& base = A.sheets.at(id);
@@ -69,16 +73,32 @@ int main(int c, char** v)
 			for (int m = 1; m < 16; m++) ok &= L.portrait(id, wear(m % 4, m / 4, (m % 4 + m / 4) % 4, (m % 4 + m / 2) % 4), s) && sound(s, mine) && s.r != big.r;
 			expect(ok, (id + ": det store bildet viser blandet gear").c_str());
 		}
-		if (c > 1) for (int k = 0; k < 5; k++)
+		{
+			// Hver av de nye plassene synes for seg, og alle ti kan bæres samtidig
+			ok = true;
+			for (const char* m : More) ok &= L.dress(id, base, {std::string("alle_") + m + "_rare"}, s) && sound(s, base) && (s.r != bare.r || s.W * s.H != bare.W * bare.H);
+			expect(ok, (id + ": hver av de seks nye plassene synes").c_str());
+			ok = true;
+			for (int m = 0; m < 4; m++)
+			{
+				std::vector<std::string> w = wear(m, m, m, m); for (int k = 0; k < 6; k++) w.push_back(std::string("alle_") + More[k] + "_" + Grades[(m + k) % 4]);
+				const auto t = std::chrono::steady_clock::now();
+				ok &= L.dress(id, base, w, s) && sound(s, base) && L.portrait(id, w, s);
+				most = std::max(most, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count());
+			}
+			expect(ok, (id + " tåler gear på alle ti plassene").c_str());
+		}
+		if (c > 1) for (int k = 0; k < 6; k++)
 		{
 			L.dress(id, base, k < 4 ? wear(k, k, k, k) : wear(1, 2, 3, 0), s);
+			if (k == 5) { std::vector<std::string> w = wear(1, 2, 3, 0); for (int j = 0; j < 6; j++) w.push_back(std::string("alle_") + More[j] + "_" + Grades[j % 4]); L.dress(id, base, w, s); }
 			std::ofstream o(std::string(v[1]) + "/" + id + std::to_string(k) + ".ark", std::ios::binary);
 			o << s.W << " " << s.H << " " << s.f.size() << "\n";
 			for (const Frame& f : s.f) o << f.x << " " << f.y << " " << f.w << " " << f.h << " " << f.ox << " " << f.oy << "\n";
 			for (const auto* q : {&s.r, &s.g, &s.b}) o.write(reinterpret_cast<const char*>(q->data()), static_cast<std::streamsize>(q->size()));
 		}
 	}
-	std::printf("      tregeste bytte: %.0f ms\n", slowest);
+	std::printf("      tregeste bytte: %.0f ms, med alle ti plassene og det store bildet: %.0f ms\n", slowest, most);
 
 	Sheet kept; kept.W = 7; GearLook broken;
 	expect(!L.dress("warrior", A.sheets.at("dukke"), {}, kept) && !L.dress("tull", A.sheets.at("warrior"), {}, kept) && kept.W == 7, "feil ark eller ukjent helt avvises, og arket er uendret");

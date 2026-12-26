@@ -1,14 +1,15 @@
-"""Gear som synes på figuren (sak 113): våpen, hode, bryst og føtter i fire sjeldenheter til Warrior, Wizard og Hunter.
+"""Gear som synes på figuren (sak 113): våpen, hode, bryst og føtter i fire sjeldenheter til Warrior, Wizard og Hunter. De seks andre plassene er i gear_more.py.
 Hver plass tegnes for seg med dybde, i alle bevegelser og åtte retninger. Spillet legger lagene sammen når helten bytter gear (Core/Look.cpp).
 Figurene i chars.py, cast.py, ranger.py, rest.py og evne_pose.py er ikke endret. common er klærne og våpnene heltene har fra før.
-Kjør: python3 tools/pixel/gear.py (rundt ti minutter), eller med «portrett» for bare det store bildet i Character (rundt to minutter). Skriver unreal/Content/Tower/gear.bin. Formatet står i tools/pixel/GEAR.md."""
+Kjør: python3 tools/pixel/gear.py (rundt en halvtime), eller med «warrior», «wizard», «hunter» eller «portrett» (det store bildet i Character) for bare den delen. Skriver unreal/Content/Tower/gear.bin. Formatet står i tools/pixel/GEAR.md."""
 import os,struct,sys,time,zlib;from multiprocessing import Pool
 import export,evne_pose,ranger as rg
 from cast import *
 from ranger import NIGHTWOOD,armsP,belt,bowP,cape,cuir,dim,frame,hips,hoodF,leaves,pauldron,place,quivP,tassets
 import hunter_pose as hp
-GRADES=('common','rare','epic','legend');SLOTS=('weapon','helm','chest','boots');HEROES=('warrior','wizard','hunter')
-SEL=[None]   # None: hele figuren som før. 'body': alt som ikke er gear. (plass, 0 til 3): bare den plassen
+import gear_more as more
+GRADES=('common','rare','epic','legend');SLOTS=('weapon','helm','chest','boots');OWN=('own_shoulder','own_cape');MORE=more.SLOTS;HEROES=('warrior','wizard','hunter')
+SEL=[None]   # None: hele figuren som før. 'body': alt som ikke er gear. (plass, 0 til 3): bare den plassen. own_shoulder og own_cape hører til brystplaten, og byttes ut av egne skuldre og kappe
 V=lambda *v:np.array(v,float)
 def joints(f,*a,**k):
     """Kaller figuren og gir også tilbake leddene den regnet ut (de lokale variablene)."""
@@ -29,6 +30,7 @@ def ramme(h,dr,up):
 rough=lambda p:np.where((np.sin(p[:,0]*61+p[:,2]*47)*np.sin(p[:,1]*71))>.86,-.2,0)
 def oyne(L,z=.112,em=.75,mat='eye'):return [(ell(L['hc']+L['HY']@np.array([x,.012,z]),(.024,.017,.022)),mat,dict(em=em,g=42)) for x in(-.048,.048)]
 def grep_(e,M,h,a,b,mat='leather',g=52):return (cap(e(0,a,0),e(0,b,0),.024),mat,dict(g=g,tex=lambda p,n:np.where(((p-h)@M)[:,1]%.05<.02,-.2,.1)))
+def own(P,s):return [(f,m,dict(o,own=s)) for f,m,o in P]
 def skuldre(L,mat,r=1.,tex=None,rim=None,spike=False,plates=2):
     P=[]
     for sd,sh in((-1,L['shR']),(1,L['shL'])):
@@ -37,7 +39,7 @@ def skuldre(L,mat,r=1.,tex=None,rim=None,spike=False,plates=2):
             y=c[1]-.055*j;rr=(.125-.008*j)*r
             P.append((ell(np.array([c[0]+sd*.02*j,y,c[2]]),(rr,rr*.66,rr*1.08)),mat,dict(sp=.6,g=72+j*2+(sd>0),tex=lambda p,n,y=y:((tex(p) if tex else 0)+np.where(p[:,1]<y-.045,.2,0),(p[:,1]<y-.040)&(rim is not None),rim or 'gold'))))
         if spike:P+=[(cap(c+np.array([sd*(.03+.05*k),.05-.02*k,.0]),c+np.array([sd*(.10+.10*k),.20-.06*k,-.01]),.028,.004),'bone',dict(g=76+(sd>0))) for k in(0,1)]
-    return P
+    return own(P,'own_shoulder')
 # ------------------------------------------------ The Gravewarden: jernhatt, brynje og øks
 def grav(L):
     hc,HY,up,crouch,hR,dr,nr=(L[k] for k in('hc','HY','up','crouch','hR','dr','nr'));q=lambda p:(p-hc)@HY;mail=lambda p,n:np.where((np.floor(p[:,1]*42)+np.floor(np.arctan2(p[:,0]-hc[0],p[:,2]-hc[2])*10))%2==0,-.2,.05)
@@ -161,21 +163,28 @@ def boots_wizard(P,k):
         else:out.append((f,mm,q))
     return out
 
-def select(P,L,groups,sets,boots):
+def select(P,L,groups,sets,boots,extra,red=()):
+    """red: gruppene til kappen helten har på kroppen fra før"""
     q=SEL[0]
     if q is None:return P
-    if q=='body':gone=sum(groups.values(),());return [p for p in P if p[2].get('g') not in gone]
-    s,k=q;own=[p for p in P if p[2].get('g') in groups[s]]
+    if q=='body':gone=sum(groups.values(),());return [p for p in P if p[2].get('g') not in gone+red]
+    s,k=q
+    if s in MORE:return extra(s,k,P,L)
+    if s=='own_cape':return [p for p in P if p[2].get('g') in red] if k==0 else []
+    if s=='own_shoulder' or s=='chest':
+        R=sets[k](L,P)['chest'] if k else [(f,m,dict(o,own='own_shoulder') if 72<=o['g']<80 else o) for f,m,o in P if o.get('g') in groups['chest']]
+        return [p for p in R if (p[2].get('own')=='own_shoulder')==(s=='own_shoulder')]
+    own=[p for p in P if p[2].get('g') in groups[s]]
     if not k:return own
     return boots(own,k) if s=='boots' else sets[k](L,P)[s]
 def warrior_sel(f):
     def h(*a,**kw):
         P,L=joints(f,*a,**kw)
         if not L.get('out',True):L=dict(L,hR=L['hs'],dr=L['ds'],nr=(1,0,0)) # våpenet henger ved hoften i The Hearth
-        return select(P,L,WARRIOR,(None,)+tuple((lambda S:lambda L,P:S(L))(S) for S in(grav,glo,klokke)),boots_warrior)
+        return select(P,L,WARRIOR,(None,)+tuple((lambda S:lambda L,P:S(L))(S) for S in(grav,glo,klokke)),boots_warrior,more.warrior,(30,31))
     return h
 def wizard_sel(f):
-    def h(*a,**kw):P,L=joints(f,*a,**kw);return select(P,L,WIZARD,(None,candle,drowned,star),boots_wizard)
+    def h(*a,**kw):P,L=joints(f,*a,**kw);return select(P,L,WIZARD,(None,candle,drowned,star),boots_wizard,more.wizard)
     return h
 # ================================================ Hunter
 def gevir(W,P,mat='bone'):
@@ -214,17 +223,19 @@ def dress(q,o):
     sel=SEL[0]
     if sel is None:return _dress(q,o)
     slot,k=(None,0) if sel=='body' else sel;o=dict(o);ex=None
-    if k and slot!='boots':o.update(HS[LOOK[k]][slot]);ex=o.pop('ex',None)
-    W,B=frame(q);P=[];c=o['cape'];hood=o.get('hood',c)
+    W,B=frame(q)
+    if slot in MORE:return more.hunter(slot,k,q,W,B)
+    if k and slot!='boots':o.update(HS[LOOK[k]]['chest' if slot in OWN else slot]);ex=o.pop('ex',None)
+    P=[];c=o['cape'];hood=o.get('hood',c)
     if slot in(None,'boots'):
         rg.legsP(P,q,o['th'],o['boot'],o['boot'],o.get('cuff'),o.get('knee'));P=[p for p in P if (p[2]['g']<3)==(slot is None)]
         if k:boots_hunter(P,q,k)
-    if slot=='chest':
-        b=[];h=[];cuir(B,b,o['body'],o['trim']);tassets(B,h,o['skirt'],o['trim'],o.get('sl',.29),8);belt(B,h,'leather','gold');cape(b,B,c,1.38,.20,o.get('cl',.80),o.get('ct',0),rag=1.7,flare=.75);b.append((cap(B.up(-.18,1.33,.10),B.up(.15,1.0,.14),.026),o.get('strap','rust'),dict(g=25)))
+    if slot=='chest' or slot in OWN:
+        b=[];h=[];cuir(B,b,o['body'],o['trim']);tassets(B,h,o['skirt'],o['trim'],o.get('sl',.29),8);belt(B,h,'leather','gold');kp=[];cape(kp,B,c,1.38,.20,o.get('cl',.80),o.get('ct',0),rag=1.7,flare=.75);b+=own(kp,'own_cape');b.append((cap(B.up(-.18,1.33,.10),B.up(.15,1.0,.14),.026),o.get('strap','rust'),dict(g=25)))
         if o.get('neck','leaves')=='leaves':leaves(B,b,c)
         if o.get('neck')=='cowl':cowl(B,b,c,o['trim'])
-        for s,kk,m,n_ in((1,)+o['paL'],(-1,)+o['paR']):pauldron(b,B,s,m,kk,n_,'gold',lift=.06,out=.045)
-        P+=dim(place(b,q)+place(h,q,hips(q)),(c,),o['dim'])
+        for s,kk,m,n_ in((1,)+o['paL'],(-1,)+o['paR']):sk=[];pauldron(sk,B,s,m,kk,n_,'gold',lift=.06,out=.045);b+=own(sk,'own_shoulder')
+        P+=[p for p in dim(place(b,q)+place(h,q,hips(q)),(c,),o['dim']) if p[2].get('own','chest')==slot]
     if slot is None:armsP(P,q,o['arm'],o['fore'],'leather',o.get('guard'))
     if slot=='weapon':quivP(P,q,o.get('qm','leather'),'gold',o['fl']);bowP(P,q,o['bow'],'gold',glow=o.get('glow'))
     if slot in(None,'helm'):
@@ -237,18 +248,23 @@ for n in('wizard','wizard_rest'):setattr(export,n,wizard_sel(getattr(export,n)))
 evne_pose.wizard_nova=wizard_sel(evne_pose.wizard_nova)
 # ================================================ lagene
 FIG=dict(warrior=export.warrior,wizard=export.wizard,hunter=export.ranger);ANIM={h:export.CAST[h][1] for h in HEROES}
-LAYERS=['body']+[(s,k) for s in SLOTS for k in range(4)]
+LAYERS=['body']+[(s,k) for s in SLOTS+OWN+MORE for k in range(4)] # et lag uten piksler blir ikke med i filen
 layer_name=lambda h,q:h+'_body' if q=='body' else f'{h}_{q[0]}_{GRADES[q[1]]}'
+def near(r,q):
+    """Beina ligger så tett utenpå kroppen at dybden kan bli lik. De flyttes to hakk fram, så de vinner."""
+    if r and q[0]=='legs':r['z']=np.where(r['im'][...,0]!=255,np.maximum(r['z'].astype(int)-2,0),r['z']).astype(r['z'].dtype)
+    return r
 def shot(h,q,an,d,i):
     """Ett bilde av ett lag, med dybde. q=None gir hele figuren slik den er i dag."""
     SEL[0]=q;P=export.hero(FIG[h],an,i);SEL[0]=None
-    return export.raw(P,d*np.pi/4,1.,170,170,85,125,rad=1.75,hgt=2.75,depth=True) if P else None
+    return near(export.raw(P,d*np.pi/4,1.,170,170,85,125,rad=1.75,hgt=2.75,depth=True),q) if P else None
 def big(h,q,i):
     """Det store bildet i Character, tegnet som pj() i export.py. Dybden flyttes litt, så det som er nærmest, får plass i én byte."""
     SEL[0]=q;P=export.hero(FIG[h],'idle',i);SEL[0]=None
+    if not P:return None
     def far(b,*a,**k):draw(b,*a,**k);b.z+=1.2
     old=export.draw;export.draw=far
-    try:return export.raw(P,.62,2.6,460,460,230,350,rad=2.,hgt=2.9,depth=True)
+    try:return near(export.raw(P,.62,2.6,460,460,230,350,rad=2.,hgt=2.9,depth=True),q)
     finally:export.draw=old
 def key(r):
     """Dybden som avgjør hva som er foran. Konturen ligger litt bak figuren."""
@@ -275,8 +291,8 @@ def job_big(a):
     h,i=a;L=[big(h,q,i) for q in LAYERS];return [L[0]]+[hide(r,L[0]) for r in L[1:]]
 def pack(h,R):
     """R: ett sett lag per bilde, i samme rekkefølge som bildene i assets/<helt>.js."""
-    out=bytearray(b'GEAR'+struct.pack('<HH',len(LAYERS),len(R)))
-    for j,q in enumerate(LAYERS):
+    used=[(j,q) for j,q in enumerate(LAYERS) if any(r[j] for r in R)];out=bytearray(b'GEAR'+struct.pack('<HH',len(used),len(R)))
+    for j,q in used:
         F=[r[j] for r in R];n=layer_name(h,q).encode();raw=bytearray()
         for c in range(4):
             for r in F:
@@ -296,12 +312,12 @@ def parts(b):
         o.append(b[a:p])
     return o
 if __name__=='__main__':
-    path=os.path.join(export.OUT,'..','unreal','Content','Tower','gear.bin');t=time.time()
+    path=os.path.join(export.OUT,'..','unreal','Content','Tower','gear.bin');t=time.time();names=list(HEROES)+['portrett'];pick=[n for n in names if n in sys.argv] or names
+    out=dict.fromkeys(names,b'')
+    if len(pick)<len(names):q=parts(open(path,'rb').read());n=len(HEROES);out.update(zip(HEROES,q));out['portrett']=b''.join(q[n:])
     with Pool() as p:
-        if 'portrett' in sys.argv:out=parts(open(path,'rb').read())[:len(HEROES)]
-        else:
-            out=[]
-            for h in HEROES:
-                J=[(h,an,d,i) for an,(n,k) in ANIM[h].items() for d in range(k) for i in range(n)];out.append(pack(h,p.map(job,J,chunksize=4)));print(h,len(J),'bilder',len(out[-1])//1024,'kB',round(time.time()-t),'s',flush=True)
-        R=p.map(job_big,[(h,i) for h in HEROES for i in range(6)],chunksize=1);out+=[pack('portrait_'+h,R[j*6:j*6+6]) for j,h in enumerate(HEROES)]
-    out=b''.join(out);open(path,'wb').write(out);print('gear.bin',len(out)//1024,'kB',round(time.time()-t),'s')
+        for n in sorted(pick,key=lambda n:n!='portrett'): # det raske først, så en feil synes med en gang
+            if n=='portrett':R=p.map(job_big,[(h,i) for h in HEROES for i in range(6)],chunksize=1);out[n]=b''.join(pack('portrait_'+h,R[j*6:j*6+6]) for j,h in enumerate(HEROES))
+            else:out[n]=pack(n,p.map(job,[(n,an,d,i) for an,(c,k) in ANIM[n].items() for d in range(k) for i in range(c)],chunksize=4))
+            print(n,len(out[n])//1024,'kB',round(time.time()-t),'s',flush=True)
+    b=b''.join(out[n] for n in names);open(path,'wb').write(b);print('gear.bin',len(b)//1024,'kB')
