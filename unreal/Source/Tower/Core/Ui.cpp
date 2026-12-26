@@ -358,12 +358,13 @@ void Game::hud()
 	U.rect(M, y + 25, w, 4, hexColor("#33262e"));
 	U.rect(M, y + 25, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
 	abilities();
-	int sy = M;
+	int sy = M, taken_ = 0; // hvor langt inn teksten øverst til venstre går
 	if (run.endless)
 	{
 		const std::string at_ = "Floor " + std::to_string(run.i + 1);
 		U.text(M, M - 2, at_, Bright, 2, true, true);
-		if (run.best) U.text(M + U.textWidth(at_, 2) + 12, M + 8, "Best " + std::to_string(run.best), run.i + 1 > run.best ? Gold : Dim, 1, true);
+		taken_ = M + U.textWidth(at_, 2) + 12;
+		if (run.best) { const std::string best = "Best " + std::to_string(run.best); U.text(taken_, M + 8, best, run.i + 1 > run.best ? Gold : Dim, 1, true); taken_ += U.textWidth(best) + 12; }
 		sy += small ? 28 : 36;
 	}
 	echoStrip(M, sy);
@@ -385,7 +386,7 @@ void Game::hud()
 	if (F.theme().boss)
 	{
 		const Actor* b = boss();
-		const int bw = std::min(360, W - 2 * (mw + 2 * M)), x = (W - bw) / 2, yy = M + 18;
+		const int bw = std::min(360, W - 2 * std::max(mw + 2 * M, taken_)), x = (W - bw) / 2, yy = M + 18;
 		const std::string name = foeDef(F.spec.boss).name;
 		U.text((W - U.textWidth(name)) / 2, M, name, Bright, 1, true);
 		U.rect(x - 2, yy - 2, bw + 4, 10, Line);
