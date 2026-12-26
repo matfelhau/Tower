@@ -127,7 +127,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 	R.build(F);
 	pots = F.pots;
 	for (const int n : F.lights) { const Cell& c = F.cells[static_cast<size_t>(n)]; candles.push_back({static_cast<double>(c.i), static_cast<double>(c.j), c.h, 0, false}); }
-	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; lastRoom = -9; roomT.fill(-99); close = hover = -1;
+	swing.assign(F.doors.size(), 0); chains.assign(F.doors.size(), 1); way.clear(); leaving = -1; leaveT = 0; fade = 1; unlockT = 0; training = false; lastRoom = -9; roomT.fill(-99); close = hover = -1;
 	for (Player& h : party) h.drawn = spec.hub ? 0 : 1;
 	if (spec.hub)
 	{
