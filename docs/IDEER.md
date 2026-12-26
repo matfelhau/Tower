@@ -3,10 +3,10 @@
 Oversikt per 26. desember 2026. [Idépanelet](https://claude.ai/artifact/6gVwhscM57cTn3PsGYKpxa) gjelder hvis noe er ulikt. Planteamet oppdaterer listen.
 
 ## Godkjent
-Echoes, Echoes som stables, The Endless Stair, The Bargain, Two exits, The Vault, The Forge, The Party, Team Strikes, The Twin Widows, The Frozen War, Fusions, The Endless Cells, The Endless Ball, The Singing Mine, The Bone Foundry, Living Light, Korte oppdrag, Åtte legendaries, The Named Dead, The Horde, The Grave Robber, Boss Entrances, Soul Gems, Two Builds, Get Up!, Weapon Types, The Necromancer, The Templar, Killing Spree, The Butcher, Beyond the Tree, Behind the Wall, The Storm Outside. Detaljene står i [PLAN.md](../PLAN.md).
+Echoes, Echoes som stables, The Endless Stair, The Bargain, Two exits, The Vault, The Forge, The Party, Team Strikes, The Twin Widows, The Frozen War, Fusions, The Endless Cells, The Endless Ball, The Singing Mine, The Bone Foundry, Living Light, Korte oppdrag, Åtte legendaries, The Named Dead, The Horde, The Grave Robber, Boss Entrances, Soul Gems, Two Builds, Get Up!, Weapon Types, The Necromancer, The Templar, Killing Spree, The Butcher, Beyond the Tree, Behind the Wall, The Storm Outside, The King Below, Faces by the Fire, Last Memories, The Hollow King, The Bone Wyrm, The Drowned Queen, The Choirmaster, The Relay (fra Codex). Detaljene står i [PLAN.md](../PLAN.md).
 
 ## Venter på svar
-The King Below (historien), Faces by the Fire, Last Memories, The Hollow King (siste sjef), The Bone Wyrm, The Drowned Queen, The Choirmaster og The Relay (fra Codex).
+Ingen akkurat nå.
 
 ## Avvist
 Mathias har ikke skrevet hvorfor.
@@ -22,4 +22,4 @@ Mathias har ikke skrevet hvorfor.
 - **Party:** Soul Light (en falt venn blir et lys), The Fallen Fight On (en falt venn slåss som gjenferd), No One Left Behind (en falt venn må reddes), Bonds (helter knytter bånd).
 
 ## Mangler mest
-Historien, en siste sjef, og flere sjefer til dørene. Forslag til alle tre venter på svar.
+En sjef til The Shattered Gallery og en til The Bone Foundry. Ellers er planen fram til lansering fylt med godkjent innhold.
