@@ -216,6 +216,8 @@ bool furnish(Floor& F, Rng& r, const Room& m, std::vector<char>& taken)
 		if (item.empty() || !open(n)) return;
 		if (item == "s") item += std::to_string(r.range(0, 2));
 		if (item == "d") item += std::to_string(r.range(0, 3));
+		// En flokk trenger plass, så der står det ingenting stort på gulvet
+		if (m.id == F.horde && item[0] != 'd' && item != "stearin" && item != "halm" && item != "botte" && !wall(i, j - 1) && !wall(i - 1, j)) return;
 		const int pot = item == "krukke" ? 0 : item == "kasse" ? 1 : item == "tonne" ? 2 : item == "kiste" ? 3 : -1;
 		if (pot == 3)
 		{
@@ -484,15 +486,31 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		m.low = spec.has(Rule::Tidevann) && m.id > 0 && r.next() < .7;
 		eachCell(m, [&](int i, int j, char c, int, int) { if (c != ' ') put(i, j, m.low ? -.34 : 0, false, m.id); });
 	}
+	// The Horde tar det største kamprommet. Er ingen store nok, har etasjen det ikke
+	if (spec.horde && !cages && !T.boss)
+	{
+		std::map<int, int> size; int most = 95;
+		for (const Cell& c : F.cells) if (c.used && c.room >= 0) size[c.room]++;
+		for (const Room& m : F.rooms) if (m.job == JobFight && size[m.id] > most) { most = size[m.id]; F.horde = m.id; }
+	}
 	for (const auto& e : L.e)
 	{
 		const Room &a = F.rooms[static_cast<size_t>(e.first)], &b = F.rooms[static_cast<size_t>(e.second)];
 		const int dx = sign(b.cx - a.cx), dz = sign(b.cz - a.cz);
-		const std::vector<int> w = cages ? std::vector<int>{-1, 0, 1} : r.pick(std::vector<std::vector<int>>{{0, 1}, {-1, 0, 1}});
+		std::vector<int> w = cages ? std::vector<int>{-1, 0, 1} : r.pick(std::vector<std::vector<int>>{{0, 1}, {-1, 0, 1}});
+		const bool from = a.id == F.horde, to = b.id == F.horde;
+		if (from || to) w = {-1, 0, 1};
 		// Fra den ytterste ruten i det ene rommet til den ytterste i det andre, så gangen passer til alle størrelser
 		auto edge = [&](const Room& m, int way) { int s = Pitch / 2; for (; s > 0; s--) { const Cell* c = F.cell(at(m.cx + dx * s * way, m.cz + dz * s * way)); if (c && c->room == m.id) break; } return s; };
 		for (int s = edge(a, 1) + 1; s < Pitch - edge(b, -1); s++)
 			for (const int o : w) put(a.cx + dx * s + dz * o, a.cz + dz * s + dx * o, 0, false, -1);
+		if (from || to)
+		{
+			const int s = from ? edge(a, 1) + 1 : Pitch - edge(b, -1) - 1;
+			Bars g; g.kind = Bars::Port; g.fx = dx != 0; g.x = a.cx + dx * s; g.z = a.cz + dz * s;
+			for (const int o : w) g.tiles.push_back(at(rnd(g.x) + dz * o, rnd(g.z) + dx * o));
+			F.gates.push_back(g);
+		}
 	}
 	std::vector<char> used(F.cells.size(), 0);
 	if (cages) buildCages(F, r, used);
@@ -560,6 +578,20 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		for (int o = -1; o <= 1; o++) { const int n = best.fx ? at(best.i + 1, best.j + o) : at(best.i + o, best.j + 1); F.cells[static_cast<size_t>(n)].keep = true; used[static_cast<size_t>(n)] = 1; }
 	}
 	if (cages) { if (!raisePorts(F, r, sr, er, used)) return false; fillCages(F, r); }
+	if (F.horde >= 0)
+	{
+		// Kisten får plass inntil veggen, nær midten av rommet
+		const Room& m = F.rooms[static_cast<size_t>(F.horde)]; double best = 1e9; int spot = -1; bool side = false;
+		for (const int n : roomCells(m.id)) for (const bool fx : {false, true})
+		{
+			const Cell& c = F.cells[static_cast<size_t>(n)]; const int a = fx ? c.i - 1 : c.i, e = fx ? c.j : c.j - 1;
+			if (std::none_of(F.walls.begin(), F.walls.end(), [&](const Wall& w) { return w.i == a && w.j == e && (fx ? w.fx : w.fz); })) continue;
+			if (const double d = hyp(c.i - m.cx, c.j - m.cz) + fx * .1; d < best) { best = d; spot = n; side = fx; }
+		}
+		if (spot < 0) return false;
+		used[static_cast<size_t>(spot)] = 1; F.cells[static_cast<size_t>(spot)].keep = true;
+		F.prize = {spot / GridN - (side ? .2 : 0), spot % GridN - (side ? 0 : .2), side ? 4 : 3};
+	}
 	for (const Room& m : F.rooms) F.blocked += !furnish(F, r, m, used);
 	if (T.boss) F.foes.push_back({spec.boss, mid(0, -1, -1)});
 	else
@@ -571,8 +603,9 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 			for (size_t k = 0; k < 3 && k < l.size(); k++) { const int c = take(l[k]); F.cells[static_cast<size_t>(c)].keep = true; F.lights.push_back(c); }
 		}
 		std::vector<int> fights;
-		for (const int q : inner()) if (F.rooms[static_cast<size_t>(q)].job == JobFight) fights.push_back(q);
-		if (spec.goal == Goal::Nokkel) F.foes.push_back({Foe::Vokter, take(r.pick(fights.empty() ? inner() : fights))});
+		for (const int q : inner()) if (F.rooms[static_cast<size_t>(q)].job == JobFight && q != F.horde) fights.push_back(q);
+		if (fights.empty()) for (const int q : inner()) if (q != F.horde) fights.push_back(q);
+		if (spec.goal == Goal::Nokkel) F.foes.push_back({Foe::Vokter, take(r.pick(fights.empty() ? std::vector<int>{er} : fights))});
 		std::map<int, int> crowd;
 		for (const int id : others)
 		{
@@ -583,6 +616,7 @@ bool tryFloor(const FloorSpec& spec, Rng r, Floor& F)
 		int spare = 0;
 		for (const Room& m : F.rooms) if (const int most = m.job == JobRest ? 0 : m.job == JobTreasure ? 3 : 99; crowd[m.id] > most) { spare += crowd[m.id] - most; crowd[m.id] = most; }
 		for (const int q : fights) if (spare-- > 0) crowd[q]++;
+		if (F.horde >= 0) crowd[F.horde] = 0;
 		for (const int id : others)
 		{
 			std::vector<int> spots;
@@ -775,6 +809,10 @@ std::vector<FloorSpec> planDoor(const DoorDef& d, u32 seed)
 		plan.push_back(s);
 	}
 	for (FloorSpec& s : plan) { s.grade = d.grade; s.boss = d.boss; }
+	// The Horde kommer i to av tre runder. Egen trekning, så resten av runden er den samme
+	Rng h(seed * 97u + 13u); std::vector<size_t> fit;
+	for (size_t i = 1; i < plan.size(); i++) if (d.grade && plan[i].theme != Theme::Celler && plan[i].goal != Goal::Boss) fit.push_back(i);
+	if (h.next() < 2 / 3. && !fit.empty()) plan[h.pick(fit)].horde = true;
 	return plan;
 }
 }

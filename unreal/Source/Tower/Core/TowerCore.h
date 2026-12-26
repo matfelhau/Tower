@@ -139,7 +139,7 @@ struct Cell
 	bool isFree() const { return used && !solid; }
 };
 /** Noe som kan knuses: 0 krukke, 1 kasse, 2 tønne, 3 og 4 kiste inntil veggen langs x og z. */
-struct Pot { double x, z; int kind; bool gone = false; };
+struct Pot { double x, z; int kind; bool gone = false; /** Sjeler i en kiste. */ int loot = 1; /** Skinn på gulvet rundt, 0 er ingen. */ u32 glow = 0; };
 /** Hva et rom er til i etasjen. Et rom i Rooms.cpp kan passe til flere. */
 enum Job { JobStart = 1, JobFight = 2, JobTreasure = 4, JobRest = 8, JobGoal = 16 };
 /** Hvordan et rom kan snus: bare speiles mot høyre og venstre, alle veier, eller bytte om de to bakveggene så det som står inntil dem, fortsatt gjør det. */
@@ -155,7 +155,7 @@ struct Wall { int i = 0, j = 0; bool fx = false, fz = false; double h = 0; int d
 struct FoeSpawn { Foe type; int cell; };
 struct Decor { int cell; double v, a, x, z; };
 struct FloorSpec { Theme theme = Theme::Krypt; std::vector<Rule> rules; Goal goal = Goal::Sjeler; int layout = -1; u32 seed = 1; int depth = 0, loop = 0;
-	int grade = 1, rooms = 0; double crowd = 1; Foe boss = Foe::Klokkeren; const char* title = nullptr; bool hub = false; /** Forbannelsen Dead Candles: ingen fakler på veggene. */ bool unlit = false;
+	int grade = 1, rooms = 0; double crowd = 1; Foe boss = Foe::Klokkeren; const char* title = nullptr; bool hub = false; /** Forbannelsen Dead Candles: ingen fakler på veggene. */ bool unlit = false; /** Ett av rommene låser seg (Horde.cpp). */ bool horde = false;
 	bool has(Rule r) const;
 };
 /** Fast pynt. x og z flytter den fra midten av ruten. */
@@ -172,6 +172,7 @@ struct Floor
 {
 	FloorSpec spec; Layout layout = Layout::Slange; std::vector<Cell> cells; std::vector<Room> rooms; int start = 0, gate = 0, need = 1, blocked = 0;
 	std::vector<FoeSpawn> foes; std::vector<int> lights; std::vector<Wall> walls; std::vector<Decor> decor; std::vector<Pot> pots; std::vector<Doorway> doors; std::vector<int> posts; int stone = -1, altar = -1; std::vector<Fixture> fixtures; std::vector<Bars> bars; std::vector<Cage> cages;
+	/** Rommet til The Horde eller -1, portene inn til det, og plassen til kisten. */ int horde = -1; std::vector<Bars> gates; Pot prize{0, 0, 3};
 	const char* name() const { return spec.title ? spec.title : theme().name; }
 	const ThemeDef& theme() const { return themeDef(spec.theme); }
 	Cell* cell(int n) { return n < 0 || !cells[static_cast<size_t>(n)].used ? nullptr : &cells[static_cast<size_t>(n)]; }
@@ -490,6 +491,7 @@ enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
 	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; /** Hvor mange ganger til ilden biter. */ int embers = 0; /** Har brent siden helten sist traff den. Da kan ikke ilden hoppe hit igjen, ellers ville to fiender tent hverandre for alltid. */ bool charred = false; /** Trikset den har lært i The Endless Stair, og hvor mange slag beinskjoldet tåler. */ Trick trick = Trick::None; int ward = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false; /** Hvor lenge en falsk fange fortsatt forvandler seg. */ double show = 0;
+	/** En av flokken i The Horde. */ bool horde = false;
 	bool alive() const { return st != St::Dead; }
 };
 struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; /** Sendt av en Echo og ikke av helten selv. */ bool echo = false; }; // kind 0 bein, 1 kule, 2 pil
@@ -504,6 +506,8 @@ struct Speech { std::string text; double x, y, z, t; bool bad; };
 /** t er tiden siden spaken ble dratt, og freed er sant når den i cellen er sluppet ut. */
 /** En fiende som slippes ut, står stille så lenge, i sekunder. Den falske fangen viser seg i den første delen av tiden. */
 constexpr double FoeWait = 1.3, ShowTime = .8;
+/** The Horde. wave er 0 før man går inn, coming er hvor mange som skal reise seg ennå (-1 er ikke talt opp), still er tiden siden noen døde, og gate tiden siden portene rørte seg. */
+struct Horde { static constexpr int Waves = 3, Done = 4; int wave = 0, coming = -1, slain = 0; double wait = 0, time = 0, still = 0, gate = 9; bool shut = false; };
 struct Latch { bool pulled = false, open = false, freed = false; double t = 0; };
 /** Det Echoes legger igjen på gulvet: en eksplosjon eller klokke som brer seg, og bakke som brenner. */
 struct Blast { double x, z, r, wait; int dmg; double t = 0; };
@@ -540,6 +544,7 @@ public:
 	Run run; std::deque<Actor> foes;
 	bool quit = false, saveDirty = false; /** Settes av laget rundt: om spillet dekker skjermen. flipFull ber om et bytte. */ bool full = false, flipFull = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
 	/** Dørene og portene i F.bars. */ std::vector<Latch> latches; /** Robotspilleren drar bare i spakene til portene, med mindre denne er sann. */ bool botOpens = false;
+	Horde horde;
 	/** Et skudd kan sende nye mens listen gås gjennom, så plassene må stå fast. */ std::deque<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
@@ -660,6 +665,8 @@ private:
 	void drawBars();
 	void drawInmates();
 	void murmurs();
+	// The Horde (Horde.cpp)
+	void hordes(double dt); void bolt(bool shut); void thinned(const Actor& f); bool queued(const Actor& f) const; void drawHorde(); void drawGlow(); void hordeSign();
 	/** Sjefens entré (Entrance.cpp). arriveT er tiden i entréen: under 0 venter den, og ved slutten er den over. */
 	double arriveT = 2, arriveFrom = 0, arriveWait = 0, slowT = 0;
 	bool arriving() const { return arriveT >= 0 && arriveT < 2; }
