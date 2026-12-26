@@ -1,0 +1,32 @@
+# Slik jobber teamene
+
+Planteamet eier denne filen og PLAN.md. Oppgavene ligger som [saker](https://github.com/matfelhau/Tower/issues), samlet per utgave.
+
+## Hvem eier hvilke filer
+
+Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om den.
+
+| Område | Filer | Eier |
+|---|---|---|
+| Spill, kart, UI-kode, Unreal | `unreal/Source/` unntatt lyddelene under | Utviklerteam |
+| Figurer og miljø | `tools/pixel/`, `assets/*.js` | Utviklerteam |
+| Lyd og musikk | `tools/sound/`, `assets/sounds.npz`, `Core/Audio.cpp`, og `class Audio`, `enum Sfx` og `SfxNames` i `Core/TowerCore.h` | Lydteam |
+| Felles tester | `tests/`, `.github/` | Testteam. Utviklerteam og lydteam legger til tester for sine egne saker. |
+| Plan og arbeidsmåte | `PLAN.md`, `docs/ARBEIDSMATE.md` | Planteam |
+| Pakket innhold | `unreal/Content/Tower/tower.bin` | Planteam. Pakkes på nytt ved sammenslåing, så ikke ta den med i en gren. |
+
+## Fra sak til ferdig
+
+1. Ta en sak som er merket med teamet ditt. Lag en egen gren fra `unreal`.
+2. Skriv testen først og se at den feiler. Gjelder saken utseende eller følelse, legg ved bilde før og etter i stedet.
+3. Åpne en pull request mot `unreal`, med «Closes #nummer» og en linje om hva som ikke er prøvd.
+4. Et annet team enn det som skrev koden, ser over. Testteamet gjør det vanligvis.
+5. Planteamet slår sammen når testene er grønne, og pakker `tower.bin` på nytt.
+
+`unreal` er arbeidsgrenen. Den slås sammen med `main` når Mathias har godkjent en utgave.
+
+## Utgaver
+
+- Hver utgave har et versjonsnummer som synes i spillet, og en kort liste over hva som er nytt.
+- Forrige utgave beholdes. Lagret fremgang skal alltid virke i neste.
+- Vent med tunge bygg og tester når Mathias bruker PC-en. Lukk bare programmer du selv har startet.

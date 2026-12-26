@@ -6,6 +6,7 @@ Oppdatert 26. desember 2026. Hver versjon under er noe Mathias kan spille. Vi g�
 - **[Forslag]**: ikke avgjort. Bygges ikke som noe fast før Mathias har valgt.
 
 Rekkefølgen og inndelingen i versjoner er i seg selv et forslag.
+Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sakene](https://github.com/matfelhau/Tower/issues).
 
 ## Kort oversikt
 
