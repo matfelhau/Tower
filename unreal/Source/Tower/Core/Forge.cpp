@@ -67,7 +67,7 @@ void Game::forgePress(int id)
 	}
 	else if (id >= ForgeSold && id < ForgeSold + SoldRows)
 	{
-		const size_t k = static_cast<size_t>(id - ForgeSold); if (k >= G.sold.size()) return;
+		const size_t k = static_cast<size_t>(soldPage * soldRows + id - ForgeSold); if (k >= G.sold.size()) return;
 		const size_t i = G.sold.size() - 1 - k; const int n = G.sold[i].price();
 		if (save.gold < n || !G.rebuy(i)) { no(); return; }
 		pay(save.gold, n); int& all = save.stats.count["gold"]; all = std::max(0, all - n); audio.play(Sfx::Take); saveDirty = true;
@@ -79,7 +79,8 @@ void Game::forgePress(int id)
 		refit(was); audio.play(id == ForgeKeep ? Sfx::Click : Sfx::Enchant); saveDirty = true; pick = 0; forgeLine = 0;
 	}
 	else if (id == ForgeBack || id == ForgeOn) { forgePage += id == ForgeOn ? 1 : -1; forgePage = std::max(0, forgePage); audio.play(Sfx::Click); }
-	else if (id == ForgeSwap) { buying = !buying; pick = buying ? ForgeSold : ForgeCell; audio.play(Sfx::Click); }
+	else if (id == ForgeNewer || id == ForgeOlder) { soldPage = std::max(0, soldPage + (id == ForgeOlder ? 1 : -1)); audio.play(Sfx::Click); }
+	else if (id == ForgeSwap) { buying = !buying; soldPage = 0; pick = buying ? ForgeSold : ForgeCell; audio.play(Sfx::Click); }
 	else if (id == ForgeAll)
 	{
 		// Alt vanlig, på alle sidene. Er alt merket, tas merkene bort
@@ -309,8 +310,15 @@ void Game::selling()
 		}
 		else if (buying)
 		{
-			U.text(x, y + (s ? 3 : -2), "Buy back", Bright, s ? 1 : 2, true, !s); y += s ? 22 : 30; const int rows = std::min(SoldRows, (foot - 12 - y) / step);
-			for (int i = 0; i < std::min(rows, static_cast<int>(G.sold.size())); i++) { const Item& it = G.sold[G.sold.size() - 1 - static_cast<size_t>(i)]; const bool hot = hit(ForgeSold + i, x - 4, y, w + 8, step - 2, it.name()); if (hot) U.rect(x - 4, y, w + 8, step - 2, hexColor("#2a1d26")); row(it, y, hot); y += step; }
+			U.text(x, y + (s ? 3 : -2), "Buy back", Bright, s ? 1 : 2, true, !s); y += s ? 22 : 30;
+			const int all = static_cast<int>(G.sold.size()), room = foot - 12 - y; const bool turn_ = all > std::min(SoldRows, room / step);
+			soldRows = std::min(SoldRows, (room - (turn_ ? 14 : 0)) / step); const int pages_ = (all + soldRows - 1) / soldRows; soldPage = clampi(soldPage, 0, pages_ - 1);
+			if (turn_)
+			{
+				for (const bool next_ : {false, true}) { const int bx = next_ ? x + w - 74 : x; const bool may = next_ ? soldPage < pages_ - 1 : soldPage > 0, hot = may && hit(next_ ? ForgeOlder : ForgeNewer, bx, foot - 24, 74, 18, next_ ? "Older" : "Newer"); middle(bx + 37, foot - 20, next_ ? "Older" : "Newer", !may ? Rule_ : hot ? Bright : Gold); }
+				middle(x + w / 2, foot - 20, pageOf(soldPage, pages_), Dim);
+			}
+			for (int i = 0; i < std::min(soldRows, all - soldPage * soldRows); i++) { const Item& it = G.sold[G.sold.size() - 1 - static_cast<size_t>(soldPage * soldRows + i)]; const bool hot = hit(ForgeSold + i, x - 4, y, w + 8, step - 2, it.name()); if (hot) U.rect(x - 4, y, w + 8, step - 2, hexColor("#2a1d26")); row(it, y, hot); y += step; }
 			bigButton(ForgeSwap, x, foot, w, "Done", true);
 			return;
 		}

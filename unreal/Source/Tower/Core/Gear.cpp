@@ -244,6 +244,7 @@ int Gear::sell(int id)
 	const Item* it = find(id); Cls c; GearSpot s;
 	if (!it || it->loose || it->rarity == Rarity::Legendary || turn.id == id || spared(id) || wearer(id, c, s)) return 0;
 	const int n = it->price();
+	if (sold.size() >= MostSold) sold.erase(sold.begin());
 	sold.push_back(*it); items.erase(items.begin() + (it - items.data()));
 	return n;
 }
@@ -361,7 +362,7 @@ bool Gear::read(const std::string& k, int n, const std::string& rest)
 		else it.extra += " " + w;
 	}
 	auto same = [&](const Item& o) { return o.base == it.base && o.rarity == it.rarity && o.powers == it.powers && o.level == it.level && o.turned == it.turned && o.extra == it.extra; };
-	if (k == "sold") { if (sold.size() < 500 && std::none_of(sold.begin(), sold.end(), [&](const Item& o) { return o.id == n && same(o); })) sold.push_back(it); return true; }
+	if (k == "sold") { if (sold.size() < MostSold && std::none_of(sold.begin(), sold.end(), [&](const Item& o) { return o.id == n && same(o); })) sold.push_back(it); return true; }
 	const Item* had = find(n);
 	if (had && same(*had)) return true; // samme linje to ganger er samme gjenstand
 	if (had || n >= TopId) { if (std::none_of(spare.begin(), spare.end(), [&](const Item& o) { return o.id == n && same(o); })) spare.push_back(it); }

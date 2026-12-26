@@ -158,7 +158,7 @@ struct Item
 struct Gear
 {
 	using Worn = std::array<std::array<int, SpotCount>, HeroCount>;
-	std::vector<Item> items; int next = 1; /** Id-en til det hver helt har på, 0 er tomt. */ Worn worn{}; /** Det oppsettet som ikke er i bruk, har på. Tingene kan også være på i det andre. */ Worn kept{};
+	std::vector<Item> items; int next = 1; /** Id-en til det hver helt har på, 0 er tomt. */ Worn worn{}; /** Så mange solgte ting huskes. Går man over, forsvinner de eldste. */ static constexpr int MostSold = 5000; /** Det oppsettet som ikke er i bruk, har på. Tingene kan også være på i det andre. */ Worn kept{};
 	/** Bytter det helten har på med det andre oppsettet. Det en annen helt har tatt på, blir hos den. */ void change(Cls c); /** Tingen er med i et oppsett som ikke er i bruk. */ bool spared(int id) const;
 	const Item* find(int id) const;
 	int on(Cls c, GearSpot s) const { return worn[static_cast<size_t>(c)][static_cast<size_t>(s)]; }
@@ -944,7 +944,7 @@ private:
 	void wornMark(int x, int y, Cls c); void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge, bool grey = true); void totals(int x, int y, int w, int step);
 	/** Gjenstanden som er valgt, plassen den byttes inn på, og siden i sekken. */ int gearId = 0, bagPage = 0; GearSpot into = GearSpot::Weapon;
 	// The Forge (Forge.cpp)
-	/** Fanen, tingen som er valgt, egenskapen som skal byttes, siden i listen og det som er merket for salg. */ int forgeTab = 0, forgeId = 0, forgeLine = 0, forgePage = 0; std::set<int> basket; /** Listen over det som kan kjøpes tilbake, vises. */ bool buying = false;
+	/** Fanen, tingen som er valgt, egenskapen som skal byttes, siden i listen og det som er merket for salg. */ int forgeTab = 0, forgeId = 0, forgeLine = 0, forgePage = 0; /** Siden i listen over det som kan kjøpes tilbake, og hvor mange som får plass på den. */ int soldPage = 0, soldRows = 1; std::set<int> basket; /** Listen over det som kan kjøpes tilbake, vises. */ bool buying = false;
 	void openForge(int tab); void forge(); void forgeHead(int x, int y, int w, int h); void forgePress(int id); void forgePick(int id); std::vector<int> pieces() const; void ingot(int x, int y, bool on = true);
 	void selling(); void raising(); void turning(); void turnCards(); void shelf(int w); int titled(const Item& it, int x, int y, int w); /** Heltens liv etter at gear har endret seg. was er det gear og talenter ga før. */ void refit(int was);
 	// Two Builds (Builds.cpp)

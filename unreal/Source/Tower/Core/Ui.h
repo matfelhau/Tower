@@ -16,7 +16,7 @@ enum Id
 {
 	/** Gear er under null, så tallene over er fri til resten. The Forge ligger lengst ned. */
 	BuildSwap = -230, BuildCopy, BuildEmpty, BuildName, BuildName2, BuildDeeds, BuildLast = BuildDeeds,
-	ForgeCell = -200, ForgeSold = -170, ForgeLine = -150, ForgeOffer = -140, ForgeDo = -130, ForgeAll, ForgeBack, ForgeOn, ForgeKeep, ForgeSwap, ForgeLast = ForgeSwap,
+	ForgeCell = -200, ForgeSold = -170, ForgeLine = -150, ForgeOffer = -140, ForgeDo = -130, ForgeAll, ForgeBack, ForgeOn, ForgeKeep, ForgeSwap, ForgeNewer, ForgeOlder, ForgeLast = ForgeOlder,
 	FirstBag = -60, FirstSpot = -30, PutOn = -10, BagBack, BagOn, HeroBefore, HeroAfter,
 	Start = 1, OpenRecords, OpenNews, OpenSettings, Quit, Prev, Next, Back, Resume, ToMenu, Again, EnterDoor, Stay, TakeAll, Strike, Walk,
 	VolAll = 20, VolMusic, VolFx, VolAmb, ShakeBy, FullScreen, LargeText, Flashes, FadeBar, Numbers, Reset, SpreeCount,
