@@ -37,7 +37,7 @@ Mathias bruker Codex (ChatGPT) som ekstra tester og til å foreslå ideer. Regle
 2. Skriv testen først og se at den feiler. Gjelder saken utseende eller følelse, legg ved bilde før og etter i stedet.
 3. Åpne en pull request mot `unreal`, med «Closes #nummer» og en linje om hva som ikke er prøvd.
 4. Et annet team enn det som skrev koden, ser over. Testteamet gjør det vanligvis. Utviklerteamet ser over testteamets pull requests.
-5. Planteamet slår sammen når testene er grønne og noen andre har sett over.
+5. Planteamet slår sammen når testene er grønne og noen andre har sett over. GitHub lukker ikke saker selv når noe går inn i `unreal`, så planteamet lukker dem.
 
 `unreal` er arbeidsgrenen. Den slås sammen med `main` når Mathias har godkjent en utgave.
 

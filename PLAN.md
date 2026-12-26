@@ -82,6 +82,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] The Bargain: hver tredje etasje kan du ta en forbannelse og få to Echoes for den.
 - [Bestemt] Den nye UI-en er godkjent, med 64 talenter der 8 gir evner.
 - [Bestemt] Hver helt får sitt eget talenttre, fordi heltene senere skal gå sammen i et party. Sjelene er felles.
+- [Bestemt] Nærkamp skal kunne balanseres med talenter og gear, ikke bare med tall på fiendene. Warrior får for eksempel lifesteal: treff gir litt liv tilbake.
 - Utkastet til treet er laget for ett felles tre og må gjøres om til ett per helt. Fremgangen fra tidligere utgaver skal overføres uten tap.
 - Den nye UI-en er ikke tegnet for 1280 x 720 ennå. Designteamet gjør det før den bygges ferdig.
 - [Forslag] Den evige modusen bruker etasjene som finnes. Nye biomer kommer inn etter hvert. Den må tåle svært mange fiender og effekter uten å hakke.
@@ -103,6 +104,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] The Forge: selg for gull, oppgrader med gull og materialer, og enchant med sjeler. Da byttes én egenskap ut, og du velger mellom tre nye.
 - [Bestemt] To utganger: dørene viser hva som venter, en trygg vei med sjeler eller en farlig med gear.
 - [Forslag] Først lager, bytte og salg. Så oppgradering og enchanting når det er nok gear å velge mellom.
+- [Bestemt] Gear kan også gi lifesteal og andre egenskaper som gjør nærkamp tryggere. [Forslag] Samlet lifesteal fra talenter og gear får en øvre grense, så ingen blir udødelig.
 - [Forslag] Få gjenstander som endrer hvordan du spiller, heller enn mange med litt høyere tall.
 - [Bestemt] Når du dør, mister du bare det du fant i den runden. Alt i basen er trygt.
 
