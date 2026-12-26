@@ -9,28 +9,28 @@ Mathias sa samlet ja til forslagene i prosjektchatten 26. desember 2026, og det 
 Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sakene](https://github.com/matfelhau/Tower/issues).
 
 ## Versjonsnumre
-[Bestemt] Små utgaver øker med 0.01 og store med 0.10. v4 heter nå 0.04. Spillet viser hvilken versjon det er, og en enkel liste over hva som er nytt.
+[Bestemt] Versjoner skrives med tre tall. Små utgaver øker det siste (0.0.5, 0.0.6), store øker det midterste (0.1.0, 0.2.0). v4 heter nå 0.0.4. Spillet viser hvilken versjon det er, og en enkel liste over hva som er nytt.
 
-[Forslag] Hvilket nummer hver store utgave får. 1.0 er lanseringen.
+[Forslag] Hvilket nummer hver store utgave får. 1.0.0 er lanseringen.
 
 ## Kort oversikt
 
 | Versjon | Det nye du kan prøve | Må være klart først |
 |---|---|---|
-| 0.04 (ferdig, het v4) | The Hearth, tre dører, 20 ferdigheter for sjeler | |
-| **0.05** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
-| **0.06** Grunnmur | Tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.05 |
-| **0.07** Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.05. Kan lages samtidig med 0.06 |
-| **0.10** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | 0.06 |
-| **0.20** Gear | Inventory, karakterpanel, felles lager og smie | 0.10 |
-| **0.30** Quests | Tracker, journal, legendary gear | 0.20 |
-| **0.40** Nye steder | Ny dør, første nye biom, ny sjef | 0.10. Bør komme etter 0.30 |
-| **0.50** Party | Helter spillet styrer, med gear fra basen | 0.06 og 0.20 |
-| **0.60 til 0.80** Hele spillet | Flere dører og biomer, slutt, historie, balanse | 0.30, 0.40 og 0.50 |
-| **0.90** Demo | En avgrenset utgave for fremmede spillere | Navn, Steam-side, ytelse |
-| **1.0** Lansering | Hollow Spire på Steam | Det demoen lærte oss |
+| 0.0.4 (ferdig, het v4) | The Hearth, tre dører, 20 ferdigheter for sjeler | |
+| **0.0.5** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
+| **0.0.6** Grunnmur | Tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.0.5 |
+| **0.0.7** Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.0.5. Kan lages samtidig med 0.0.6 |
+| **0.1.0** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | 0.0.6 |
+| **0.2.0** Gear | Inventory, karakterpanel, felles lager og smie | 0.1.0 |
+| **0.3.0** Quests | Tracker, journal, legendary gear | 0.2.0 |
+| **0.4.0** Nye steder | The Frozen War: ny dør og nytt biom, med The Twin Widows | 0.0.7 og 0.1.0. Bør komme etter 0.3.0 |
+| **0.5.0** Party | Helter spillet styrer, med gear fra basen | 0.0.6 og 0.2.0 |
+| **0.6.0 til 0.8.0** Hele spillet | Fusions, flere dører og biomer, slutt, historie, balanse | 0.3.0, 0.4.0 og 0.5.0 |
+| **0.9.0** Demo | En avgrenset utgave for fremmede spillere | Navn, Steam-side, ytelse |
+| **1.0.0** Lansering | Hollow Spire på Steam | Det demoen lærte oss |
 
-## 0.05: Bedre å spille
+## 0.0.5: Bedre å spille
 - [Bestemt] Ny lyd og bakgrunnsmusikk, uten steglyd.
 - [Bestemt] Strekene som viser angrep fjernes. Fiendene viser det med kroppen.
 - [Bestemt] Hunter i menyen, bueanimasjon, Stone of Deeds inntil veggen, størrelser i øvingsrommet, portal og dør hver for seg, låst kamera ved alteret.
@@ -39,17 +39,17 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 
 **Ferdig når** Mathias kan spille i en halvtime uten å få vondt i hodet, og dødsfall føles rettferdige uten strekene.
 
-## 0.06: Grunnmur
+## 0.0.6: Grunnmur
 - [Bestemt] Kampen gjøres klar for flere helter samtidig, fordi Mathias vil ha et party.
 - Utviklerpanel for raske tester.
 - Tydeligere treff, og ingen hakk når et lys tennes.
-- Ellers skal spillet kjennes likt ut som 0.05.
+- Ellers skal spillet kjennes likt ut som 0.0.5.
 
 **Ferdig når** testene viser at en runde går som før, og en testkamp med to helter fungerer.
 
-## 0.07: Modulære etasjer
+## 0.0.7: Modulære etasjer
 - [Bestemt] Hver etasje genereres av moduler med varianter, som slås sammen så det ser bra ut og gir mening.
-- [Forslag] Grunnarbeidet kommer før 0.10 og prøves på de fire etasjetypene som finnes. The Endless Stair trenger variasjonen mest.
+- [Forslag] Grunnarbeidet kommer før 0.1.0 og prøves på de fire etasjetypene som finnes. The Endless Stair trenger variasjonen mest.
 - [Bestemt] Nye etasjetyper bygges først når Mathias har godkjent dem i idépanelet.
 
 **Hva dagens system har** (lest i koden 26. desember 2026): tema, fire planløsninger, åtte romformer, mål og en regel per etasje. Testene sjekker at alt kan nås.
@@ -68,7 +68,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 
 **Ferdig når** ti runder på samme etasjetype ser ulike ut, hvert rom ser ut som det hører hjemme der, og en ny etasjetype kan legges til som data.
 
-## 0.10: Din egen klasse
+## 0.1.0: Din egen klasse
 - [Bestemt] Talenter som gir aktive evner på egne taster.
 - [Bestemt] Et mye større talenttre som forgrener seg, betalt med sjeler. Det skal synes hva som er låst og hva det koster.
 - [Bestemt] Ny UI for statistikk, settings, kart og talenttre, etter skisser Mathias har godkjent. Microbar som kan utvides.
@@ -81,14 +81,14 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - [Bestemt] Modusen heter The Endless Stair. Hver femte etasje har en sjef som gir tre Echoes. Man mister ikke gear der.
 - [Bestemt] The Bargain: hver tredje etasje kan du ta en forbannelse og få to Echoes for den.
 - [Bestemt] Den nye UI-en er godkjent, med 64 talenter der 8 gir evner.
-- [Bestemt] Hver helt får sitt eget talenttre, fordi heltene senere skal gå sammen i et party. [Forslag] Sjelene er felles.
+- [Bestemt] Hver helt får sitt eget talenttre, fordi heltene senere skal gå sammen i et party. Sjelene er felles.
 - Utkastet til treet er laget for ett felles tre og må gjøres om til ett per helt. Fremgangen fra tidligere utgaver skal overføres uten tap.
 - Den nye UI-en er ikke tegnet for 1280 x 720 ennå. Designteamet gjør det før den bygges ferdig.
 - [Forslag] Den evige modusen bruker etasjene som finnes. Nye biomer kommer inn etter hvert. Den må tåle svært mange fiender og effekter uten å hakke.
 
 **Ferdig når** to runder med samme helt og ulike talenter spilles tydelig forskjellig, og du får lyst til å ta en runde til i den evige modusen.
 
-## 0.20: Gear
+## 0.2.0: Gear
 - [Bestemt] Inventory og gear i retning Diablo og Path of Exile, med et karakterpanel.
 - [Bestemt] Plasser til våpen, hode, hals (amulett), skuldre, kappe, bryst, belte, bein, føtter, håndledd, hansker, fire ringer, to trinkets og pet.
 - [Bestemt] Plassene åpnes i puljer, så hver ny plass merkes:
@@ -108,32 +108,34 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 
 **Ferdig når** du bytter utstyr fordi du vil spille annerledes, ikke bare fordi pilen er grønn.
 
-## 0.30: Quests og legendary gear
+## 0.3.0: Quests og legendary gear
 - [Bestemt] Quests, med tracker under kartet til høyre og en journal.
 - [Bestemt] Quests kan gi bra gear og legendary gear.
 - [Forslag] Maks tre quests i trackeren.
 - [Forslag] Quests gis av figurer i The Hearth, slik at de også forteller historien.
 - [Åpent] Hvilke quests og legendaries. Mathias avviste de første forslagene, og idéteamet lager nye.
-- [Forslag] Hver legendary endrer en evne. Derfor må evnene i 0.10 sitte først.
+- [Forslag] Hver legendary endrer en evne. Derfor må evnene i 0.1.0 sitte først.
 
 **Ferdig når** en quest får deg til å velge en annen dør eller vei enn du ellers ville gjort.
 
-## 0.40: Nye steder
-- [Bestemt] The Twin Widows: to sjefer samtidig. Når den ene dør, arver den andre angrepene hennes. [Forslag] De bor bak den nye døren.
-- [Åpent] Hvilken dør og hvilket biom. Mathias avviste de første forslagene.
+## 0.4.0: Nye steder
+- [Bestemt] The Twin Widows: to sjefer samtidig. Når den ene dør, arver den andre angrepene hennes. [Forslag] De er sjefene i The Frozen War.
+- [Bestemt] The Frozen War er den nye døren og det nye biomet: et slag frosset i tid. Det du går nær, våkner og fortsetter der det slapp, også pilene i luften. Lok en fiende foran en pil, så treffer den ham. Du velger selv hvor mye av slaget du vekker.
+- [Forslag] Rommene lages med de modulære etasjene fra 0.0.7, og «frosset» er en egenskap ved fiender og prosjektiler, ikke en egen utgave av hver.
+- Må prøves tidlig: hvor nær du må gå før noe våkner, og at det alltid synes hva som er i ferd med å våkne.
 - [Bestemt] Flere og vanskeligere dører, og biomer. Første nye dør får ett helt nytt biom, egne fiender og egen sjef.
 - [Bestemt, senere] Necromancer med ljå som fjerde klasse. [Forslag] Den kommer her.
 
 **Ferdig når** den nye døren føles som et nytt sted, ikke The Bell Tower i nye farger. Da vet vi også hvor mye arbeid ett biom er.
 
-## 0.50: Party
+## 0.5.0: Party
 - [Bestemt] En modus der du går inn som et party, og kan gi gear fra basen til alle.
 - [Bestemt] Først helter som spillet styrer. De har hvert sitt utstyr, nivå og talenttre.
 - [Bestemt] Du velger to helter som blir med, og bytter hvem du styrer med én tast. Flere helter gir flere fiender. Går du alene, får du flere sjeler.
 - [Bestemt] Team Strikes: hvert par helter har sitt eget felles angrep.
 - [Åpent] Hva som skjer når en venn faller. Forslaget Soul Light ble avvist.
 - [Bestemt] Deretter venner på samme skjerm, som kan bli med over nett gjennom Steam. Eget nettspill er ikke med i planen.
-- [Forslag] Partyet kommer som 0.50, etter gear og første nye sted.
+- [Forslag] Partyet kommer som 0.5.0, etter gear og første nye sted.
 
 **Hva dagens spill tåler** (lest i koden 26. desember 2026, ikke prøvd):
 - Spillet er laget for én helt. Kamera, fiender, døråpning og død spør alle etter den samme helten, flere hundre steder i kampkoden.
@@ -146,22 +148,24 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | Venner på samme skjerm | Flere helter, flere kontrollere og et felles kamera. Kan spilles over nett gjennom [Steam Remote Play Together](https://partner.steamgames.com/doc/features/remoteplay). |
 | Venner på hver sin PC | Alt over, pluss at én PC styrer kampen og sender den til de andre, invitasjoner, forsinkelse, frakobling og regler for hvem som eier gear. Klart dyrest. |
 
-Derfor kommer 0.06 før evner og gear.
+Derfor kommer 0.0.6 før evner og gear.
 
-## 0.60 til 0.80: Hele spillet
+## 0.6.0 til 0.8.0: Hele spillet
 - [Bestemt] Flere biomer og dører, og historien om tårnet.
+- [Bestemt] Fusions: smelt to evner sammen til én ny ved alteret. Du oppdager oppskriftene selv, og en bok i The Hearth husker dem. De åtte evnene gir 28 par, og vi starter med de seks villeste.
+- [Forslag] Fusions kommer som 0.6.0. Derfor bør evnene i 0.1.0 lages slik at en ny evne kan legges til som data.
 - [Forslag] Fem dører med hvert sitt preg og en siste sjef som gir spillet en slutt. Den evige modusen er målet for den som vil komme lengst mulig.
 - [Forslag] Statistikken på tvers av runder brukes til Steam-prestasjoner.
 - Balanse, håndkontroll, fullskjerm, skjermvalg og egne taster. Håndkontroll og fullskjerm er ikke prøvd ennå.
 
 **Ferdig når** innholdet er låst. Etter dette retter vi bare feil og balanse.
 
-## 0.90: Demo
+## 0.9.0: Demo
 - [Forslag] The First Steps og The Bell Tower, med et lite talenttre.
 - Test på flere PC-er og med folk som ikke har sett spillet før.
 - Bli med på Steam Next Fest. Et spill kan bare delta én gang, så demoen må være god.
 
-## 1.0: Lansering
+## 1.0.0: Lansering
 - [Bestemt] Steam på PC.
 - Pris, lanseringsdato og Early Access eller ferdig spill avgjøres etter demoen.
 
@@ -172,28 +176,28 @@ Sjekket 26. desember 2026.
 | Hva | Når | Krav |
 |---|---|---|
 | Endelig navn | Før Steam-siden | Se under |
-| Steamworks-konto | Rundt 0.30 | [100 dollar per spill](https://partner.steamgames.com/doc/gettingstarted/appfee), pluss avtaler, bank og skatt. [Minst 30 dager](https://partner.steamgames.com/doc/gettingstarted/onboarding) fra betaling til lansering. Mathias må gjøre dette selv. |
-| Steam-side | Rundt 0.40, når grafikk og UI er slik de blir | [Offentlig i minst to uker](https://partner.steamgames.com/doc/store/releasing) før lansering. Jo tidligere, desto flere ønskelister. |
-| Next Fest | Med 0.90 | [14. til 21. juni 2027](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027): påmelding innen 25. april, demo til godkjenning innen 17. mai for å være med i pressevisningen. Neste er i oktober 2027. [Februar er avlyst](https://www.keengamer.com/articles/news/valve-cancels-the-february-2027-steam-next-fest/). |
+| Steamworks-konto | Rundt 0.3.0 | [100 dollar per spill](https://partner.steamgames.com/doc/gettingstarted/appfee), pluss avtaler, bank og skatt. [Minst 30 dager](https://partner.steamgames.com/doc/gettingstarted/onboarding) fra betaling til lansering. Mathias må gjøre dette selv. |
+| Steam-side | Rundt 0.4.0, når grafikk og UI er slik de blir | [Offentlig i minst to uker](https://partner.steamgames.com/doc/store/releasing) før lansering. Jo tidligere, desto flere ønskelister. |
+| Next Fest | Med 0.9.0 | [14. til 21. juni 2027](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027): påmelding innen 25. april, demo til godkjenning innen 17. mai for å være med i pressevisningen. Neste er i oktober 2027. [Februar er avlyst](https://www.keengamer.com/articles/news/valve-cancels-the-february-2027-steam-next-fest/). |
 | Opplysning om AI | Med Steam-siden | Steam ber om at [grafikk, kode og lyd laget med AI-hjelp oppgis](https://partner.steamgames.com/doc/gettingstarted/contentsurvey). Det gjelder dette spillet. |
 | Unreal | Etter lansering | [5 % av omsetningen over 1 million dollar](https://www.gamingonlinux.com/2026/12/epic-games-get-more-generous-with-the-new-unreal-engine-5-9-eula/page=1/). |
-| Lisenser | Før 0.90 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene er CC0 ifølge pakkene de er hentet fra. Hver kildeside må sjekkes, og forfatteren til fem lyder fra Freesound (krukkene) mangler. |
+| Lisenser | Før 0.9.0 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene er CC0 ifølge pakkene de er hentet fra. Hver kildeside må sjekkes, og forfatteren til fem lyder fra Freesound (krukkene) mangler. |
 
-[Forslag] Velg juni eller oktober når 0.30 er spilt, og senest i midten av april. Er ikke 0.40 god da, tar vi oktober.
+[Forslag] Velg juni eller oktober når 0.3.0 er spilt, og senest i midten av april. Er ikke 0.4.0 god da, tar vi oktober.
 
 ## Åpne valg for Mathias
 
-Ingen av dem stopper 0.05.
+Ingen av dem stopper 0.0.5.
 
 1. **Navnet (før Steam-siden).** «Hollow Spire» er arbeidsnavnet, men [«Hollowspire»](https://store.steampowered.com/app/2739970) av MONKE ligger alt på Steam som kommende spill. Anbefaling: behold navnet internt, og velg et annet før siden lages.
 2. **Åpent eller privat repo.** Koden ligger åpent på GitHub nå. Anbefaling: gjør repoet privat, siden spillet skal selges.
-3. **Echoes i de vanlige dørene?** Avgjøres etter at 0.10 er spilt.
-4. **En siste sjef i tillegg til den evige modusen (før 0.60)?** Anbefaling: ja.
+3. **Echoes i de vanlige dørene?** Avgjøres etter at 0.1.0 er spilt.
+4. **En siste sjef i tillegg til den evige modusen (før 0.6.0)?** Anbefaling: ja.
 
 ## Ikke i planen ennå
 Ideer kommer fra tråden «Finn ideer til Hollow Spire». De flyttes inn her når Mathias har godkjent dem i [idépanelet](https://claude.ai/artifact/6gVwhscM57cTn3PsGYKpxa).
 
 ## Største risikoer
 - **For mange systemer på en gang.** Talenter, gear og quests påvirker hverandre. Derfor kommer de én om gangen.
-- **Biomer tar tid.** Alt er håndlaget pixel art. 0.40 viser hva ett biom koster før vi lover flere.
-- **Bare én har spilt det.** La gjerne en venn prøve allerede etter 0.10.
+- **Biomer tar tid.** Alt er håndlaget pixel art. 0.4.0 viser hva ett biom koster før vi lover flere.
+- **Bare én har spilt det.** La gjerne en venn prøve allerede etter 0.1.0.

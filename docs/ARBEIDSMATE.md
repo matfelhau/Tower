@@ -9,14 +9,14 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 | Område | Filer | Eier |
 |---|---|---|
 | Spill, kart, UI-kode, Unreal | `unreal/Source/` unntatt lyddelene under | Utviklerteam |
-| Etasjegeneratoren | `Core/Gen.cpp`, `Core/Rooms.cpp` (ny) og etasjedelen av `Core/TowerCore.h` | Forbedringsteam, etter at 0.05 er slått sammen |
+| Etasjegeneratoren | `Core/Gen.cpp`, `Core/Rooms.cpp` (ny) og etasjedelen av `Core/TowerCore.h` | Forbedringsteam, etter at 0.0.5 er slått sammen |
 | Figurer og miljø | `tools/pixel/`, `assets/*.js` | Utviklerteam |
 | Ny grafikk til Echoes, gear, The Vault og The Forge | Nye filer: `tools/pixel/echoes.py`, `tools/pixel/gear.py`, `tools/pixel/vault.py` | Designteam. Felles filer i `tools/pixel/` endres fortsatt bare av utviklerteamet. |
 | Lyd og musikk | `tools/sound/`, `assets/sounds.npz`, `Core/Audio.cpp`, og `class Audio`, `enum Sfx` og `SfxNames` i `Core/TowerCore.h` | Lydteam |
 | Tester | `tests/` og `.github/`, unntatt `tests/core.cpp` | Testteam |
-| Kjernetesten | `tests/core.cpp` | Utviklerteam til 0.05 er slått sammen, deretter testteam. Nye tester legges i egne filer. |
+| Kjernetesten | `tests/core.cpp` | Utviklerteam til 0.0.5 er slått sammen, deretter testteam. Nye tester legges i egne filer. |
 | Spilletesten | `tests/play.cpp` | Testteam. Utviklerteamet endrer den i samme pull request som en feilretting, og bytter da merket `kjent(saksnummer, ...)` til `expect()`. |
-| Utviklerpanel | `Core/Dev.h`, `Core/Dev.cpp` | Testteam. Utviklerteamet legger inn kallene i sine filer etter 0.05. |
+| Utviklerpanel | `Core/Dev.h`, `Core/Dev.cpp` | Testteam. Utviklerteamet legger inn kallene i sine filer etter 0.0.5. |
 | Plan og arbeidsmåte | `PLAN.md`, `docs/ARBEIDSMATE.md` | Planteam |
 | Pakket innhold | `unreal/Content/Tower/tower.bin` | Utviklerteam. Pakkes på nytt på utgavegrenen når figurer og lyd er inne. Andre tar den ikke med. |
 
@@ -32,7 +32,7 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 
 ## Utgaver
 
-- Små utgaver øker med 0.01, store med 0.10. Nummeret og en kort liste over hva som er nytt, synes i spillet.
-- v4 heter 0.04. Grenen `v5` blir 0.05.
+- Versjoner skrives med tre tall. Små utgaver øker det siste (0.0.5), store det midterste (0.1.0). Nummeret og en kort liste over hva som er nytt, synes i spillet.
+- v4 heter 0.0.4. Grenen `v5` blir 0.0.5.
 - Forrige utgave beholdes. Lagret fremgang skal alltid virke i neste.
 - Vent med tunge bygg og tester når Mathias bruker PC-en. Lukk bare programmer du selv har startet.
