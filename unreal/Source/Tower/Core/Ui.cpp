@@ -28,7 +28,7 @@ const std::vector<Release>& releases()
 std::string Save::write() const
 {
 	std::ostringstream o;
-	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nshake=" << rnd(shake * 100) << "\nflash=" << flash << "\nfadebar=" << fadeBar << "\nnumbers=" << numbers << "\nlarge=" << large << "\nsouls=" << souls + pending << "\n";
+	o << "version=" << std::max(version, SaveVersion) << "\nclass=" << static_cast<int>(cls) << "\nvolume=" << rnd(volume * 100) << "\nmusic=" << rnd(music * 100) << "\neffects=" << rnd(effects * 100) << "\nambience=" << rnd(ambience * 100) << "\nshake=" << rnd(shake * 100) << "\nflash=" << flash << "\nfadebar=" << fadeBar << "\nnumbers=" << numbers << "\nspree=" << spree << "\nlarge=" << large << "\nsouls=" << souls + pending << "\n";
 	for (int c = 0; c < 3; c++)
 	{
 		const Talents& T = trees[static_cast<size_t>(c)];
@@ -75,6 +75,7 @@ void Save::read(const std::string& s)
 		else if (k == "shake") shake = clampi(n, 0, 100) / 100.;
 		else if (k == "flash") flash = n != 0;
 		else if (k == "fadebar") fadeBar = n != 0;
+		else if (k == "spree") spree = n != 0;
 		else if (k == "numbers") numbers = n != 0;
 		else if (k == "large") large = n != 0;
 		else if (k == "souls") souls = std::max(0, n);
@@ -225,6 +226,7 @@ void Game::press(int id)
 	case FullScreen: flipFull = true; break;
 	case LargeText: save.large = !save.large; saveDirty = true; break; // laget rundt kaller resize() før neste bilde
 	case Flashes: save.flash = !save.flash; saveDirty = true; break;
+	case SpreeCount: save.spree = !save.spree; saveDirty = true; break;
 	case FadeBar: save.fadeBar = !save.fadeBar; saveDirty = true; break;
 	case Numbers: save.numbers = !save.numbers; saveDirty = true; break;
 	case Reset:
@@ -232,7 +234,7 @@ void Game::press(int id)
 		const Save fresh; const int sub = page[static_cast<size_t>(TabCount - 1)];
 		if (sub == 0) { save.volume = fresh.volume; save.music = fresh.music; save.effects = fresh.effects; save.ambience = fresh.ambience; volumes(); }
 		else if (sub == 1) { save.shake = fresh.shake; save.flash = fresh.flash; save.large = fresh.large; }
-		else { save.fadeBar = fresh.fadeBar; save.numbers = fresh.numbers; }
+		else { save.fadeBar = fresh.fadeBar; save.numbers = fresh.numbers; save.spree = fresh.spree; }
 		saveDirty = true; break;
 	}
 	case Quit: quit = true; break;
@@ -358,7 +360,7 @@ void Game::hud()
 	U.rect(M, y + 25, w, 4, hexColor("#33262e"));
 	U.rect(M, y + 25, ready, 4, ready == w ? hexColor("#8fd8f0") : hexColor("#4f7f96"));
 	abilities();
-	hordeSign();
+	hordeSign(); spreeSign();
 	int sy = M, taken_ = 0; // hvor langt inn teksten øverst til venstre går
 	if (run.endless)
 	{
