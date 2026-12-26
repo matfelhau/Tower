@@ -1,46 +1,119 @@
-# Plan for forbedring
+# Plan for Hollow Spire
 
-Forslag til rekkefølge. Ikke noe her er låst.
+Oppdatert 26. desember 2026. Hver versjon under er noe Mathias kan spille. Vi går ikke videre før den forrige er spilt og kommentert.
 
-## 0. Nytt uttrykk: detaljert pixel art (ferdig)
-Klasser, fiender, Klokkeren, fem etasjer, effekter og menyer er tegnet om. Neste løft her er flere animasjonsbilder per slag og flere varianter av pynt.
+- **[Bestemt]**: Mathias har bedt om det eller sagt ja.
+- **[Forslag]**: ikke avgjort. Bygges ikke som noe fast før Mathias har valgt.
 
-## 1. Spillet i Unreal (pågår)
-- Kamp, etasjegenerator, pikselmotor, lyd og menyer er skrevet om til C++ i `unreal/`, med større rom.
-- Unreal viser bildet og tar imot styringen. Kjernen er uavhengig av Unreal og kan testes for seg.
+Rekkefølgen og inndelingen i versjoner er i seg selv et forslag.
 
-**Ferdig når** det er bygget og spilt på PC-en i Unreal.
+## Kort oversikt
 
-## 2. Finn ut om det er gøy
-- Spill 5 til 10 runder med hver klasse, og noter hva som er kjedelig, urettferdig eller uklart.
-- Juster tallene i `unreal/Source/Tower/Core/Data.cpp`.
-- Avgjør hvilke etasjelover som beholdes.
+| Versjon | Det nye du kan prøve | Må være klart først |
+|---|---|---|
+| v4 (ferdig) | The Hearth, tre dører, 20 ferdigheter for sjeler | |
+| **v5** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse | Lydgrenen |
+| **v6** Din egen klasse | Aktive evner, stort talenttre, ny UI | Godkjente UI-skisser |
+| **v7** Gear | Inventory, karakterpanel, utstyr som droppes | v6 og nytt lagringsformat |
+| **v8** Quests | Tracker, journal, legendary gear | v7 |
+| **v9** Nye steder | Ny dør, første nye biom, ny sjef | v6. Bør komme etter v8 |
+| **v10** Hele spillet | Flere dører og biomer, slutt, historie, balanse | v7, v8 og v9 |
+| **v11** Demo | En avgrenset utgave for fremmede spillere | Navn, Steam-side, ytelse |
+| **v12** Lansering | Hollow Spire på Steam | Det demoen lærte oss |
 
-**Ferdig når** du har lyst til å ta en runde til uten å måtte.
+```
+skisser ─> v6 evner og talenttre ─> v7 gear ─> v8 quests og legendary ─┐
+                     └────────────> v9 dører og biomer ────────────────┴─> v10 ─> v11 demo ─> v12
+```
 
-## 3. Trygg etasje og dører
-Bygget i Unreal-versjonen. Når en runde er over, våkner helten i en trygg etasje i bunnen av tårnet, ikke i hovedmenyen.
-- The Hearth har en hall med tre dører i veggen, de to andre heltene (E for å bytte) og steinen med rekorder. Østover ligger alteret med skill-treet, sørover øvingsrommet med dukker. Låste dører har lenker og hengelås. «Try again» går rett inn igjen.
-- **Første dør, The First Steps, er en tutorial-bane** med tre korte etasjer og Key Warden som sjef. Deretter The Bell Tower (den opprinnelige runden) og The Restless Tower (samme tårn med blandede regler).
-- Rom og fiender er merket med vanskelighetsgrad (`grade`), og en dør er bare data: navn, grad, etasjer og sjef. En ny dør er en linje i `doorDefs()` i `Data.cpp`, og en plass i `buildHub()`.
-- En ny dør åpnes når sjefen bak den forrige er slått. Kommer: den siste døren blir endeløs, og vanskeligere dører får nye fiender og regler, ikke bare mer liv.
+## v5: Bedre å spille
+- [Bestemt] Ny lyd og bakgrunnsmusikk, uten steglyd.
+- [Bestemt] Strekene som viser angrep fjernes. Fiendene viser det med kroppen.
+- [Bestemt] Hunter i menyen, bueanimasjon, Stone of Deeds inntil veggen, størrelser i øvingsrommet, portal og dør hver for seg, låst kamera ved alteret.
+- [Forslag] Krukker, kasser og bein som kan knuses. Mathias luftet ideen, og vi starter enkelt.
 
-### Statistikk på tvers av alle runder
-- Telles allerede: fiender drept per type, sverdslag, piler, kuler, dash, skritt, skade gjort og tatt, sjeler, nøkler, lys, fiender dyttet utfor, dødsårsaker, tid, runder og seire per klasse.
-- Kommer: sjeler brukt, sjefer felt per dør, lengste rekke uten skade og raskeste runde.
-- Vises som en vegg med tall i den trygge etasjen. Kan bli Steam-prestasjoner senere.
+**Ferdig når** Mathias kan spille i en halvtime uten å få vondt i hodet, og dødsfall føles rettferdige uten strekene.
 
-## 4. Skill-tre og abilities
+## v6: Din egen klasse
+- [Bestemt] Talenter som gir aktive evner på egne taster.
+- [Bestemt] Et mye større talenttre som forgrener seg, betalt med sjeler. Det skal synes hva som er låst og hva det koster.
+- [Bestemt] Ny UI for statistikk, settings, kart og talenttre, etter skisser Mathias har godkjent. Microbar som kan utvides.
+- [Forslag] Start med seks evner på to taster. Det er nok til å teste om blandingene er gøy.
+- [Forslag] Lagringen får et versjonsnummer her, så v7 og v8 ikke ødelegger fremgangen.
 
-- Sjeler samles i rundene, beholdes når du dør, og brukes ved alteret. Mestere (gullkant) gir tre, sjefene 12 og 25. «Forget all» gir alle sjelene tilbake.
-- Fire grener med fem ferdigheter: Vigor (overleve), Wrath (slå hardere), Spirit (magi for alle) og Shadow (fart og kast). Alle helter deler treet, så blandingen blir din egen klasse. Alt står i `Data.cpp`.
-- Kommer: aktive abilities på egne taster, og grener som bare finnes for én helt.
+**Ferdig når** to runder med samme helt og ulike talenter spilles tydelig forskjellig.
 
-## 5. Mer variasjon
-- Flere romtyper, planløsninger og spesialrom.
-- Necromancer som fjerde klasse.
-- Biomer per etasje, historie og musikk.
-- Innstillinger for skjerm og taster (lydstyrke er på plass).
+## v7: Gear
+- [Bestemt] Inventory og gear i retning Diablo og Path of Exile, med et karakterpanel.
+- [Forslag] Tre plasser først: våpen, rustning og amulett. Flere senere hvis det er gøy.
+- [Forslag] Få gjenstander som endrer hvordan du spiller, heller enn mange med litt høyere tall.
+- [Forslag] Gear beholdes når du dør, slik sjelene gjør.
+- [Forslag] Gull brukes hos en selger i The Hearth, sjeler bare på talenter. Gull teller i statistikken, men har ingen bruk ennå.
 
-## 6. Steam
-- Butikkside tidlig, så folk kan ønskeliste spillet. Deretter demo, testing på ulike PC-er og lansering.
+**Ferdig når** du bytter utstyr fordi du vil spille annerledes, ikke bare fordi pilen er grønn.
+
+## v8: Quests og legendary gear
+- [Bestemt] Quests, med tracker under kartet til høyre og en journal.
+- [Bestemt] Quests kan gi bra gear og legendary gear.
+- [Forslag] Maks tre quests i trackeren.
+- [Forslag] Quests gis av figurer i The Hearth, slik at de også forteller historien.
+- [Forslag] Hver legendary endrer en evne. Derfor må evnene i v6 sitte først.
+
+**Ferdig når** en quest får deg til å velge en annen dør eller vei enn du ellers ville gjort.
+
+## v9: Nye steder
+- [Bestemt] Flere og vanskeligere dører, og biomer. Første nye dør får ett helt nytt biom, egne fiender og egen sjef.
+- [Bestemt, senere] Necromancer med ljå som fjerde klasse. [Forslag] Den kommer her.
+
+**Ferdig når** den nye døren føles som et nytt sted, ikke The Bell Tower i nye farger. Da vet vi også hvor mye arbeid ett biom er.
+
+## v10: Hele spillet
+- [Bestemt] Flere biomer og dører, og historien om tårnet.
+- [Forslag] Fem dører med hvert sitt preg, og en endeløs dør som åpnes når den siste sjefen er slått. Slik får spillet både en slutt og et mål om å komme lengst mulig.
+- [Forslag] Statistikken på tvers av runder brukes til Steam-prestasjoner.
+- Balanse, håndkontroll, fullskjerm, skjermvalg og egne taster. Håndkontroll og fullskjerm er ikke prøvd ennå.
+
+**Ferdig når** innholdet er låst. Etter dette retter vi bare feil og balanse.
+
+## v11: Demo
+- [Forslag] The First Steps og The Bell Tower, med et lite talenttre.
+- Test på flere PC-er og med folk som ikke har sett spillet før.
+- Bli med på Steam Next Fest. Et spill kan bare delta én gang, så demoen må være god.
+
+## v12: Lansering
+- [Bestemt] Steam på PC.
+- Pris, lanseringsdato og Early Access eller ferdig spill avgjøres etter demoen.
+
+## Steam: det som må gjøres utenfor spillet
+
+Sjekket 26. desember 2026.
+
+| Hva | Når | Krav |
+|---|---|---|
+| Endelig navn | Før Steam-siden | Se under |
+| Steamworks-konto | Rundt v8 | [100 dollar per spill](https://partner.steamgames.com/doc/gettingstarted/appfee), pluss avtaler, bank og skatt. [Minst 30 dager](https://partner.steamgames.com/doc/gettingstarted/onboarding) fra betaling til lansering. Mathias må gjøre dette selv. |
+| Steam-side | Rundt v9, når grafikk og UI er slik de blir | [Offentlig i minst to uker](https://partner.steamgames.com/doc/store/releasing) før lansering. Jo tidligere, desto flere ønskelister. |
+| Next Fest | Med v11 | [14. til 21. juni 2027](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027): påmelding innen 25. april, demo til godkjenning innen 17. mai for å være med i pressevisningen. Neste er i oktober 2027. [Februar er avlyst](https://www.keengamer.com/articles/news/valve-cancels-the-february-2027-steam-next-fest/). |
+| Opplysning om AI | Med Steam-siden | Steam ber om at [grafikk, kode og lyd laget med AI-hjelp oppgis](https://partner.steamgames.com/doc/gettingstarted/contentsurvey). Det gjelder dette spillet. |
+| Unreal | Etter lansering | [5 % av omsetningen over 1 million dollar](https://www.gamingonlinux.com/2026/12/epic-games-get-more-generous-with-the-new-unreal-engine-5-9-eula/page=1/). |
+| Lisenser | Før v11 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene i v4 er CC0 ifølge kildelisten. |
+
+[Forslag] Velg juni eller oktober når v8 er spilt, og senest i midten av april. Er ikke v9 god da, tar vi oktober.
+
+## Åpne valg for Mathias
+
+Ingen av dem stopper v5.
+
+1. **Navnet (før Steam-siden).** «Hollow Spire» er arbeidsnavnet, men [«Hollowspire»](https://store.steampowered.com/app/2739970) av MONKE ligger alt på Steam som kommende spill. Anbefaling: behold navnet internt, og velg et annet før siden lages.
+2. **Tre plasser til gear først (før v7)?** Anbefaling: ja.
+3. **Beholder du gear når du dør (før v7)?** Anbefaling: ja.
+4. **Topp, endeløst eller begge (før v10)?** Anbefaling: begge.
+5. **Åpent eller privat repo.** Koden ligger åpent på GitHub nå. Anbefaling: gjør repoet privat, siden spillet skal selges.
+
+## Ikke i planen ennå
+Ideer kommer fra tråden «Finn ideer til Hollow Spire». De flyttes inn her når Mathias har valgt dem.
+
+## Største risikoer
+- **For mange systemer på en gang.** Talenter, gear og quests påvirker hverandre. Derfor kommer de én om gangen.
+- **Biomer tar tid.** Alt er håndlaget pixel art. v9 viser hva ett biom koster før vi lover flere.
+- **Bare én har spilt det.** La gjerne en venn prøve allerede etter v6.
