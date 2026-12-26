@@ -83,8 +83,15 @@ struct Play
 		wait(.3);
 	}
 	Actor& foe(Foe f, double dx, double dz = 0) { return g.foes[static_cast<size_t>(g.spawn(f, g.p.x + dx, g.p.z + dz))]; }
-	/** Ett angrep som er ferdig før funksjonen er tilbake. */
-	void strike(const Actor& f) { while (g.p.cd > 0) wait(.02); g.p.dir = std::atan2(f.x - g.p.x, f.z - g.p.z); g.attack(); wait(.25); }
+	/** Ett angrep som er ferdig før funksjonen er tilbake. Fienden kan dø og bli fjernet mens vi venter, og da slås det ikke. */
+	void strike(const Actor& f)
+	{
+		while (g.p.cd > 0) wait(.02);
+		if (std::none_of(g.foes.begin(), g.foes.end(), [&](const Actor& a) { return &a == &f; })) return;
+		g.p.dir = std::atan2(f.x - g.p.x, f.z - g.p.z);
+		g.attack();
+		wait(.25);
+	}
 	/** Går til en rute med spaken eller tastene, aldri ved å flytte helten direkte. */
 	bool walk(int cell, double limit = 60, const std::function<bool()>& stop = [] { return false; })
 	{
