@@ -12,8 +12,8 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 | Figurer og miljø | `tools/pixel/`, `assets/*.js` | Utviklerteam |
 | Lyd og musikk | `tools/sound/`, `assets/sounds.npz`, `Core/Audio.cpp`, og `class Audio`, `enum Sfx` og `SfxNames` i `Core/TowerCore.h` | Lydteam |
 | Tester | `tests/` og `.github/`, unntatt `tests/core.cpp` | Testteam |
-| Kjernetesten | `tests/core.cpp` | Utviklerteam til v5 er slått sammen, deretter testteam. Nye tester legges i egne filer. |
-| Utviklerpanel | `Core/Dev.h`, `Core/Dev.cpp` | Testteam. Utviklerteamet legger inn kallene i sine filer etter v5. |
+| Kjernetesten | `tests/core.cpp` | Utviklerteam til 0.05 er slått sammen, deretter testteam. Nye tester legges i egne filer. |
+| Utviklerpanel | `Core/Dev.h`, `Core/Dev.cpp` | Testteam. Utviklerteamet legger inn kallene i sine filer etter 0.05. |
 | Plan og arbeidsmåte | `PLAN.md`, `docs/ARBEIDSMATE.md` | Planteam |
 | Pakket innhold | `unreal/Content/Tower/tower.bin` | Utviklerteam. Pakkes på nytt på utgavegrenen når figurer og lyd er inne. Andre tar den ikke med. |
 
@@ -29,6 +29,7 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 
 ## Utgaver
 
-- Hver utgave har et versjonsnummer som synes i spillet, og en kort liste over hva som er nytt.
+- Små utgaver øker med 0.01, store med 0.10. Nummeret og en kort liste over hva som er nytt, synes i spillet.
+- v4 heter 0.04. Grenen `v5` blir 0.05.
 - Forrige utgave beholdes. Lagret fremgang skal alltid virke i neste.
 - Vent med tunge bygg og tester når Mathias bruker PC-en. Lukk bare programmer du selv har startet.
