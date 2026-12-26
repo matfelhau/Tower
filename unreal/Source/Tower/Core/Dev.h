@@ -17,6 +17,7 @@ public:
 	 *   door <dør> <etasje> [frø]   begge telles fra 1
 	 *   boss <dør>                  siste etasje bak døren
 	 *   hearth                      den trygge etasjen
+	 *   choir                       kampen mot The Choirmaster
 	 *   hero <warrior|wizard|hunter>
 	 *   foe <id fra Data.cpp> <antall>
 	 *   echo <id> [antall]          og echo on: velg en etter hver etasje

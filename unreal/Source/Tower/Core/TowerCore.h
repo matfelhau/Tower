@@ -58,8 +58,8 @@ const std::vector<Release>& releases();
 constexpr int SaveVersion = 6;
 
 enum class Cls { Warrior, Wizard, Hunter };
-enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Falsk, Dukke };
-enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke, Celler };
+enum class Foe { Skjelett, Vokter, Druknet, Bueskytter, Gjenferd, Minne, Klokkeren, Gast, Kaller, Vakt, Skalle, Falsk, Kormester, Sanger, Dukke };
+enum class Theme { Krypt, Druknet, Kapell, Galleri, Klokke, Celler, Koret };
 enum class Rule { Gjenreis, Tidevann, Morke, Speil, Fanger };
 enum class Goal { Sjeler, Nokkel, Lys, Boss };
 enum class Layout { Slange, Stjerne, Ring, Floke, Arena };
@@ -501,13 +501,14 @@ enum class St { Idle, Chase, Wind, Leap, Rest, Pile, Rise, Dead };
 struct Actor
 {
 	Foe type; const FoeDef* D; int cls; Move ai, move; const Sheet* sheet; double push = 0; /** Plassen til helten den går etter, og tiden til den vurderer på nytt. */ int prey = 0; double mind = 0; double x, y, z; int hp, max; St st; double t, kx = 0, kz = 0, dir, ph, reach, shot, flash = 0, sz, atk = 0, wl = 1, pileT = 0, stun = 0, jolt = 0, joltX = 0, burn = 0, cold = 0, chill = .6, stride = 0, voice = 0; /** Hvor mange ganger til ilden biter. */ int embers = 0; /** Har brent siden helten sist traff den. Da kan ikke ilden hoppe hit igjen, ellers ville to fiender tent hverandre for alltid. */ bool charred = false; /** Trikset den har lært i The Endless Stair, og hvor mange slag beinskjoldet tåler. */ Trick trick = Trick::None; int ward = 0; int safe, blocks = 0, fire = 1, burnBy = 0; bool walking = false, clear = true, elite = false, met = false; /** Hvor lenge en falsk fange fortsatt forvandler seg. */ double show = 0;
-	/** En av flokken i The Horde. */ bool horde = false;
+	/** En av flokken i The Horde. */ bool horde = false; /** Stemmen til en sanger i koret (Choir::Voice), ellers -1. */ int part = -1;
 	bool alive() const { return st != St::Dead; }
 };
-struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; /** Sendt av en Echo og ikke av helten selv. */ bool echo = false; }; // kind 0 bein, 1 kule, 2 pil
+struct Shot { double x, y, z, dir, vx, vz, life, splash, knock; int dmg, pierce, kind; bool mine; std::string why; std::vector<int> struck; bool gone = false, bounced = false; /** Helten som skjøt. */ int by = 0; /** Sendt av en Echo og ikke av helten selv. */ bool echo = false; }; // kind 0 bein, 1 kule, 2 pil, 6 note
 struct Soul { double x, z, t; bool key, gone; /** Fra noe som ble knust. Teller ikke mot målet. */ bool loose = false; };
 struct Candle { double x, z, h, v; bool on; };
-struct Ring { double x, z, r; bool gone; };
+/** speed er i ruter per sekund. part er stemmen i koret den kommer fra, eller -1. */
+struct Ring { double x, z, r; bool gone; double speed = 4.8; int part = -1; };
 struct Bit { double x, y, z, vx, vy, vz, l; u32 c; double s; bool fly; };
 /** En evne i bruk, sett fra tegningen: der helten sto, målet, retningen og hvor lenge siden den startet. */
 struct Spell { Ability a; int by; double x, z, dir, tx, tz, t; };
@@ -520,6 +521,10 @@ constexpr double FoeWait = 1.3, ShowTime = .8;
 struct Horde { static constexpr int Waves = 3, Done = 4; int wave = 0, coming = -1, slain = 0; double wait = 0, time = 0, still = 0, gate = 9; bool shut = false; };
 /** Killing Spree. left er tiden igjen til neste drap, burn tiden til ilden svir, og pop, rise og gone er til telleren på skjermen. */
 struct Streak { int kills = 0, last = 0; double left = 0, burn = 0, pop = 0, rise = 0, gone = 0; };
+/** Et vindu av lys på gulvet: lit er når det tennes og at når det slår ut, i sekunder i sangen. part er stemmen det kommer fra. */
+struct Rose { double x, z, lit, at; int part; };
+/** Kampen mot The Choirmaster. time er tiden i sangen, done er hvor langt slagene er regnet ut, og alone er når han begynner å synge selv (under 0 mens noen av sangerne lever). */
+struct Song { bool on = false; double time = 0, done = -1e-6, alone = -1; std::vector<Rose> roses; };
 struct Latch { bool pulled = false, open = false, freed = false; double t = 0; };
 /** Det Echoes legger igjen på gulvet: en eksplosjon eller klokke som brer seg, og bakke som brenner. */
 struct Blast { double x, z, r, wait; int dmg; double t = 0; };
@@ -556,7 +561,7 @@ public:
 	Run run; std::deque<Actor> foes;
 	bool quit = false, saveDirty = false; /** Settes av laget rundt: om spillet dekker skjermen. flipFull ber om et bytte. */ bool full = false, flipFull = false; bool useBot = false; double botX = 0, botZ = 0; /** Veien til hver helt, som avstand fra hver rute. */ std::array<std::vector<int>, 5> paths;
 	/** Dørene og portene i F.bars. */ std::vector<Latch> latches; /** Robotspilleren drar bare i spakene til portene, med mindre denne er sann. */ bool botOpens = false;
-	Horde horde; Streak spree;
+	Horde horde; Streak spree; Song song;
 	/** Et skudd kan sende nye mens listen gås gjennom, så plassene må stå fast. */ std::deque<Shot> shots; std::vector<Ring> rings; std::vector<Candle> candles; std::vector<Pot> pots; std::vector<Soul> souls; int got = 0; std::string cause; bool won = false, open = false; double over = 0;
 
 	bool init(const u8* data, size_t size, u32 seed);
@@ -679,6 +684,9 @@ private:
 	void murmurs();
 	// Killing Spree (Spree.cpp)
 	int spreeTier() const; int spreeSpeed(const Player& h) const; int spreeSouls() const; int spreeDmg() const; void streak(); void spreeing(double dt); void drawSpree(); void spreeSign();
+	// The Choirmaster (Choirmaster.cpp)
+	void sing(double dt); void chorus(Actor& f, Player& h, double dt); void light(int part, double at, const Actor& from, int n); void notes(Actor& f, int n); void wave(Actor& f); void blow(Actor& f); void raise(Actor& f, Move how);
+	Actor* singer(int part); bool solo() const; void hushed(const Actor& f); int songFrame(const Actor& f) const; void drawSong();
 	// The Horde (Horde.cpp)
 	void hordes(double dt); void bolt(bool shut); void thinned(const Actor& f); bool queued(const Actor& f) const; void drawHorde(); void drawGlow(); void hordeSign();
 	/** Sjefens entré (Entrance.cpp). arriveT er tiden i entréen: under 0 venter den, og ved slutten er den over. */

@@ -19,9 +19,13 @@ const Page Pages[] = {
 	{Foe::Gjenferd, "Weaker near lit candles.", "It fears the light, and misses it."},
 	{Foe::Kaller, "Calls up the dead. Slay it first.", "It learned the names of the dead, and they answer."},
 	{Foe::Falsk, "Looks like a prisoner until you open the cell.", "The tower learned what mercy looks like."},
+	{Foe::Sanger, "Every singer has an attack. Silence her, and it stops.", "She has held one note for a hundred years."},
 	{Foe::Vokter, "Slow, heavy blows. Step aside, then strike back.", "He locked every door, and swallowed the key."},
-	{Foe::Klokkeren, "Rings the great bell. Dash through the waves.", "He rings so the dead will not sleep."}};
-constexpr int PageCount = 11, Bosses = 2, PlaceCount = 6, FoundCount = EchoCount + FamilyCount + CurseCount;
+	{Foe::Klokkeren, "Rings the great bell. Dash through the waves.", "He rings so the dead will not sleep."},
+	{Foe::Kormester, "He strikes on the beat. Watch his hands, and the light on the floor.", "He is still waiting for one perfect note."}};
+/** Arket med figuren. Sangerne har tre. */
+const char* sheetOf(Foe f) { return f == Foe::Sanger ? "singergold" : foeDef(f).id; }
+constexpr int PageCount = static_cast<int>(std::size(Pages)), Bosses = 3, PlaceCount = static_cast<int>(Theme::Koret) + 1, FoundCount = EchoCount + FamilyCount + CurseCount;
 const u32 Violet = hexColor("#b86cc4"), Night = hexColor("#120c15"), Lit = hexColor("#241923");
 
 /** Dager siden 1970 som dato. */
@@ -80,7 +84,7 @@ void Game::journal()
 void Game::bestiary()
 {
 	const bool s = pane.small;
-	const int info = s ? 150 : 196, X = pane.X + (s ? 108 : 138), gw = pane.X + pane.W - X - info - (s ? 16 : 26), gp = s ? 4 : 6, cols = s ? 6 : 5, cw = (gw - gp * (cols - 1)) / cols, head = 20;
+	const int info = s ? 150 : 196, X = pane.X + (s ? 108 : 138), gw = pane.X + pane.W - X - info - (s ? 16 : 26), gp = s ? 4 : 6, cols = s ? (PageCount + 1) / 2 : 5, cw = (gw - gp * (cols - 1)) / cols, head = 20;
 	const int ch = s ? (pane.H - gp) / 2 : (pane.H - head * 2 - gp - 10) / 3;
 	int known = 0, masters = 0;
 	for (int i = 0; i < PageCount; i++)
@@ -91,7 +95,7 @@ void Game::bestiary()
 		const bool seen_ = met(i), on = leaf[0] == i, hot = hit(FirstLeaf + i, x, y, cw, ch, seen_ ? d.name : "Not met yet");
 		(i < PageCount - Bosses ? known : masters) += seen_;
 		box(x, y, cw, ch, on ? Gold : hot ? Edge : Rule_, on ? Lit : Night);
-		const Sheet& S = assets.sheets.at(d.id);
+		const Sheet& S = assets.sheets.at(sheetOf(Pages[i].foe));
 		const int fi = R.frame(S, seen_ && hot ? "walk" : "idle", .785, seen_ ? fl(uiT * (hot ? 9 : 3.2) + i) : 0); const Frame& f = S.f[static_cast<size_t>(fi)];
 		const int feet = y + ch - 26, wide = f.w > cw - 4 ? (f.ox * 2 + f.w) / 2 : 0; // de brede midtstilles, så ingen mister bare den ene siden
 		U.clip(x + 2, y + 2, cw - 4, ch - 4); figure(S, fi, x + cw / 2 - wide, feet, 1, !seen_); U.clip();
@@ -104,7 +108,7 @@ void Game::bestiary()
 		U.text(X, y, "Bosses", Bright, 1, true); right(X + gw, y, std::to_string(masters) + " of " + std::to_string(Bosses) + " met", Dim);
 	}
 	const int i = leaf[0], rx = pane.X + pane.W - info, feet = pane.Y + (s ? 118 : 136);
-	const bool seen_ = met(i); const FoeDef& d = foeDef(Pages[i].foe); const Sheet& S = assets.sheets.at(d.id); const std::string id = d.id;
+	const bool seen_ = met(i); const FoeDef& d = foeDef(Pages[i].foe); const Sheet& S = assets.sheets.at(sheetOf(Pages[i].foe)); const std::string id = d.id;
 	U.rect(rx - (s ? 9 : 13), pane.Y, 1, pane.H, Rule_);
 	const Frame& f = S.f[static_cast<size_t>(R.frame(S, "idle", .785, 0))];
 	int k = 2; if (f.h * 2 > feet - pane.Y + 10 || f.w * 2 > info + 8) k = 1;
@@ -130,7 +134,7 @@ void Game::foePage()
 {
 	const bool s = pane.small;
 	const int X = pane.X + (s ? 108 : 138), lw = s ? 150 : 250, rx = X + lw + (s ? 22 : 30), rw = pane.X + pane.W - rx, i = leaf[0], end = pane.X + pane.W;
-	const FoeDef& d = foeDef(Pages[i].foe); const Sheet& S = assets.sheets.at(d.id); const std::string id = d.id;
+	const FoeDef& d = foeDef(Pages[i].foe); const Sheet& S = assets.sheets.at(sheetOf(Pages[i].foe)); const std::string id = d.id;
 	bigButton(AllFoes, X, pane.Y - 4, 112, "All enemies", true);
 	bigButton(FoeBefore, end - 172, pane.Y - 4, 82, "Previous", true); bigButton(FoeAfter, end - 82, pane.Y - 4, 82, "Next", true);
 	const int feet = pane.Y + pane.H - (s ? 40 : 82), mid = X + lw / 2;
@@ -216,13 +220,13 @@ void Game::foundEchoes()
 void Game::places()
 {
 	const bool s = pane.small;
-	const int info = s ? 150 : 196, X = pane.X + (s ? 108 : 138), gw = pane.X + pane.W - X - info - (s ? 16 : 26), gx = s ? 8 : 14, gy = s ? 6 : 10, cw = (gw - gx) / 2, ch = (pane.H - 20 - gy * 2) / 3, foot = s ? 18 : 22;
+	const int info = s ? 150 : 196, X = pane.X + (s ? 108 : 138), gw = pane.X + pane.W - X - info - (s ? 16 : 26), gx = s ? 8 : 14, gy = s ? 6 : 10, cols = 2, rows_ = (PlaceCount + cols - 1) / cols, cw = (gw - gx * (cols - 1)) / cols, ch = (pane.H - 20 - gy * (rows_ - 1)) / rows_, foot = s ? 18 : 22;
 	const int at_ = leaf[2];
 	auto visits = [&](int i) { return counted(std::string("visits.floor.") + themeDef(static_cast<Theme>(i)).id); };
 	int seen_ = 0;
 	for (int i = 0; i < PlaceCount; i++)
 	{
-		const ThemeDef& T = themeDef(static_cast<Theme>(i)); const int x = X + i % 2 * (cw + gx), y = pane.Y + 20 + i / 2 * (ch + gy), n = visits(i);
+		const ThemeDef& T = themeDef(static_cast<Theme>(i)); const int x = X + i % cols * (cw + gx), y = pane.Y + 20 + i / cols * (ch + gy), n = visits(i);
 		const bool on = at_ == i, hot = hit(FirstLeaf + i, x, y, cw, ch, n ? T.name : "Not visited yet"); seen_ += n > 0;
 		box(x, y, cw, ch, on ? Gold : hot ? Edge : Rule_, Deep);
 		if (const auto v = assets.views.find(T.id); n && v != assets.views.end())
