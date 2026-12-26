@@ -165,6 +165,7 @@ struct Gear
 	/** Runden er over: det som er funnet, blir trygt eller borte. before er det heltene hadde på da den startet. */ void settle(bool keep, const Worn& before);
 	/** Det en helt får av gear, etter takene. */ int stat(Cls c, Stat s) const { return capped(s, sum[static_cast<size_t>(c)][static_cast<size_t>(s)]); }
 	static int capped(Stat s, int n);
+	/** Det som står når en ting ikke endrer noe for helten. */ const char* same(Cls c, const Item& it) const;
 	/** Det som endrer seg for helten om old byttes med it, som plass i powerDefs() og mengde. */ std::vector<std::pair<int, int>> compare(Cls c, const Item& it, const Item* old) const;
 	/** Den beste plassen å bytte: en tom, ellers den der man taper minst. */ GearSpot best(Cls c, const Item& it) const;
 	std::string write() const;
@@ -743,7 +744,7 @@ private:
 	Rng luck{7}; /** Plassen i drops til det helten står ved. */ int atDrop = -1;
 	/** Det helten nettopp fikk. */ struct Gain { Item it; double t = 0; }; std::vector<Gain> gains;
 	int tier() const { return run.endless ? 1 + run.i / 5 : std::max(0, run.door) + run.loop; }
-	/** The Endless Stair er lang, og alt man finner der beholdes. Derfor blir det færre funn jo flere man har. */ double scarce() const { const double k = 2. / (2 + run.found); return run.endless ? k * k : 1; }
+	/** The Endless Stair er lang, og alt man finner der beholdes. Derfor blir det færre funn jo flere man har. */ double scarce() const { const double k = 2. / (2 + run.found); return run.endless ? k * k * .5 : 1; }
 	void drop(double x, double z, Rarity least = Rarity::Common); void take(Item it); void loot(double dt); void drawDropFloor(); void drawDrops(); void dropSigns();
 	// Killing Spree (Spree.cpp)
 	int spreeTier() const; int spreeSpeed(const Player& h) const; int spreeSouls() const; int spreeDmg() const; void streak(); void spreeing(double dt); void drawSpree(); void spreeSign();

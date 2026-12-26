@@ -35,12 +35,12 @@ const std::vector<PowerDef>& powerDefs()
 {
 	using W = Wear;
 	static const std::vector<PowerDef> D = {
-		{"hearts", Stat::Hearts, "+%d heart", "Stout", "of the Living", 1, 1, 2, Rarity::Common, {W::Head, W::Neck, W::Chest}},
+		{"hearts", Stat::Hearts, "+%d heart", "Stout", "of the Living", 1, 1, 2, Rarity::Common, {W::Neck, W::Chest}},
 		{"mend", Stat::FloorHeal, "+%d heart per floor", "Mending", "of Rest", 1, 1, 2, Rarity::Common, {W::Neck, W::Ring}},
-		{"haste", Stat::Haste, "+%d%% attack speed", "Quick", "of Fury", 2, 5, 10, Rarity::Common, {W::Weapon, W::Ring}},
+		{"haste", Stat::Haste, "+%d%% attack speed", "Quick", "of Fury", 1, 3, 6, Rarity::Common, {W::Weapon, W::Ring}},
 		{"speed", Stat::Speed, "+%d%% move speed", "Fleet", "of the Wind", 3, 6, 10, Rarity::Common, {W::Feet}},
-		{"crit", Stat::Crit, "+%d%% double damage", "Keen", "of the Eye", 2, 5, 10, Rarity::Common, {W::Weapon, W::Head, W::Ring}},
-		{"armor", Stat::Armor, "+%d%% hits ignored", "Warding", "of the Wall", 2, 4, 8, Rarity::Common, {W::Head, W::Chest, W::Feet}},
+		{"crit", Stat::Crit, "+%d%% double damage", "Keen", "of the Eye", 1, 3, 6, Rarity::Common, {W::Weapon, W::Head, W::Ring}},
+		{"armor", Stat::Armor, "+%d%% hits ignored", "Warding", "of the Wall", 1, 3, 6, Rarity::Common, {W::Head, W::Chest, W::Feet}},
 		{"reach", Stat::Reach, "+%d%% reach", "Long", "of the Far Hand", 5, 10, 15, Rarity::Common, {W::Weapon}},
 		{"dash", Stat::DashCd, "Dash %d%% sooner", "Restless", "of Shadows", 6, 12, 20, Rarity::Common, {W::Feet}},
 		{"ready", Stat::Cooldown, "Abilities %d%% sooner", "Wise", "of the Mind", 3, 6, 15, Rarity::Common, {W::Head, W::Neck, W::Chest}},
@@ -122,6 +122,12 @@ std::vector<std::pair<int, int>> Gear::compare(Cls c, const Item& it, const Item
 	}
 	up.insert(up.end(), down.begin(), down.end());
 	return up;
+}
+
+const char* Gear::same(Cls c, const Item& it) const
+{
+	for (const auto& q : it.powers) { const PowerDef& d = powerDefs()[static_cast<size_t>(q.first)]; if (sum[static_cast<size_t>(c)][static_cast<size_t>(d.stat)] >= d.cap) return "At the limit"; }
+	return "No difference";
 }
 
 bool Gear::fits(const Item& it, Cls c, GearSpot s) { const BaseDef& d = it.def(); return spotDef(s).open && spotDef(s).wear == d.wear && (d.hero < 0 || d.hero == static_cast<int>(c)); }
