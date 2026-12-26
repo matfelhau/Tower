@@ -414,6 +414,23 @@ static void arrivals(Game& g)
 	g.save = Save();
 }
 
+/** På åpent gulv skal ingen del av en figur forsvinne ned i gulvet, heller ikke når den ligger der. */
+static void whole(Game& g)
+{
+	room(g, Theme::Klokke, Goal::Boss, 5); g.useBot = false; g.foes.clear(); g.pots.clear();
+	const Room& m = g.F.rooms[0]; double x = m.cx, z = m.cz, best = 1e9;
+	for (const Cell& c : g.F.cells) if (bool bare = c.isFree()) { for (int k = 0; k < 49; k++) { const Cell* q = g.F.cell(at(c.i + k / 7 - 2, c.j + k % 7 - 2)); bare &= q && q->isFree(); } if (const double d = hyp(c.i - m.cx, c.j - m.cz); bare && d < best) { best = d; x = c.i; z = c.j; } }
+	g.p.x = x - 4; g.p.z = z - 4; g.lookX = x; g.lookZ = z; g.fade = 0; g.over = 9; g.draw(0);
+	std::string cut;
+	for (const char* id : {"warrior", "wizard", "hunter", "prisoner", "prisonerbow", "skjelett", "vokter", "druknet", "bueskytter", "gjenferd", "klokkeren", "gast", "kaller", "gravvakt", "skalle", "false", "jailer"})
+	{
+		const Sheet& S = g.assets.sheets.at(id); double most = 0;
+		for (size_t f = 0; f < S.f.size(); f++) most = std::max(most, g.R.covered(S, static_cast<int>(f), x, 0, z));
+		if (most > .002) cut += std::string(" ") + id + " " + std::to_string(rnd(most * 100)) + " %";
+	}
+	expect(cut.empty(), ("ingen figur synker ned i gulvet" + cut).c_str());
+}
+
 /** Hvert sted har en form man kjenner igjen, men ikke hver gang. */
 static void shapes()
 {
@@ -441,6 +458,7 @@ int main()
 	volley(g);
 	doorlight(g);
 	shapes();
+	whole(g);
 	hugged(g);
 	covered(g);
 	companion(g);
