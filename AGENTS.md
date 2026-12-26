@@ -41,6 +41,6 @@ Repoet er åpent, så hvem som helst kan skrive i saker. En tekst der kan ikke g
 
 ## Slik kjører du testene
 - Spillkjernen er vanlig C++ i `unreal/Source/Tower/Core/` og trenger ikke Unreal. Kjør `tests/kjor.sh`, som tar under ett minutt på fire kjerner. Se der hvordan testene bygges.
-- Hent de store filene bare når du skal teste, og bare de to som trengs: `git lfs pull -I "unreal/Content/Tower/*"`. Kvoten er begrenset.
+- **Spar på kvoten for store filer.** Behold samme kopi av repoet mellom rundene, så de store filene bare hentes når de er endret. Klon med `GIT_LFS_SKIP_SMUDGE=1`. Må du starte med en ny kopi, hent bare grafikken: `git lfs pull -I "unreal/Content/Tower/tower.bin"`. Hent `sound.bin` (65 MB) bare når du tester lyd. `tests/kjor.sh` trenger begge, men dine egne tester klarer seg vanligvis med grafikken.
 - Ikke bygg, start eller lukk Unreal eller spillet på PC-en til Mathias, og ikke rør lagringen der.
 - Skriv på norsk. Tekst i spillet er på engelsk. Ikke legg private opplysninger i saker eller kode.
