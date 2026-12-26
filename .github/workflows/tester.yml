@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   kjernen:
-    # Minnesjekken er egne jobber, så den vanlige kjøringen ikke blir tregere. Den er delt i to for å holde seg godt under tidsgrensen
+    # Minnesjekken er egne jobber, så den vanlige kjøringen ikke blir tregere. Den er delt i tre for å holde seg godt under tidsgrensen
     strategy:
       fail-fast: false
       matrix:
@@ -18,9 +18,11 @@ jobs:
           - navn: kjernen
             valg: ""
           - navn: minnesjekk 1
-            valg: minne 1/2
+            valg: minne 1/3
           - navn: minnesjekk 2
-            valg: minne 2/2
+            valg: minne 2/3
+          - navn: minnesjekk 3
+            valg: minne 3/3
     name: ${{ matrix.navn }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
