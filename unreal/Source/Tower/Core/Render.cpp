@@ -894,7 +894,11 @@ int Canvas::textWidth(const std::string& s, int scale) const
 /** Store bokstaver er 10 piksler høye og begynner i y. Linjehøyden er 14. Begge ganges med scale. */
 void Canvas::text(int x, int y, const std::string& s, u32 c, int scale, bool outline, bool title)
 {
-	if (notes) notes->push_back({x, y, textWidth(s, scale), 10 * scale});
+	if (notes)
+	{
+		const int l = std::max(x, box[0]), t = std::max(y, box[1]), r = std::min(x + textWidth(s, scale), box[2]), b = std::min(y + 10 * scale, box[3]);
+		if (r > l && b > t) notes->push_back({l, t, r - l, b - t});
+	}
 	static const u32 T[4] = {hexColor("#fff6dc"), hexColor("#e8cf9a"), hexColor("#c08a5a"), hexColor("#7c4438")};
 	for (int pass = outline ? 0 : 1; pass < 2; pass++)
 	{

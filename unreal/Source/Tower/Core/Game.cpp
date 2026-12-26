@@ -131,6 +131,7 @@ void Game::loadFloor(const FloorSpec& spec, bool realRun)
 {
 	foes.clear(); shots.clear(); souls.clear(); pots.clear(); rings.clear(); bits.clear(); fx.clear(); spells.clear(); candles.clear();
 	laterT = 0; hits.clear(); floorNo++;
+	for (Player& h : party) h.rainT = h.shieldT = h.shield = 0; // evner blir igjen i etasjen de ble brukt
 	F = spec.hub ? buildHub() : buildFloor(spec);
 	Rng r(spec.seed);
 	got = 0; open = false; ft = 0; tideN = 0; win = 0; laterT = 0;

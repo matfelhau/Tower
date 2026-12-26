@@ -110,15 +110,19 @@ int oldSkillCost(const std::string& id);
 struct Talents
 {
 	std::array<int, SlotCount> slots{{-1, -1, -1}};
-	bool has(int i) const { return owned[static_cast<size_t>(i)]; }
+	bool has(int i) const { return paid[static_cast<size_t>(i)] > 0; }
 	int stat(Stat s) const { return sum[static_cast<size_t>(s)]; }
 	/** Kan kjøpes hvis sjelene strekker til. */
 	bool ready(Cls c, int i) const;
-	bool add(Cls c, int i);
-	int spent(Cls c) const;
+	/** Uten price regnes dagens pris. */
+	bool add(Cls c, int i, int price = 0);
+	/** Det spilleren faktisk har betalt. Det er dette som gis tilbake, også om prisene endres i en ny utgave. */
+	int spent() const;
+
+	int price(int i) const { return paid[static_cast<size_t>(i)]; }
 
 private:
-	std::array<bool, TalentCount> owned{}; std::array<int, static_cast<size_t>(Stat::Count)> sum{};
+	std::array<int, TalentCount> paid{}; std::array<int, static_cast<size_t>(Stat::Count)> sum{};
 };
 struct BranchDef { const char* name; const char* text; u32 color; };
 const BranchDef& branchDef(int i);

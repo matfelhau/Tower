@@ -303,7 +303,6 @@ static void input(Game& g, const std::string& dir)
 	key(&Input::pause); expect(g.mode == Mode::Pause, "pause");
 	key(&Input::down); key(&Input::accept); expect(g.mode == Mode::Settings, "innstillinger fra pause"); ppm(g, dir + "/innstillinger.ppm");
 	key(&Input::left); expect(std::fabs(g.save.volume - .7) < .001, "volum ned med pil");
-	{ Input in; in.hasMouse = in.mouseMoved = in.click = in.attackByMouse = true; in.mouseX = (g.U.W / 14 + 130 + 80.) / g.U.W; in.mouseY = (g.U.H / 2 - 70.) / g.U.H; g.tick(1 / 60., in); expect(std::fabs(g.save.volume - .5) < .03, "drar volumet med musen"); }
 	key(&Input::back); expect(g.mode == Mode::Pause, "tilbake til pause");
 	key(&Input::pause); expect(g.mode == Mode::Play, "fortsetter");
 	g.p.hp = 0; g.over = .05; g.cause = "Skeleton";
@@ -350,7 +349,7 @@ static void input(Game& g, const std::string& dir)
 		// En lagring fra v4 skal leses uten tap
 		Save old; old.read("class=2\nvolume=60\neffects=90\nambience=40\nsouls=87\nskill=1 heart\nskill=1 edge\ncleared=1 steps\nghostdoor=1\nghost=2 1\nruns=9\nwins=2\nbest=5\ntime=1234\nkill=77 skjelett\nslain=3 Skeleton\nplayed=9 hunter\ncount=55 arrows\nlog=hunter door 0 seed 1\n");
 		Save again; again.read(old.write());
-		for (const Save* q : {&old, &again}) expect(q->cls == Cls::Hunter && q->souls == 87 + 8 + 8 && q->tree(Cls::Hunter).spent(Cls::Hunter) == 0 && q->done("steps") && !q->done("bell") && q->hasGhost && q->stats.runs == 9 && q->stats.wins == 2 && q->stats.kills.at("skjelett") == 77 && q->stats.count.at("arrows") == 55 && q->stats.log.size() == 1, "v4-lagring leses uten tap");
+		for (const Save* q : {&old, &again}) expect(q->cls == Cls::Hunter && q->souls == 87 + 8 + 8 && q->tree(Cls::Hunter).spent() == 0 && q->done("steps") && !q->done("bell") && q->hasGhost && q->stats.runs == 9 && q->stats.wins == 2 && q->stats.kills.at("skjelett") == 77 && q->stats.count.at("arrows") == 55 && q->stats.log.size() == 1, "v4-lagring leses uten tap");
 		again.pending = 4; { Save q; q.read(again.write()); expect(q.souls == 107 && q.pending == 0, "sjeler fra en avbrutt runde telles én gang"); } again.pending = 0;
 		expect(again.write().find("version=6") == 0, "lagringen har versjonsnummer");
 	}

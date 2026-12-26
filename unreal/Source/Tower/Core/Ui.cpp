@@ -30,7 +30,7 @@ std::string Save::write() const
 	{
 		const Talents& T = trees[static_cast<size_t>(c)];
 		const std::string who = classDef(static_cast<Cls>(c)).id;
-		for (int i = 0; i < TalentCount; i++) if (T.has(i)) o << "talent=1 " << who << " " << talentDefs(static_cast<Cls>(c))[static_cast<size_t>(i)].id << "\n";
+		for (int i = 0; i < TalentCount; i++) if (T.has(i)) o << "talent=" << T.price(i) << " " << who << " " << talentDefs(static_cast<Cls>(c))[static_cast<size_t>(i)].id << "\n";
 		for (int i = 0; i < SlotCount; i++) if (T.slots[static_cast<size_t>(i)] >= 0) o << "slot=" << i << " " << who << " " << abilityDef(static_cast<Ability>(T.slots[static_cast<size_t>(i)])).talent << "\n";
 	}
 	for (const std::string& d : cleared) o << "cleared=1 " << d << "\n";
@@ -92,7 +92,7 @@ void Save::read(const std::string& s)
 				if (i < 0) continue;
 				Talents& T = tree(hero);
 				const TalentDef& d = talentDefs(hero)[static_cast<size_t>(i)];
-				if (k == "talent") { known = true; T.add(hero, i); }
+				if (k == "talent") { known = true; T.add(hero, i, n); }
 				else if (n >= 0 && n < SlotCount && T.has(i) && d.stat == Stat::Ability)
 				{
 					// Talentene står først i filen, så evnen har alt fått en plass. Den flyttes hit

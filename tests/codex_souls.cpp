@@ -29,7 +29,7 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 	auto sum = [&](Stat s) { int n = 0; for (int i = 0; i < TalentCount; ++i) if (owned[i] && D[i].stat == s) n += D[i].amount; return n; };
 	auto verify = [&](int pending = 0) {
 		check(g.save.souls >= 0 && g.save.souls + spent + pending == earned, "saldo");
-		for (int c = 0; c < 3; ++c) if (static_cast<Cls>(c) != hero) check(!g.save.trees[c].spent(static_cast<Cls>(c)), "de andre heltene");
+		for (int c = 0; c < 3; ++c) if (static_cast<Cls>(c) != hero) check(!g.save.trees[c].spent(), "de andre heltene");
 		for (int i = 0; i < TalentCount; ++i)
 			check(tree().has(i) == owned[i], D[i].id);
 		for (int k = 1; k < static_cast<int>(Stat::Count); ++k) check(g.stat(g.p, static_cast<Stat>(k)) == sum(static_cast<Stat>(k)), "virkning");
@@ -47,7 +47,7 @@ static void sequence(const std::vector<u8>& data, unsigned seed)
 		verify();
 	};
 	auto button = [&](const char* label) {
-		g.layout();
+		g.whole = true; g.window();
 		for (const auto& b : g.buttons) if (b.label == label) return b.id;
 		check(false, label);
 		return -1;

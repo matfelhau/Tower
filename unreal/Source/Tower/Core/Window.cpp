@@ -122,6 +122,7 @@ void Game::openWindow(Mode m)
 {
 	if (!windowed()) behind = mode;
 	if (!tabFits(m)) return;
+	in_.back = in_.pause = in_.tabLeft = in_.tabRight = in_.zoom = in_.accept = false; in_.open = {}; // samme trykk skal ikke gjøre noe mer i vinduet
 	mode = m; pick = 0; nodeOver = -1; grab = false; drag = 0; panT = 0; buttons.clear();
 	if (behind == Mode::Play) saveDirty = true;
 	audio.play(Sfx::Click);
@@ -166,14 +167,26 @@ void Game::steer()
 	if (now->value >= 0 && dx) { slide(now->id, std::round(now->value * 10 + dx) / 10); audio.play(Sfx::Click); return; }
 	if (dx || dy)
 	{
-		// Nærmeste valg i den retningen. Fra et talent velges et annet talent hvis det finnes ett
+		// Nærmeste valg i den retningen
+		if (pick >= FirstSkill)
+		{
+			// Treet er større enn vinduet, så talentene måles i treet og ikke etter hva som vises
+			const std::vector<TalentDef>& D = talentDefs(save.cls); const TalentDef& from = D[static_cast<size_t>(node)];
+			int to = -1; double near = 1e9;
+			for (int i = 0; i < TalentCount; i++)
+			{
+				const double x = (D[static_cast<size_t>(i)].x - from.x) * StepX, y = (D[static_cast<size_t>(i)].y - from.y) * StepY, a = x * dx + y * dy, d = a + 2.5 * (std::fabs(x * dy) + std::fabs(y * dx));
+				if (a > 4 && d < near) { near = d; to = i; }
+			}
+			if (to >= 0) { node = to; pick = FirstSkill + to; audio.play(Sfx::Click); return; }
+		}
 		const Button* best = nullptr; double bd = 1e9;
 		for (const Button& b : buttons)
 		{
 			if (b.id >= FirstTab && b.id < FirstSide) continue;
 			if (b.id == Shut) continue;
 			const double x = b.x + b.w / 2. - now->x - now->w / 2., y = b.y + b.h / 2. - now->y - now->h / 2., a = x * dx + y * dy, c = std::fabs(x * dy) + std::fabs(y * dx);
-			const double d = a + c * (pick >= FirstSkill ? 2.5 : 1.2) + (pick >= FirstSkill && b.id < FirstSkill ? 2000 : 0);
+			const double d = a + c * 1.2;
 			if (a > 4 && d < bd) { bd = d; best = &b; }
 		}
 		if (best) { pick = best->id; if (pick >= FirstSkill) node = pick - FirstSkill; audio.play(Sfx::Click); }
@@ -392,7 +405,7 @@ void Game::talents()
 	}
 	const int foot = pane.Y + pane.H - 20;
 	bigButton(LearnIt, lx, foot - 34, lw, label, can && nodeOver < 0);
-	const bool spent = may && T.spent(save.cls) > 0; const int half = (lw - 6) / 2;
+	const bool spent = may && T.spent() > 0; const int half = (lw - 6) / 2;
 	bigButton(Zoom, lx, foot, spent ? half : lw, whole ? "Zoom in" : spent ? "Overview" : "Show whole tree", true);
 	if (spent) bigButton(Forget, lx + half + 6, foot, lw - half - 6, "Forget all", true);
 }
@@ -587,8 +600,8 @@ void Game::records()
 	else
 	{
 		static const char* const Head[] = {"Hero", "Door", "Floor", "Time", "Slain", "Ended by"};
-		const double at_[] = {0, .16, .42, .52, .63, .74};
-		auto cx = [&](int i) { return x + 6 + rnd(at_[i] * w); };
+		const double at_[2][6] = {{0, .16, .42, .52, .63, .74}, {0, .13, .43, .53, .63, .72}};
+		auto cx = [&](int i) { return x + (s ? 2 : 6) + rnd(at_[s][i] * w); };
 		for (int i = 0; i < 6; i++) U.text(cx(i), Y, Head[i], Dim, 1, true);
 		const int step = s ? 26 : 32, most = (pane.H - 20) / step;
 		if (climbs.empty()) U.text(x + 6, Y + 30, "Your climbs will be written here.", Dim, 1, true);

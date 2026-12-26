@@ -42,9 +42,10 @@ struct Keys
 	}
 	bool press(Input& in, const std::string& k) const
 	{
-		const std::map<std::string, bool Input::*> field = {{"dash", &Input::dash}, {"pause", &Input::pause}, {"map", &Input::map}, {"use", &Input::use}, {"up", &Input::up}, {"down", &Input::down}, {"left", &Input::left}, {"right", &Input::right}, {"accept", &Input::accept}, {"back", &Input::back}, {"click", &Input::click}, {"usesPad", &Input::usesPad}};
+		const std::map<std::string, bool Input::*> field = {{"dash", &Input::dash}, {"pause", &Input::pause}, {"tabLeft", &Input::tabLeft}, {"tabRight", &Input::tabRight}, {"zoom", &Input::zoom}, {"use", &Input::use}, {"up", &Input::up}, {"down", &Input::down}, {"left", &Input::left}, {"right", &Input::right}, {"accept", &Input::accept}, {"back", &Input::back}, {"click", &Input::click}, {"usesPad", &Input::usesPad}};
 		const auto q = of.find(k);
 		if (q != of.end()) for (int i = 0; i < SlotCount; i++) if (q->second.count("cast[" + std::to_string(i) + "]")) in.cast[static_cast<size_t>(i)] = true;
+		if (q != of.end()) for (size_t i = 0; i < in.open.size(); i++) if (q->second.count("open[" + std::to_string(i) + "]")) in.open[i] = true;
 		if (q == of.end()) return false;
 		for (const std::string& f : q->second) if (field.count(f)) in.*field.at(f) = true;
 		return true;
@@ -353,13 +354,13 @@ static void kontroll()
 	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.mode == Mode::Play && q.g.F.spec.hub, "kontroller: A starter spillet"); q.wait(1);
 	q.g.save.souls = 100;
 	auto by = [&](int cell) { for (const int m : {cell + 1, cell + GridN, cell - 1, cell - GridN}) if (q.g.F.cells[static_cast<size_t>(m)].isFree()) return q.walk(m); return false; };
-	by(q.g.F.altar); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Skills && !q.g.save.tree(q.g.save.cls).spent(q.g.save.cls), "kontroller: Y åpner alteret uten å kjøpe noe");
-	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.save.tree(q.g.save.cls).spent(q.g.save.cls) > 0, "kontroller: A kjøper et talent");
+	by(q.g.F.altar); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Skills && !q.g.save.tree(q.g.save.cls).spent(), "kontroller: Y åpner alteret uten å kjøpe noe");
+	q.key("Gamepad_FaceButton_Bottom"); expect(q.g.save.tree(q.g.save.cls).spent() > 0, "kontroller: A kjøper et talent");
 	q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play, "kontroller: B lukker alteret");
 	by(q.g.F.stone); q.key("Gamepad_FaceButton_Top"); expect(q.g.mode == Mode::Records, "kontroller: Y leser steinen"); q.key("Gamepad_FaceButton_Right");
 	by(q.g.F.posts[0]); const Cls was = q.g.p.cls; q.key("Gamepad_FaceButton_Top"); expect(q.g.p.cls != was, "kontroller: Y bytter helt");
 	q.key("Gamepad_Special_Right"); expect(q.g.mode == Mode::Pause, "kontroller: Start gir pause"); q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play, "kontroller: B lukker pausen");
-	q.key("Gamepad_Special_Left"); expect(q.g.mode == Mode::Pause, "kontroller: Back viser kartet"); q.key("Gamepad_Special_Left"); expect(q.g.mode == Mode::Play, "kontroller: Back lukker kartet");
+	q.key("Gamepad_Special_Left"); expect(q.g.mode == Mode::Character, "kontroller: Back åpner vinduet"); q.key("Gamepad_Special_Left"); expect(q.g.mode == Mode::Play, "kontroller: Back lukker det igjen");
 	expect(q.enter(0) && q.g.run.door == 0, "kontroller: går inn døren med spaken");
 	q.g.useBot = false; q.g.foes.clear(); q.wait(.5);
 	{
@@ -377,7 +378,7 @@ static void kontroll()
 		at_(n.g.F.altar); n.key(k);
 		const bool e = std::string(k) == "Enter"; // Enter åpner og velger i samme trykk
 		auto check = [&](bool ok, const std::string& what) { expect(ok, what); };
-		check(n.g.mode == Mode::Skills && !n.g.save.tree(n.g.save.cls).spent(n.g.save.cls), std::string(k) + " åpner alteret uten å kjøpe noe");
+		check(n.g.mode == Mode::Skills && !n.g.save.tree(n.g.save.cls).spent(), std::string(k) + " åpner alteret uten å kjøpe noe");
 		n.g.mode = Mode::Play; n.wait(.1);
 		at_(n.g.F.stone); n.key(k);
 		check(n.g.mode == Mode::Records, std::string(k) + " åpner steinen og lar den stå åpen");
@@ -405,7 +406,7 @@ static void skjerm()
 			for (size_t i = 0; i < q.g.buttons.size(); i++) for (size_t k = 0; k < i; k++) { const Button &a = q.g.buttons[i], &b = q.g.buttons[k]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) off += std::string(" ") + where + ": overlapp"; }
 		};
 		q.g.showMenu(); fits("meny");
-		for (const auto& m : {std::pair<Mode, const char*>{Mode::Settings, "innstillinger"}, {Mode::Records, "rekorder"}, {Mode::News, "nytt"}, {Mode::Skills, "ferdigheter"}, {Mode::Pause, "pause"}, {Mode::Ask, "spørsmål"}, {Mode::End, "slutt"}}) { q.g.mode = m.first; fits(m.second); }
+		for (const auto& m : {std::pair<Mode, const char*>{Mode::News, "nytt"}, {Mode::Pause, "pause"}, {Mode::Ask, "spørsmål"}, {Mode::End, "slutt"}}) { q.g.mode = m.first; fits(m.second); }
 		expect(covers && off.empty(), size + ": bildet dekker skjermen, og alle knappene er synlige" + off);
 		q.g.showMenu(); q.wait(.1); q.g.layout();
 		Button b; for (const Button& e : q.g.buttons) if (e.label == "Settings") b = e;
@@ -418,6 +419,96 @@ static void skjerm()
 		const double x = q.g.p.x; const int hp = q.g.p.hp; bool ok = true;
 		for (int i = 0; i < 40; i++) { const auto& s = Screens[static_cast<size_t>(i * 5 % 14)]; q.g.resize(s[0], s[1]); q.wait(.05); ok &= q.g.mode == Mode::Play && q.g.R.FB.size() == static_cast<size_t>(q.g.R.VW * q.g.R.VH); }
 		expect(ok && q.g.p.x == x && q.g.p.hp == hp, "størrelsen kan byttes midt i spillet uten at noe går galt");
+	}
+}
+
+// ---------------------------------------------------------------- vinduet med faner
+static void vindu()
+{
+	const Mode All[] = {Mode::Character, Mode::Skills, Mode::Journal, Mode::Map, Mode::Records, Mode::Settings};
+	const int Pages[] = {1, 1, 1, 1, 3, 4};
+	auto point = [](Play& q, double x, double y, bool click) { Input in; in.hasMouse = in.mouseMoved = true; in.click = in.attackByMouse = click; in.mouseX = x * q.g.uiScale() / (q.g.viewW * q.g.scale()); in.mouseY = y * q.g.uiScale() / (q.g.viewH * q.g.scale()); q.g.tick(1 / 60., in); };
+	auto find = [](Play& q, int id) { for (const Button& b : q.g.buttons) if (b.id == id) return b; return Button{0, 0, 0, 0, 0, "", 1}; };
+	auto click = [&](Play& q, int id) { const Button b = find(q, id); if (!b.id) return false; point(q, b.x + b.w / 2., b.y + b.h / 2., true); q.g.tick(1 / 60., Input()); return true; };
+	{
+		Play q; q.g.save = Save(); q.g.enterHub(); q.wait(.5);
+		const char* Key[] = {"C", "T", "J", "M", "L"}; bool ok = true;
+		for (int i = 0; i < 5; i++) { q.key(Key[i]); ok &= q.g.mode == All[i]; q.key(Key[i]); ok &= q.g.mode == Mode::Play; }
+		q.key("Tab"); ok &= q.g.mode == Mode::Map; q.key("T"); ok &= q.g.mode == Mode::Skills; q.key("Escape"); ok &= q.g.mode == Mode::Play;
+		expect(ok, "hver fane har en tast som åpner og lukker den");
+		q.key("C"); ok = true; for (int i = 1; i <= 6; i++) { q.key("Gamepad_RightShoulder"); ok &= q.g.mode == All[i % 6]; } q.key("Gamepad_LeftShoulder"); ok &= q.g.mode == Mode::Settings;
+		expect(ok, "kontroller: skulderknappene går gjennom alle fanene"); q.key("Gamepad_FaceButton_Right"); expect(q.g.mode == Mode::Play, "kontroller: B lukker vinduet");
+	}
+	{
+		Play q; q.room(); q.g.useBot = false; q.g.save.souls = 999; Actor& f = q.foe(Foe::Skjelett, 3); q.wait(.2);
+		q.key("M"); const double x = f.x, time = q.g.run.time; const int hp = q.g.p.hp; q.wait(3); expect(f.x == x && q.g.run.time == time && q.g.p.hp == hp, "spillet står stille mens vinduet er åpent");
+		q.key("T"); q.key("Enter"); expect(!q.g.save.tree(q.g.save.cls).spent() && q.g.save.souls == 999, "talenter kan leses, men ikke kjøpes, midt i en runde"); q.key("Escape");
+		q.key("Escape"); expect(q.g.mode == Mode::Pause, "Escape gir pause"); q.key("S"); q.key("Enter"); expect(q.g.mode == Mode::Settings, "pausen åpner Settings"); q.key("Escape"); expect(q.g.mode == Mode::Pause, "og Escape går tilbake til pausen"); q.key("Escape"); expect(q.g.mode == Mode::Play, "Escape lukker pausen");
+	}
+	{
+		Play q; q.g.save = Save(); q.g.showMenu(); q.wait(.1); q.key("S"); q.key("Enter"); expect(q.g.mode == Mode::Records && !find(q, 43).id && find(q, 41).id, "fra menyen er kartet borte, og resten er der"); q.key("T"); q.key("Enter"); expect(!q.g.save.tree(q.g.save.cls).spent(), "menyen selger ikke talenter"); q.key("Escape"); expect(q.g.mode == Mode::Menu, "Escape går tilbake til menyen");
+	}
+	{
+		// Musen velger først, og kjøper med knappen
+		Play q; q.g.save = Save(); q.g.save.souls = 100; q.g.enterHub(); q.wait(.3); q.key("T"); q.wait(.4);
+		const int i = talentIndex(q.g.save.cls, "keen"); expect(click(q, 100 + i) && q.g.node == i && !q.g.save.tree(q.g.save.cls).spent(), "et klikk velger et talent uten å kjøpe det");
+		point(q, 5, 5, false); expect(click(q, 32) && q.g.save.tree(q.g.save.cls).has(i), "knappen Learn kjøper det"); expect(click(q, 34) && q.g.save.souls == 100 && !q.g.save.tree(q.g.save.cls).spent(), "Forget all gir alt tilbake");
+		const double was = q.g.panX; const Button b = find(q, 100 + i); const double x = b.x + 60, y = b.y + 40; point(q, x, y, true); for (int k = 0; k < 10; k++) { Input in; in.hasMouse = in.mouseMoved = in.attackByMouse = true; in.mouseX = (x + k * 5) * q.g.uiScale() / (q.g.viewW * q.g.scale()); in.mouseY = y * q.g.uiScale() / (q.g.viewH * q.g.scale()); q.g.tick(1 / 60., in); }
+		expect(q.g.panX > was + 30, "treet kan dras med musen");
+		q.key("Z"); expect(q.g.whole, "Z viser hele treet"); q.wait(.1); int n = 0; for (const Button& e : q.g.buttons) n += e.id >= 100; expect(n == TalentCount, "alle talentene er synlige da");
+	}
+	{
+		// Alle talentene kan nås med piltastene
+		bool all = true;
+		for (const bool whole : {false, true}) for (int c = 0; c < 3; c++)
+		{
+			Play q; q.g.save = Save(); q.g.save.cls = static_cast<Cls>(c); q.g.resize(1280, 720); q.g.enterHub(); q.wait(.2); q.key("T"); q.g.whole = whole; q.wait(.3);
+			std::set<int> found{q.g.node}; std::vector<int> next{q.g.node};
+			while (!next.empty())
+			{
+				const int from = next.back(); next.pop_back();
+				for (const char* k : {"Up", "Down", "Left", "Right"}) { q.g.node = from; q.g.pick = 100 + from; q.wait(.7); q.key(k); if (q.g.pick >= 100 && found.insert(q.g.node).second) next.push_back(q.g.node); }
+			}
+			all &= found.size() == static_cast<size_t>(TalentCount);
+			for (int i = 0; i < TalentCount; i++) if (!found.count(i)) std::printf("  nås ikke: %s, helt %d, hele treet %d\n", talentDefs(static_cast<Cls>(c))[static_cast<size_t>(i)].id, c, whole);
+		}
+		expect(all, "piltastene når alle talentene, tett på og med hele treet");
+	}
+	{
+		Play q; q.g.enterHub(); q.wait(.5); q.g.p.x += 0; const std::array<int, 3> b = q.g.barAt(3);
+		point(q, b[0] + 9, b[1] + 9, false); point(q, b[0] + 9, b[1] + 9, true); expect(q.g.mode == Mode::Map, "de små knappene åpner vinduet");
+		Play r; r.room(); r.g.useBot = false; r.foe(Foe::Vakt, 3); r.wait(.4); const std::array<int, 3> e = r.g.barAt(3);
+		point(r, e[0] + 9, e[1] + 9, false); point(r, e[0] + 9, e[1] + 9, true); r.wait(.05); expect(r.g.danger && r.g.mode == Mode::Play && r.g.p.cd > 0, "i kamp blir et klikk der et slag");
+	}
+	{
+		Play q; q.g.save = Save(); q.g.enterHub(); q.key("L"); q.key("E"); for (int i = 0; i < 1; i++) click(q, 51);
+		click(q, 27); click(q, 25); const bool off = !q.g.save.flash && q.g.flipFull; q.g.slide(24, 0); Save s; s.read(q.g.save.write());
+		expect(off && !s.flash && s.shake < .001 && s.fadeBar && !s.numbers, "valgene i Settings virker og lagres");
+		q.g.shake = 0; q.g.kick(.5, 0); expect(q.g.shake == 0, "uten risting står skjermen i ro"); click(q, 30); expect(q.g.save.flash && q.g.save.shake == 1, "Reset setter dem tilbake");
+	}
+	{ Play q; q.g.showMenu(); q.wait(.1); q.g.openWindow(Mode::Settings); q.wait(.1); const Button b = find(q, 20); point(q, b.x + b.w * .25, b.y + 9, true); const bool a = std::fabs(q.g.save.volume - .25) < .02; Input in; in.hasMouse = in.mouseMoved = in.attackByMouse = true; in.mouseX = (b.x + b.w * .75) * q.g.uiScale() / (q.g.viewW * q.g.scale()); q.g.tick(1 / 60., in); expect(a && std::fabs(q.g.save.volume - .75) < .02, "lyden kan dras med musen"); }
+	{ Play q; bool ok = true; for (int c = 0; c < 3; c++) for (const TalentDef& d : talentDefs(static_cast<Cls>(c))) { static const std::map<std::string, std::string> Loan = {{"boneshield", "bshield"}, {"slam", "leap"}, {"ricochet", "rico"}, {"frostnova", "tomb"}}; const auto l = Loan.find(d.id); if (!q.g.assets.icons.count(l == Loan.end() ? d.id : l->second)) { ok = false; std::printf("  mangler ikon: %s\n", d.id); } } expect(ok, "alle talentene har et ikon"); }
+	// Ingen tekst går utenfor vinduet eller over en annen tekst, på noen skjerm
+	for (const auto& z : Screens) for (const bool large : {false, true})
+	{
+		Play q; q.g.save = Save(); q.g.save.large = large; q.g.save.souls = 21450; Stats& S = q.g.save.stats; S.runs = 1340; S.wins = 211; S.best = 15; S.time = 400000;
+		for (const char* k : {"damage", "swings", "arrows", "bolts", "abilities", "hits taken", "souls", "candles", "broken", "dashes", "steps"}) S.count[k] = 1234567;
+		for (int i = 0; i < 12; i++) S.kills[foeDef(static_cast<Foe>(i)).id] = 12345; S.deaths["Your Former Self"] = 5; S.byClass["hunter"] = 1234;
+		S.log.assign(20, "hunter door 2 seed 1 loop 3 floor 15 klokke 59:59 kills 1234 damage 1 souls 9 Your Former Self"); S.log.push_back("warrior door 1 seed 1 loop 1 floor 5 klokke 17:51 kills 65 damage 9 souls 9 victory");
+		q.g.resize(z[0], z[1]); if (large && !q.g.roomForLarge) continue;
+		q.g.startRun(1); for (int i = 0; i < 64; i++) q.g.save.learn(q.g.save.cls, i); q.wait(.3); std::string bad;
+		for (int m = 0; m < 6; m++) for (int k = 0; k < (m == 1 ? 64 : m == 2 ? 10 : Pages[m]); k++)
+		{
+			q.g.openWindow(All[m]); if (m == 1) q.g.node = k; else if (m == 2) q.g.foePick = k; else q.g.page[static_cast<size_t>(m)] = k;
+			q.g.padUsed = k % 2; q.wait(.05); std::vector<std::array<int, 4>> t; q.g.U.notes = &t; q.g.tick(1 / 60., Input()); q.g.U.notes = nullptr;
+			const auto& P = q.g.pane; const int tree = P.X + P.W - (P.small ? 178 : 232) - 10; const std::string at_ = " " + std::to_string(m) + "/" + std::to_string(k);
+			// Inne i treet kan navn og priser ligge delvis utenfor utsnittet
+			if (m == 1) t.erase(std::remove_if(t.begin(), t.end(), [&](const std::array<int, 4>& e) { return e[0] < tree && e[1] >= P.Y - 10; }), t.end());
+			for (size_t i = 0; i < t.size(); i++) { const auto& a = t[i]; if (a[0] < P.x + 4 || a[1] < P.y || a[0] + a[2] > P.x + P.w - 2 || a[1] + a[3] > P.y + P.h) bad += at_ + " utenfor"; for (size_t j = 0; j < i; j++) { const auto& b = t[j]; if (a[2] && b[2] && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) bad += at_ + " overlapp"; } }
+			for (size_t i = 0; i < q.g.buttons.size(); i++) for (size_t j = 0; j < i; j++) { const Button &a = q.g.buttons[i], &b = q.g.buttons[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) bad += at_ + " knapper"; }
+			if (bad.size() > 200) break;
+		}
+		expect(bad.empty(), std::to_string(z[0]) + "x" + std::to_string(z[1]) + (large ? " stor tekst" : "") + ": alt i vinduet får plass" + bad.substr(0, 200));
 	}
 }
 
@@ -517,6 +608,15 @@ static void evner()
 		}
 		expect(ok, "tilfeldige blandinger av talenter tåler kamp");
 	}
+	{
+		Play q; q.room(Cls::Hunter); give(q, {"rain"}); q.g.cast(q.g.p, 0); q.g.p.shield = 2; q.g.p.shieldT = 8; q.g.loadFloor(q.g.F.spec, false);
+		expect(q.g.p.rainT <= 0 && q.g.p.shield == 0, "evner som er i bruk, følger ikke med til neste etasje");
+	}
+	{
+		// Prisen som ble betalt, står i lagringen
+		Save s; s.read("version=6\nsouls=5\ntalent=7 warrior heart\n"); Save t; t.read(s.write()); const int kept = t.tree(Cls::Warrior).spent(); t.forget(Cls::Warrior);
+		expect(kept == 7 && t.souls == 12, "Forget all gir tilbake det som ble betalt, også når prisen er endret");
+	}
 }
 
 // ---------------------------------------------------------------- lagring
@@ -569,7 +669,7 @@ static void lagring()
 		f.st = St::Chase; q.g.hitFoe(f, q.g.p, 2, 1, 0, 0);
 		q.g.p.inv = q.g.p.dash = 0; q.g.hurt(q.g.p, 1, foeDef(Foe::Skjelett).name);
 		expect(n(q.g.save, "first.foe.skjelett") > 20000 && n(q.g.save, "dealt.foe.skjelett") == 2 && n(q.g.save, "taken.foe.skjelett") == 1, "møte og skade begge veier føres per fiende");
-		q.g.run.time = 90; q.g.pause(true); q.wait(.05); for (const Button& b : std::vector<Button>(q.g.buttons)) if (b.label == "Return to the Hearth") q.g.press(b.id, 0);
+		q.g.run.time = 90; q.g.pause(true); q.wait(.05); for (const Button& b : std::vector<Button>(q.g.buttons)) if (b.label == "Return to the Hearth") q.g.press(b.id);
 		expect(n(q.g.save, "time.hero.warrior") == 90, "tiden føres på helten, også når runden forlates");
 
 		const DoorDef& D = doorDefs()[1]; const std::string boss = std::string(".boss.") + foeDef(D.boss).id;
@@ -617,9 +717,9 @@ static void lagring()
 			{
 				const Cls c = static_cast<Cls>(q.range(0, 2)); const int i = q.range(0, TalentCount - 1), was = s.souls; const bool can = s.tree(c).ready(c, i) && was >= talentDefs(c)[static_cast<size_t>(i)].cost; const auto others = s.trees;
 				sums &= s.learn(c, i) == can && s.souls >= 0 && (can || s.souls == was);
-				for (int o = 0; o < 3; o++) if (o != static_cast<int>(c)) apart &= others[static_cast<size_t>(o)].spent(static_cast<Cls>(o)) == s.trees[static_cast<size_t>(o)].spent(static_cast<Cls>(o));
+				for (int o = 0; o < 3; o++) if (o != static_cast<int>(c)) apart &= others[static_cast<size_t>(o)].spent() == s.trees[static_cast<size_t>(o)].spent();
 			}
-			int used = 0; for (int o = 0; o < 3; o++) used += s.trees[static_cast<size_t>(o)].spent(static_cast<Cls>(o));
+			int used = 0; for (int o = 0; o < 3; o++) used += s.trees[static_cast<size_t>(o)].spent();
 			sums &= s.souls + used == all;
 			Save b; b.read(s.write()); kept &= b.write() == s.write() && b.trees[0].slots == s.trees[0].slots && b.trees[2].stat(Stat::Crit) == s.trees[2].stat(Stat::Crit);
 			for (int o = 0; o < 3; o++) s.forget(static_cast<Cls>(o)); sums &= s.souls == all;
@@ -907,7 +1007,7 @@ int main(int c, char** v)
 {
 	const std::string only = c > 1 ? v[1] : "";
 	if (only == "bilder") { bilder(c > 2 ? v[2] : "."); return 0; }
-	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"lagring", lagring}, {"evner", evner}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
+	const std::pair<const char*, void (*)()> groups[] = {{"fiender", fiender}, {"utgang", utgang}, {"sjefer", sjefer}, {"dorer", dorer}, {"kontroll", kontroll}, {"skjerm", skjerm}, {"vindu", vindu}, {"lagring", lagring}, {"evner", evner}, {"helter", helter}, {"likt", likt}, {"kister", kister}, {"opprydding", opprydding}};
 	int ran = 0;
 	for (const auto& q : groups) if (only.empty() || only == q.first) { std::printf("-- %s\n", q.first); q.second(); ran++; }
 	if (!ran) { std::printf("Ukjent gruppe: %s\n", only.c_str()); return 2; }
