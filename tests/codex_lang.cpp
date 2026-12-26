@@ -1,5 +1,6 @@
 // Bygg som play.cpp med -fno-access-control. Trenger tower.bin og sound.bin.
 #include "TowerCore.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -57,7 +58,10 @@ void fresh(Game& g)
 	// Et tidligere dødsfall kan gi én ekstra fiende på den nye etasjen.
 	const bool ghost = g.save.hasGhost && g.save.ghostDoor == g.run.door
 		&& g.save.ghostDepth == g.F.spec.depth && !g.F.theme().boss;
-	check(g.foes.size() == g.F.foes.size() + ghost, "feil antall fiender ved start");
+	// The Grave Robber kommer noen ganger i tillegg, men aldri mer enn én.
+	const auto thieves = std::count_if(g.foes.begin(), g.foes.end(), [](const Actor& f) { return f.type == Foe::Tyv; });
+	check(thieves <= 1, "for mange tyver");
+	check(g.foes.size() == g.F.foes.size() + ghost + static_cast<size_t>(thieves), "feil antall fiender ved start");
 	state(g);
 }
 
