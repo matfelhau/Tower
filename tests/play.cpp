@@ -40,7 +40,7 @@ struct Keys
 			const std::string l = (*i)[2];
 			for (std::sregex_iterator k(l.begin(), l.end(), key); k != e; ++k) of[(*k)[1]].insert((*i)[1]);
 		}
-		if (const size_t at = s.find("Letters[] = {"); at != std::string::npos) { const std::string l = s.substr(at, s.find('}', at) - at); for (std::sregex_iterator k(l.begin(), l.end(), key); k != e; ++k) letters.insert((*k)[1]); }
+		if (const size_t at = s.find("Letters[] = {"); at != std::string::npos) { const std::string l = s.substr(at, s.find('}', at) - at); for (std::sregex_iterator k(l.begin(), l.end(), key); k != std::sregex_iterator(); ++k) letters.insert((*k)[1]); }
 	}
 	bool press(Input& in, const std::string& k) const
 	{
