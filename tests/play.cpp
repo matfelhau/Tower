@@ -1473,7 +1473,7 @@ static void gear()
 	{
 		// The Endless Stair gir færre funn jo flere man har, ellers fylles sekken på én runde
 		Play q; q.g.save = Save(); q.g.begin(q.g.runFor(3, 5)); const double first = q.g.scarce(); q.g.run.found = 6; const double later = q.g.scarce(); q.g.run.endless = false;
-		expect(first == 1 && later < .1 && q.g.scarce() == 1, "færre funn etter hvert i The Endless Stair, men ikke bak vanlige dører");
+		expect(first == .5 && later < .1 && q.g.scarce() == 1, "færre funn etter hvert i The Endless Stair, men ikke bak vanlige dører");
 	}
 	{
 		// Døden tar bare det runden ga. Seier, å gå hjem og The Endless Stair beholder alt
@@ -1492,15 +1492,46 @@ static void gear()
 		}
 	}
 	{
-		// Gear virker sammen med talentene, med tak
+		// Gear virker sammen med talentene, og hver egenskap har et tak på tvers av alle plassene
 		Play q; q.g.save = Save(); Gear& G = q.g.save.gear; q.room();
 		auto put = [&](GearSpot s, Item it) { G.wear(Cls::Warrior, s, G.add(std::move(it))); };
+		auto capOf = [](Stat s) { for (const PowerDef& d : powerDefs()) if (d.stat == s) return d.cap; return 0; };
 		put(GearSpot::Weapon, make("sword", Rarity::Epic, {{"haste", 40}, {"life", 1}, {"might", 1}})); put(GearSpot::Ring1, make("ring", Rarity::Rare, {{"haste", 30}, {"life", 1}}));
-		expect(q.g.stat(q.g.p, Stat::Haste) == 50 && q.g.stat(q.g.p, Stat::Lifesteal) == 2 && q.g.stat(q.g.p, Stat::AbilityDmg) == 1, "angrepsfarten stopper på 50 %");
-		for (int i = 0; i < 9; i++) put(GearSpot::Ring2, make("ring", Rarity::Rare, {{"life", 9}})); expect(q.g.stat(q.g.p, Stat::Lifesteal) == 4, "lifesteal har tak");
-		q.g.p.hp = 1; q.g.p.max = 5; Actor& f = q.foe(Foe::Skjelett, 1); f.hp = f.max = 999; int strikes = 0; while (q.g.p.hp < 2 && strikes < 40) { q.g.hitFoe(f, q.g.p, 1, 1, 0, 0); strikes++; }
-		expect(strikes >= 5 && strikes <= 7, "og gir et hjerte hvert sjette slag: " + std::to_string(strikes));
+		expect(q.g.stat(q.g.p, Stat::Haste) == capOf(Stat::Haste) && q.g.stat(q.g.p, Stat::Lifesteal) == 2 && q.g.stat(q.g.p, Stat::AbilityDmg) == 1, "angrepsfarten fra gear stopper på taket");
+		put(GearSpot::Ring2, make("ring", Rarity::Rare, {{"life", 9}})); expect(q.g.stat(q.g.p, Stat::Lifesteal) == capOf(Stat::Lifesteal), "lifesteal har tak");
+		{
+			// Sammenligningen lover bare det helten faktisk får
+			const Item more = make("ring", Rarity::Common, {{"haste", 3}}); expect(G.compare(Cls::Warrior, more, nullptr).empty(), "over taket lover sammenligningen ingenting");
+			expect(std::string(G.same(Cls::Warrior, more)) == "At the limit" && std::string(G.same(Cls::Wizard, more)) == "No difference", "og sier at taket er nådd");
+			expect(G.compare(Cls::Wizard, more, nullptr) == std::vector<std::pair<int, int>>{{more.powers[0].first, 3}}, "under taket står hele tallet");
+		}
+		for (int k = 0; k < 3; k++)
+		{
+			const bool talent = k == 1; const Cls c = k == 2 ? Cls::Hunter : Cls::Warrior; // bare Warrior har talentet
+			Play r; r.g.save = Save(); r.g.save.cls = c; Gear& W = r.g.save.gear; W.wear(c, GearSpot::Ring1, W.add(make("ring", Rarity::Rare, {{"life", 1}})));
+			if (talent) r.g.save.tree(c).sum[static_cast<size_t>(Stat::Lifesteal)] = 1;
+			r.room(c); const int every = r.g.lifeEvery(r.g.p);
+			expect(every == (talent ? 14 : c == Cls::Warrior ? 42 : 70), "lifesteal fra gear er en liten hjelp, mest for nærkamp: hvert " + std::to_string(every) + ". treff");
+			r.g.p.hp = 1; r.g.p.max = 5; r.g.p.strikes = 0; Actor& f = r.foe(Foe::Skjelett, 1); f.hp = f.max = 999; int strikes = 0; while (r.g.p.hp < 2 && strikes < 99) { r.g.hitFoe(f, r.g.p, 1, 1, 0, 0); strikes++; }
+			expect(strikes == every, "og gir et hjerte akkurat da: " + std::to_string(strikes));
+		}
+		{
+			// Ting fra de første etasjene er svakere enn ting høyt oppe, og ingen er over taket alene
+			Rng r(5); int low = 0, high = 0; bool over = false;
+			for (int i = 0; i < 4000; i++) for (const int tier : {0, 8}) for (const auto& p : rollItem(r, Cls::Warrior, tier, Rarity::Epic).powers) { const PowerDef& d = powerDefs()[static_cast<size_t>(p.first)]; over = over || p.second > d.cap || p.second < 1; if (d.stat == Stat::Reach) (tier ? high : low) += p.second; }
+			expect(!over && high > low * 5 / 4, "ting høyt oppe er sterkere: " + std::to_string(low) + " mot " + std::to_string(high));
+		}
 		expect(q.g.worth(Cls::Wizard, Stat::Haste) == 0, "bare helten som har det på, får det");
+	}
+	{
+		// Sjefer kaller på nye fiender så lenge kampen varer. De slipper ikke gear, ellers kan man stå der og samle
+		size_t n = 0;
+		for (u32 seed = 1; seed <= 12; seed++)
+		{
+			Play b(seed); b.g.save = Save(); Run r = b.g.runFor(2, seed); r.i = static_cast<int>(r.plan.size()) - 1; b.g.begin(r); b.g.arriveT = 2;
+			for (int i = 0; i < 60; i++) { b.g.kill(b.foe(Foe::Druknet, 2)); n += b.g.drops.size(); b.g.drops.clear(); }
+		}
+		expect(n == 0, "fiendene en sjef kaller på, slipper ikke gear: " + std::to_string(n));
 	}
 	{
 		// Fiender, kister og bosser slipper gear, og E plukker det opp

@@ -350,7 +350,7 @@ void Game::hitFoe(Actor& f, Player& h, int dmg, double dx, double dz, double kno
 	if (skill(h, Stat::Frost)) { freeze(f.x, f.z, 1.1, 1.6); f.cold = 2; f.chill = stat(h, Stat::Frost) > 1 ? .2 : .6; }
 	if (skill(h, Stat::Execute) && f.hp == 1 && f.max > 2) f.hp = 0;
 	// Liv av treff går langsomt med vilje. Dette er den eneste kilden til liv per treff, så taket er ett hjerte per femten
-	if (skill(h, Stat::Lifesteal) && !quiet && ++h.strikes >= 18 - 3 * stat(h, Stat::Lifesteal)) { h.strikes = 0; heal(h, 1); }
+	if (skill(h, Stat::Lifesteal) && !quiet && ++h.strikes >= lifeEvery(h)) { h.strikes = 0; heal(h, 1); }
 	if (!quiet) f.charred = false;
 	echoHit(f, h);
 	kick(quiet ? .04 : dmg > 1 ? .22 : .1, dmg > 1 ? .08 : .045);
@@ -395,6 +395,13 @@ void Game::kill(Actor& f, Player* h)
 		const double x = f.x, z = f.z;
 		for (size_t i = 0; i < foes.size(); i++) if (foes[i].alive() && hyp(foes[i].x - x, foes[i].z - z) < 1.9) hitFoe(foes[i], by, 1, foes[i].x - x, foes[i].z - z, 4);
 	}
+}
+
+int Game::lifeEvery(const Player& h) const
+{
+	// Talentet er sterkt. Gear alene er en liten hjelp, og mindre for dem som slår på avstand, siden de treffer oftere
+	const int own = save.tree(h.cls).stat(Stat::Lifesteal), worn = save.gear.stat(h.cls, Stat::Lifesteal);
+	return own ? 15 - worn : (classDef(h.cls).melee ? 52 : 80) - 10 * worn;
 }
 
 void Game::heal(Player& h, int n)
@@ -457,7 +464,7 @@ void Game::dropped(Actor& f)
 	}
 	else if (f.horde) thinned(f);
 	if (master) take(rollItem(luck, run.cls, tier(), Rarity::Rare)); // etasjen er snart slutt, så helten får den med en gang
-	else if (!f.horde && f.type != Foe::Minne && luck.next() < (f.elite || f.type == Foe::Vokter ? .12 : .025) * scarce()) drop(c.i, c.j);
+	else if (!f.horde && F.spec.goal != Goal::Boss && f.type != Foe::Minne && luck.next() < (f.elite || f.type == Foe::Vokter ? .15 : .05) * scarce()) drop(c.i, c.j);
 	if (!master && !f.horde && f.type != Foe::Minne && f.type != Foe::Vokter) { const double a = rand(), b = rand(); for (int i = 0; i < (f.elite ? 3 : 1); i++) souls.push_back({c.i + (a - .5) * .3 + i * .25, c.j + (b - .5) * .3, -i * .12, false, false}); }
 }
 
@@ -600,7 +607,7 @@ void Game::smash(Pot& q, double dx, double dz, bool mine)
 	kick(.05, 0);
 	if (!mine) return;
 	tally("broken");
-	if (q.kind > 2 && (q.glow || luck.next() < .35 * scarce())) drop(q.x, q.z);
+	if (q.kind > 2 && (q.glow || luck.next() < .7 * scarce())) drop(q.x, q.z);
 	// En kiste har alltid noe i seg
 	if (!run.lab && (q.kind > 2 || rand() < .22)) for (int i = 0; i < q.loot; i++) souls.push_back({q.x + (i ? spark() - .5 : 0), q.z + (i ? spark() * .8 : 0), -i * .05, false, false, true});
 }

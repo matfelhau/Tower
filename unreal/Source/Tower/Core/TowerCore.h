@@ -140,8 +140,8 @@ const RarityDef& rarityDef(Rarity r);
 /** Det en gjenstand er. hero er -1 når alle kan bruke den. For våpen er id også våpentypen. */
 struct BaseDef { const char* id; const char* name; Wear wear; int hero; const char* icon; /** Eget navn når den er rare, fordi tegningen er en annen ting. */ const char* rare = nullptr; };
 const std::vector<BaseDef>& baseDefs();
-/** En egenskap gear kan ha. text har %d der tallet står. wears er plassene den kan komme på, og least den laveste sjeldenheten. */
-struct PowerDef { const char* id; Stat stat; const char* text; const char* before; const char* after; int lo, hi; Rarity least; std::vector<Wear> wears; };
+/** En egenskap gear kan ha. text har %d der tallet står. wears er plassene den kan komme på, og least den laveste sjeldenheten. cap er det meste en helt får av den fra alt hen har på. */
+struct PowerDef { const char* id; Stat stat; const char* text; const char* before; const char* after; int lo, hi, cap; Rarity least; std::vector<Wear> wears; };
 const std::vector<PowerDef>& powerDefs();
 struct Item
 {
@@ -163,7 +163,10 @@ struct Gear
 	/** Tar den på. Det som var på plassen, går tilbake i sekken. */ bool wear(Cls c, GearSpot s, int id);
 	bool strip(Cls c, GearSpot s);
 	/** Runden er over: det som er funnet, blir trygt eller borte. before er det heltene hadde på da den startet. */ void settle(bool keep, const Worn& before);
-	int stat(Cls c, Stat s) const { return sum[static_cast<size_t>(c)][static_cast<size_t>(s)]; }
+	/** Det en helt får av gear, etter takene. */ int stat(Cls c, Stat s) const { return capped(s, sum[static_cast<size_t>(c)][static_cast<size_t>(s)]); }
+	static int capped(Stat s, int n);
+	/** Det som står når en ting ikke endrer noe for helten. */ const char* same(Cls c, const Item& it) const;
+	/** Det som endrer seg for helten om old byttes med it, som plass i powerDefs() og mengde. */ std::vector<std::pair<int, int>> compare(Cls c, const Item& it, const Item* old) const;
 	/** Den beste plassen å bytte: en tom, ellers den der man taper minst. */ GearSpot best(Cls c, const Item& it) const;
 	std::string write() const;
 	/** Leser en linje. false når utgaven ikke kjenner den. */ bool read(const std::string& k, int n, const std::string& rest);
@@ -757,7 +760,7 @@ private:
 	Rng luck{7}; /** Plassen i drops til det helten står ved. */ int atDrop = -1;
 	/** Det helten nettopp fikk. */ struct Gain { Item it; double t = 0; }; std::vector<Gain> gains;
 	int tier() const { return run.endless ? 1 + run.i / 5 : std::max(0, run.door) + run.loop; }
-	/** The Endless Stair er lang, og alt man finner der beholdes. Derfor blir det færre funn jo flere man har. */ double scarce() const { const double k = 2. / (2 + run.found); return run.endless ? k * k : 1; }
+	/** The Endless Stair er lang, og alt man finner der beholdes. Derfor blir det færre funn jo flere man har. */ double scarce() const { const double k = 2. / (2 + run.found); return run.endless ? k * k * .5 : 1; }
 	void drop(double x, double z, Rarity least = Rarity::Common); void take(Item it); void loot(double dt); void drawDropFloor(); void drawDrops(); void dropSigns();
 	// Killing Spree (Spree.cpp)
 	int spreeTier() const; int spreeSpeed(const Player& h) const; int spreeSouls() const; int spreeDmg() const; void streak(); void spreeing(double dt); void drawSpree(); void spreeSign();
@@ -791,6 +794,7 @@ private:
 	bool atDoor(const Doorway& d) const;
 	void blast(Player& h, double r, int dmg);
 	void heal(Player& h, int n);
+	/** Hvor mange treff det går mellom hvert hjerte Lifesteal gir. */ int lifeEvery(const Player& h) const;
 	/** Evnen på en av tastene. Sann hvis den ble brukt. */
 	bool cast(Player& h, int slot);
 	void rain(Player& h, double dt);
@@ -916,7 +920,6 @@ private:
 	void middle(int x, int y, const std::string& s, u32 c, int scale = 1);
 	// Helten, det hen har på og sekken (Wardrobe.cpp)
 	void character(); /** Id-ene i sekken: det helten kan bruke først, og så det nyeste. */ std::vector<int> bag() const; void pickPiece(int id); void equip(); void gearPress(int id);
-	/** Linjene som blir bedre eller dårligere om it byttes mot old. */ static std::vector<std::pair<int, int>> compare(const Item& it, const Item* old);
 	void arrow(int x, int y, bool up); void itemCell(int x, int y, int side, const Item* it, u32 edge); void totals(int x, int y, int w, int step);
 	/** Gjenstanden som er valgt, plassen den byttes inn på, og siden i sekken. */ int gearId = 0, bagPage = 0; GearSpot into = GearSpot::Weapon;
 	void talents();

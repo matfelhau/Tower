@@ -35,18 +35,18 @@ const std::vector<PowerDef>& powerDefs()
 {
 	using W = Wear;
 	static const std::vector<PowerDef> D = {
-		{"hearts", Stat::Hearts, "+%d heart", "Stout", "of the Living", 1, 1, Rarity::Common, {W::Head, W::Neck, W::Chest}},
-		{"mend", Stat::FloorHeal, "+%d heart per floor", "Mending", "of Rest", 1, 1, Rarity::Common, {W::Neck, W::Ring}},
-		{"haste", Stat::Haste, "+%d%% attack speed", "Quick", "of Fury", 3, 6, Rarity::Common, {W::Weapon, W::Ring}},
-		{"speed", Stat::Speed, "+%d%% move speed", "Fleet", "of the Wind", 3, 6, Rarity::Common, {W::Feet}},
-		{"crit", Stat::Crit, "+%d%% double damage", "Keen", "of the Eye", 3, 6, Rarity::Common, {W::Weapon, W::Head, W::Ring}},
-		{"armor", Stat::Armor, "+%d%% hits ignored", "Warding", "of the Wall", 3, 5, Rarity::Common, {W::Head, W::Chest, W::Feet}},
-		{"reach", Stat::Reach, "+%d%% reach", "Long", "of the Far Hand", 5, 10, Rarity::Common, {W::Weapon}},
-		{"dash", Stat::DashCd, "Dash %d%% sooner", "Restless", "of Shadows", 6, 12, Rarity::Common, {W::Feet}},
-		{"ready", Stat::Cooldown, "Abilities %d%% sooner", "Wise", "of the Mind", 3, 6, Rarity::Common, {W::Head, W::Neck, W::Chest}},
-		{"greed", Stat::Greed, "+%d%% extra souls", "Greedy", "of Hunger", 5, 10, Rarity::Common, {W::Neck, W::Ring}},
-		{"life", Stat::Lifesteal, "+%d lifesteal", "Thirsting", "of Blood", 1, 1, Rarity::Rare, {W::Weapon, W::Ring}},
-		{"might", Stat::AbilityDmg, "+%d ability damage", "Mighty", "of Power", 1, 1, Rarity::Epic, {W::Weapon, W::Neck}}};
+		{"hearts", Stat::Hearts, "+%d heart", "Stout", "of the Living", 1, 1, 2, Rarity::Common, {W::Neck, W::Chest}},
+		{"mend", Stat::FloorHeal, "+%d heart per floor", "Mending", "of Rest", 1, 1, 2, Rarity::Common, {W::Neck, W::Ring}},
+		{"haste", Stat::Haste, "+%d%% attack speed", "Quick", "of Fury", 1, 3, 6, Rarity::Common, {W::Weapon, W::Ring}},
+		{"speed", Stat::Speed, "+%d%% move speed", "Fleet", "of the Wind", 3, 6, 10, Rarity::Common, {W::Feet}},
+		{"crit", Stat::Crit, "+%d%% double damage", "Keen", "of the Eye", 1, 3, 6, Rarity::Common, {W::Weapon, W::Head, W::Ring}},
+		{"armor", Stat::Armor, "+%d%% hits ignored", "Warding", "of the Wall", 1, 3, 6, Rarity::Common, {W::Head, W::Chest, W::Feet}},
+		{"reach", Stat::Reach, "+%d%% reach", "Long", "of the Far Hand", 5, 10, 15, Rarity::Common, {W::Weapon}},
+		{"dash", Stat::DashCd, "Dash %d%% sooner", "Restless", "of Shadows", 6, 12, 20, Rarity::Common, {W::Feet}},
+		{"ready", Stat::Cooldown, "Abilities %d%% sooner", "Wise", "of the Mind", 3, 6, 15, Rarity::Common, {W::Head, W::Neck, W::Chest}},
+		{"greed", Stat::Greed, "+%d%% extra souls", "Greedy", "of Hunger", 5, 10, 20, Rarity::Common, {W::Neck, W::Ring}},
+		{"life", Stat::Lifesteal, "+%d lifesteal", "Thirsting", "of Blood", 1, 1, 2, Rarity::Rare, {W::Weapon, W::Ring}},
+		{"might", Stat::AbilityDmg, "+%d ability damage", "Mighty", "of Power", 1, 1, 1, Rarity::Epic, {W::Weapon, W::Neck}}};
 	return D;
 }
 
@@ -93,7 +93,7 @@ Item rollItem(Rng& r, Cls hero, int tier, Rarity least)
 	for (size_t i = 0; i < powerDefs().size(); i++) { const PowerDef& d = powerDefs()[i]; if (d.least <= it.rarity && std::find(d.wears.begin(), d.wears.end(), it.def().wear) != d.wears.end()) l.push_back(static_cast<int>(i)); }
 	l = r.shuffle(l);
 	const size_t lines = std::min(l.size(), static_cast<size_t>(rarityDef(it.rarity).lines));
-	for (size_t i = 0; i < lines; i++) { const PowerDef& d = powerDefs()[static_cast<size_t>(l[i])]; it.powers.push_back({l[i], r.range(d.lo, d.hi)}); }
+	for (size_t i = 0; i < lines; i++) { const PowerDef& d = powerDefs()[static_cast<size_t>(l[i])]; it.powers.push_back({l[i], r.range(d.lo, d.lo + (d.hi - d.lo) * std::min(tier + 1, 4) / 4)}); } // ting fra de første etasjene er svakere
 	return it;
 }
 
@@ -104,6 +104,30 @@ bool Gear::wearer(int id, Cls& c, GearSpot& s) const
 {
 	for (int a = 0; id && a < HeroCount; a++) for (int b = 0; b < SpotCount; b++) if (worn[static_cast<size_t>(a)][static_cast<size_t>(b)] == id) { c = static_cast<Cls>(a); s = static_cast<GearSpot>(b); return true; }
 	return false;
+}
+
+int Gear::capped(Stat s, int n)
+{
+	for (const PowerDef& d : powerDefs()) if (d.stat == s) return std::min(n, d.cap);
+	return n;
+}
+
+std::vector<std::pair<int, int>> Gear::compare(Cls c, const Item& it, const Item* old) const
+{
+	std::vector<std::pair<int, int>> up, down;
+	for (size_t i = 0; i < powerDefs().size(); i++)
+	{
+		const Stat s = powerDefs()[i].stat; const int now = sum[static_cast<size_t>(c)][static_cast<size_t>(s)], n = capped(s, now + it.stat(s) - (old ? old->stat(s) : 0)) - capped(s, now);
+		if (n) (n > 0 ? up : down).push_back({static_cast<int>(i), n});
+	}
+	up.insert(up.end(), down.begin(), down.end());
+	return up;
+}
+
+const char* Gear::same(Cls c, const Item& it) const
+{
+	for (const auto& q : it.powers) { const PowerDef& d = powerDefs()[static_cast<size_t>(q.first)]; if (sum[static_cast<size_t>(c)][static_cast<size_t>(d.stat)] >= d.cap) return "At the limit"; }
+	return "No difference";
 }
 
 bool Gear::fits(const Item& it, Cls c, GearSpot s) { const BaseDef& d = it.def(); return spotDef(s).open && spotDef(s).wear == d.wear && (d.hero < 0 || d.hero == static_cast<int>(c)); }
