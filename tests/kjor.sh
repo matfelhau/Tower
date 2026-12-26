@@ -10,10 +10,11 @@ flags=(-std=c++17 -O2 -Iunreal/Source/Tower/Core -pthread)
 
 "${CXX:-g++}" "${flags[@]}" tests/core.cpp "${src[@]}" -o "$out/core" & a=$!
 "${CXX:-g++}" "${flags[@]}" -fno-access-control tests/play.cpp "${src[@]}" -o "$out/play" & b=$!
-wait $a && wait $b || { echo "Bygget feilet"; exit 1; }
+"${CXX:-g++}" "${flags[@]}" tests/dev.cpp "${src[@]}" -o "$out/dev" & c=$!
+wait $a && wait $b && wait $c || { echo "Bygget feilet"; exit 1; }
 
 mkdir "$out/bilder"
-jobs=("core gen" "core input $out/bilder")
+jobs=("core gen" "core input $out/bilder" "dev")
 for g in fiender utgang sjefer dorer kontroll skjerm lagring; do jobs+=("play $g"); done
 for d in 0 1 2; do for h in warrior wizard hunter; do jobs+=("core bot $h $d"); done; done
 
