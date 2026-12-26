@@ -131,6 +131,13 @@ std::vector<std::pair<int, int>> Gear::compare(Cls c, const Item& it, const Item
 	return up;
 }
 
+bool Gear::better(Cls c, const Item& it) const
+{
+	if (it.def().hero >= 0 && it.def().hero != static_cast<int>(c)) return false;
+	const std::vector<std::pair<int, int>> l = compare(c, it, find(on(c, best(c, it))));
+	return !l.empty() && std::all_of(l.begin(), l.end(), [](const std::pair<int, int>& q) { return q.second > 0; });
+}
+
 const char* Gear::same(Cls c, const Item& it) const
 {
 	for (const auto& q : it.powers) { const PowerDef& d = powerDefs()[static_cast<size_t>(q.first)]; if (sum[static_cast<size_t>(c)][static_cast<size_t>(d.stat)] >= d.cap) return "At the limit"; }

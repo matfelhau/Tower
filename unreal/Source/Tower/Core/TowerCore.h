@@ -165,6 +165,7 @@ struct Gear
 	/** Runden er over: det som er funnet, blir trygt eller borte. before er det heltene hadde på da den startet. */ void settle(bool keep, const Worn& before);
 	/** Det en helt får av gear, etter takene. */ int stat(Cls c, Stat s) const { return capped(s, sum[static_cast<size_t>(c)][static_cast<size_t>(s)]); }
 	static int capped(Stat s, int n);
+	/** Sant når it gjør minst ett tall bedre og ingen dårligere for helten. */ bool better(Cls c, const Item& it) const;
 	/** Det som står når en ting ikke endrer noe for helten. */ const char* same(Cls c, const Item& it) const;
 	/** Det som endrer seg for helten om old byttes med it, som plass i powerDefs() og mengde. */ std::vector<std::pair<int, int>> compare(Cls c, const Item& it, const Item* old) const;
 	/** Den beste plassen å bytte: en tom, ellers den der man taper minst. */ GearSpot best(Cls c, const Item& it) const;

@@ -193,6 +193,7 @@ void Game::character()
 		const Item* e = k < static_cast<int>(l.size()) ? G.find(l[static_cast<size_t>(k)]) : nullptr;
 		const bool hot = e && hit(FirstBag + i, x, y, cs, cs, e->name());
 		itemCell(x, y, cs, e, !e ? hexColor("#2a1f2c") : e->id == eyed ? Bright : hot ? Gold : blend(tint(*e), Line, usable(*e, c) ? .35 : .65));
+		if (e && G.better(c, *e)) arrow(x + cs - 12, y + 3, true);
 	}
 
 	// Kortene under: det man har på til venstre, og det man ser på til høyre
