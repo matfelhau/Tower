@@ -20,6 +20,7 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 | 0.04 (ferdig, het v4) | The Hearth, tre dører, 20 ferdigheter for sjeler | |
 | **0.05** Bedre å spille | Ny lyd og musikk, feilrettinger, ting å knuse, «hva er nytt» | Lydgrenen |
 | **0.06** Grunnmur | Tydeligere treff og jevnere bilde. Under panseret: kampen tåler flere helter, og utviklerpanelet er på plass | 0.05 |
+| **0.07** Modulære etasjer | Etasjene du kjenner, satt sammen av flere rom med varianter | 0.05. Kan lages samtidig med 0.06 |
 | **0.10** Din egen klasse | Aktive evner, stort talenttre, Echoes i en evig modus, ny UI | 0.06 |
 | **0.20** Gear | Inventory, karakterpanel, felles lager og smie | 0.10 |
 | **0.30** Quests | Tracker, journal, legendary gear | 0.20 |
@@ -45,6 +46,27 @@ Hvem som gjør hva, står i [docs/ARBEIDSMATE.md](docs/ARBEIDSMATE.md) og i [sak
 - Ellers skal spillet kjennes likt ut som 0.05.
 
 **Ferdig når** testene viser at en runde går som før, og en testkamp med to helter fungerer.
+
+## 0.07: Modulære etasjer
+- [Bestemt] Hver etasje genereres av moduler med varianter, som slås sammen så det ser bra ut og gir mening.
+- [Forslag] Grunnarbeidet kommer før 0.10 og prøves på de fire etasjetypene som finnes. The Endless Stair trenger variasjonen mest.
+- [Bestemt] Nye etasjetyper bygges først når Mathias har godkjent dem i idépanelet.
+
+**Hva dagens system har** (lest i koden 26. desember 2026): tema, fire planløsninger, åtte romformer, mål og en regel per etasje. Testene sjekker at alt kan nås.
+
+**Hva som mangler:**
+- Alle rom er like store og står i et fast rutenett. Gangene er alltid rette.
+- Et rom er bare en form. Møbler og pynt strøs tilfeldig, og bare kapellet har benker som står i system.
+- Rom har ingen oppgave. Fiender fordeles likt, og det finnes ikke skattkammer, hvilerom eller et rom som bygger opp mot målet.
+- Samme rom kan komme flere ganger på rad.
+
+**Slik løses det:**
+1. Rom tegnes som små kart i data, med merker for fiender, pynt, skatter og utganger. Flere størrelser.
+2. Hvert rom har flere møbleringer og kan speilvendes, slik at ett rom gir mange utgaver.
+3. Hvert rom får en oppgave: start, kamp, skatt, ro eller mål. Etasjen settes sammen etter en oppskrift.
+4. Hver etasjetype har egne rom i tillegg til felles rom, og egne overganger mellom dem.
+
+**Ferdig når** ti runder på samme etasjetype ser ulike ut, hvert rom ser ut som det hører hjemme der, og en ny etasjetype kan legges til som data.
 
 ## 0.10: Din egen klasse
 - [Bestemt] Talenter som gir aktive evner på egne taster.
@@ -155,7 +177,7 @@ Sjekket 26. desember 2026.
 | Next Fest | Med 0.90 | [14. til 21. juni 2027](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027): påmelding innen 25. april, demo til godkjenning innen 17. mai for å være med i pressevisningen. Neste er i oktober 2027. [Februar er avlyst](https://www.keengamer.com/articles/news/valve-cancels-the-february-2027-steam-next-fest/). |
 | Opplysning om AI | Med Steam-siden | Steam ber om at [grafikk, kode og lyd laget med AI-hjelp oppgis](https://partner.steamgames.com/doc/gettingstarted/contentsurvey). Det gjelder dette spillet. |
 | Unreal | Etter lansering | [5 % av omsetningen over 1 million dollar](https://www.gamingonlinux.com/2026/12/epic-games-get-more-generous-with-the-new-unreal-engine-5-9-eula/page=1/). |
-| Lisenser | Før 0.90 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene i 0.04 er CC0 ifølge kildelisten. |
+| Lisenser | Før 0.90 | Gå gjennom alle lyder, musikk og skrifttyper. Lydene er CC0 ifølge pakkene de er hentet fra. Hver kildeside må sjekkes, og forfatteren til fem lyder fra Freesound (krukkene) mangler. |
 
 [Forslag] Velg juni eller oktober når 0.30 er spilt, og senest i midten av april. Er ikke 0.40 god da, tar vi oktober.
 
