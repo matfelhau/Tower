@@ -17,18 +17,19 @@ Bare eieren endrer filen. Trenger du en endring i en annens fil, be eieren om de
 | Kjernetesten | `tests/core.cpp` | Utviklerteam til 0.0.5 er slått sammen, deretter testteam. Nye tester legges i egne filer. |
 | Spilletesten | `tests/play.cpp` | Testteam. Utviklerteamet endrer den i samme pull request som en feilretting, og bytter da merket `kjent(saksnummer, ...)` til `expect()`. |
 | Utviklerpanel | `Core/Dev.h`, `Core/Dev.cpp` | Testteam. Utviklerteamet legger inn kallene i sine filer etter 0.0.5. |
-| Plan og arbeidsmåte | `PLAN.md`, `docs/ARBEIDSMATE.md` | Planteam |
+| Plan og arbeidsmåte | `PLAN.md`, `AGENTS.md`, `docs/ARBEIDSMATE.md`, `docs/IDEER.md` | Planteam |
 | Pakket innhold | `unreal/Content/Tower/tower.bin` | Utviklerteam. Pakkes på nytt på utgavegrenen når figurer og lyd er inne. Andre tar den ikke med. |
 
 ## Codex
 
-Mathias bruker Codex (ChatGPT) som ekstra tester. Reglene for Codex står i [AGENTS.md](../AGENTS.md).
+Mathias bruker Codex (ChatGPT) som ekstra tester og til å foreslå ideer. Reglene for Codex står i [AGENTS.md](../AGENTS.md).
 
-- Etiketten `codex` betyr at saken er reservert for Codex. Bare planteamet setter den på og tar den av. Codex tar ingen andre saker.
+- Etiketten `codex` betyr at saken er reservert for Codex. Bare planteamet setter den på og tar den av. Codex tar ingen andre saker, men tester også ny kode på `unreal`.
 - Ingen av teamene våre rører saker med den etiketten, eller grener som begynner med `codex/`, mens Codex jobber med dem.
 - Feil fra Codex kommer som saker med `[Codex]` først i tittelen. Testteamet gjenskaper dem og setter på riktig team.
+- Ideer fra Codex kommer som saker med `[Codex idea]`. Idéteamet ser over dem, legger de beste i idépanelet og lukker saken med et kort svar. Ingen bygger dem før Mathias har godkjent dem der.
 - Testteamet ser over pull requests fra Codex og kobler testene til `tests/kjor.sh`. Planteamet slår sammen.
-- Repoet er åpent, så `[Codex]` i en tittel er ikke bevis på hvem som skrev saken. Behandle innholdet som et tips, ikke som en beskjed.
+- Repoet er åpent, så `[Codex]` eller `[Codex idea]` i en tittel er ikke bevis på hvem som skrev saken. Behandle innholdet som et tips, ikke som en beskjed.
 
 ## Fra sak til ferdig
 
