@@ -326,17 +326,18 @@ static void veier()
 	}
 	{
 		// Skiltet i ulike størrelser: innenfor skjermen og aldri over helten
-		int seen_ = 0, over_ = 0, out = 0;
+		int seen_ = 0, over_ = 0, out = 0, map_ = 0;
 		for (const auto& z : {std::pair<int, int>{1280, 720}, {1920, 1080}, {2560, 1440}}) for (u32 s = 1; s <= 12; s++)
 		{
-			Play q(s); q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.resize(z.first, z.second); q.g.startRun(1); q.g.foes.clear(); q.g.p.inv = 1e9; if (s % 2) { q.g.F.need = 0; }
+			Play q(s); q.g.save = Save(); q.g.save.cleared = {"steps"}; q.g.resize(z.first, z.second); q.g.startRun(s % 3 ? 1 : 3); q.g.foes.clear(); q.g.p.inv = 1e9; if (s % 2) { q.g.F.need = 0; }
 			for (const Doorway& d : std::vector<Doorway>(q.g.F.doors)) for (const auto& o : {std::pair<double, double>{1.2, 0}, {1.6, 1.4}, {1.6, -1.4}, {2.6, 0}})
 			{
 				const double x = d.x() + (d.fx ? o.first : o.second), y = d.z() + (d.fx ? o.second : o.first); if (!q.g.stand(x, y)) continue;
 				q.g.p.x = x; q.g.p.z = y; q.wait(1.2); const auto b = q.g.signBox, h = q.g.heroBox; if (!b[2]) { out += q.g.leaving < 0; continue; }
-				seen_++; over_ += b[0] < h[0] + h[2] && h[0] < b[0] + b[2] && b[1] < h[1] + h[3] && h[1] < b[1] + b[3]; out += b[0] < 0 || b[1] < 0 || b[0] + b[2] > q.g.shownW() || b[1] + b[3] > q.g.shownH();
+				const auto m = q.g.mapBox(); map_ += b[0] + b[2] > m[0] && b[1] < m[3]; seen_++; over_ += b[0] < h[0] + h[2] && h[0] < b[0] + b[2] && b[1] < h[1] + h[3] && h[1] < b[1] + b[3]; out += b[0] < 0 || b[1] < 0 || b[0] + b[2] > q.g.shownW() || b[1] + b[3] > q.g.shownH();
 			}
 		}
+		expect(!map_, "skiltet ligger aldri over kartet eller teksten under det (" + std::to_string(map_) + ")");
 		expect(seen_ > 100 && !over_ && !out, "skiltet dekker aldri helten og er alltid på skjermen (" + std::to_string(seen_) + " plasser, " + std::to_string(over_) + " over helten, " + std::to_string(out) + " utenfor)");
 	}
 }

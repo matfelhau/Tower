@@ -1201,7 +1201,7 @@ void Game::world(double dt)
 			const std::vector<int> l = flood(unbarred(F, false), d.front);
 			if (way.empty()) way = l; else for (size_t n = 0; n < l.size(); n++) if (l[n] >= 0 && (way[n] < 0 || l[n] < way[n])) way[n] = l[n];
 		}
-		if (F.doors.size() > 1) say("Two ways up are open", "The signs above the doors show what waits."); else say("The way up is open", "Follow the lights to the door.");
+		if (F.doors.size() > 1) say("Choose your way", "The signs above the doors show what waits."); else say("The way up is open", "Follow the lights to the door.");
 		audio.play(Sfx::Unlock);
 	}
 	if (open && leaving < 0 && over <= 0) for (size_t i = 0; i < F.doors.size(); i++) if (atDoor(F.doors[i])) { leave(static_cast<int>(i)); break; }
